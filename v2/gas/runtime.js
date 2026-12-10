@@ -30,7 +30,7 @@ function taoRuntime(pool,srvFiles,opt){
  function key(sh,row){return sh.pk.map(k=>{const i=sh.data[0].indexOf(k);return i<0?'':String(row[i]??'')}).join('\u0001')}
  function chup(sh){sh.snap=new Map();if(sh.pk.length)for(let i=1;i<sh.data.length;i++)if(!sh.data[i].every(isEmpty))sh.snap.set(key(sh,sh.data[i]),JSON.stringify(sh.data[i]));sh.snapH=sh.data[0].slice();}
  // ---------- đồng bộ ngược ----------
- const toDb=(v,t)=>{if(isEmpty(v))return null;if(v instanceof Date)return ymd(v);if(t==='n'){const n=Number(String(v).replace(',','.'));return isNaN(n)?null:n;}return String(v);};
+ const toDb=(v,t)=>{if(isEmpty(v))return null;if(v instanceof Date)return t==='d'?ymd(v):(t==='n'?null:v.toISOString());if(t==='n'){const n=Number(String(v).replace(',','.'));return isNaN(n)?null:n;}return String(v);};
  async function flush(){
   for(const sh of sheets.values()){
    if(!sh.dirty)continue;
@@ -118,8 +118,8 @@ function taoRuntime(pool,srvFiles,opt){
  G.DriveApp={getFileById:khongHoTro('Drive'),getFilesByName:khongHoTro('Drive'),getFoldersByName:khongHoTro('Drive'),getRootFolder:khongHoTro('Drive'),createFolder:khongHoTro('Drive'),Permission:{},Access:{}};
  // Gọi mạng đồng bộ (như UrlFetchApp): chạy một tiến trình Node con, chờ kết quả
  G.UrlFetchApp={fetch:(u,o)=>{o=o||{};const cp=require('child_process');
-  const code="let s='';process.stdin.on('data',c=>s+=c).on('end',async()=>{const a=JSON.parse(s);try{const r=await fetch(a.u,{method:(a.o.method||'get').toUpperCase(),headers:a.o.contentType?{'content-type':a.o.contentType}:{},body:a.o.payload,signal:AbortSignal.timeout(25000)});process.stdout.write(JSON.stringify({c:r.status,t:await r.text()}))}catch(e){process.stdout.write(JSON.stringify({c:0,t:String(e.message)}))}})";
-  const out=cp.spawnSync(process.execPath,['-e',code],{input:JSON.stringify({u,o:{method:o.method,contentType:o.contentType,payload:o.payload}}),encoding:'utf8',timeout:30000,maxBuffer:50e6});
+  const code="let s='';process.stdin.on('data',c=>s+=c).on('end',async()=>{const a=JSON.parse(s);try{const r=await fetch(a.u,{method:(a.o.method||'get').toUpperCase(),headers:Object.assign(a.o.contentType?{'content-type':a.o.contentType}:{},a.o.headers||{}),body:a.o.payload,signal:AbortSignal.timeout(25000)});process.stdout.write(JSON.stringify({c:r.status,t:await r.text()}))}catch(e){process.stdout.write(JSON.stringify({c:0,t:String(e.message)}))}})";
+  const out=cp.spawnSync(process.execPath,['-e',code],{input:JSON.stringify({u,o:{method:o.method,contentType:o.contentType,payload:o.payload,headers:o.headers}}),encoding:'utf8',timeout:30000,maxBuffer:50e6});
   const r=JSON.parse(out.stdout||'{"c":0,"t":"không có phản hồi"}');return {getResponseCode:()=>r.c,getContentText:()=>r.t};}};
  G.Logger={log:log};G.console=console;
  const src=srvFiles.map(f=>fs.readFileSync(f,'utf8')).join('\n');

@@ -3846,3 +3846,36 @@ SCHEMA = 41;
     throw new Error('Phiếu xuất bán phải ghi số phụ lục. Chọn phụ lục trong danh sách hoặc gõ số phụ lục (vd PL09). Hàng mẫu, hàng tặng: tích ô "Xuất không theo phụ lục" và ghi lý do. Nếu không thấy ô này, bấm Ctrl+F5 để tải lại trang.');
   return f(p);
 }; })();
+// CHƯA ĐƯA VÀO BẢN CHẠY. Dùng đúng đêm chuyển (hoặc diễn tập): đẩy mọi bảng của Google Sheet sang máy chủ mới qua POST /nap.
+// Chỉ quản trị dùng được. Nối vào cuối ERP_KhoaiChau_may_chu.txt khi deploy bản chuyển.
+function chuyenAdmin_(){ var me = meNow_(); if(!me.admin) throw new Error('Chỉ quản trị hệ thống được chuyển dữ liệu.'); return me; }
+function chuyenGiaTri_(v){
+  if(v instanceof Date){ var g = Utilities.formatDate(v, tz_(), 'HH:mm:ss'); return g === '00:00:00' ? Utilities.formatDate(v, tz_(), 'yyyy-MM-dd') : Utilities.formatDate(v, tz_(), "yyyy-MM-dd'T'HH:mm:ssXXX"); }
+  if(v === null || v === undefined) return '';
+  return typeof v === 'number' || typeof v === 'boolean' ? v : String(v);
+}
+// Danh sách bảng và số dòng (để đối chiếu với máy chủ mới)
+SRV.chuyenDanhSach = function(){
+  chuyenAdmin_();
+  return ss_().getSheets().map(function(s){ return {bang: s.getName(), dong: Math.max(0, s.getLastRow() - 1), cot: s.getLastColumn()}; });
+};
+// Đẩy một đoạn của một bảng: url = https://xxx.onrender.com, token = ADMIN_TOKEN. tu = dòng dữ liệu bắt đầu (0), n = số dòng mỗi lần.
+SRV.chuyenBang = function(url, token, ten, tu, n){
+  chuyenAdmin_();
+  var sh = ss_().getSheetByName(ten); if(!sh) throw new Error('Không có bảng ' + ten);
+  var lr = sh.getLastRow(), lc = sh.getLastColumn(); tu = Number(tu || 0); n = Number(n || 2000);
+  var cot = sh.getRange(1, 1, 1, lc).getValues()[0].map(function(h){ return String(h).trim(); });
+  var tong = Math.max(0, lr - 1), cuoi = Math.min(tong, tu + n), dong = [];
+  if(cuoi > tu) dong = sh.getRange(2 + tu, 1, cuoi - tu, lc).getValues().map(function(r){ return r.map(chuyenGiaTri_); });
+  var r = UrlFetchApp.fetch(url.replace(/\/$/, '') + '/nap', {method:'post', contentType:'application/json', muteHttpExceptions:true,
+    headers:{Authorization:'Bearer ' + token}, payload:JSON.stringify({bang:ten, cot:cot, dong:dong, batDau: tu === 0})});
+  var j = {}; try{ j = JSON.parse(r.getContentText()); }catch(e){ throw new Error('Máy chủ mới trả lời lỗi HTTP ' + r.getResponseCode()); }
+  if(j.loi) throw new Error(ten + ': ' + j.loi);
+  return {bang: ten, tu: tu, den: cuoi, tong: tong, xong: cuoi >= tong};
+};
+// Báo máy chủ mới nạp lại bộ nhớ sau khi đẩy xong
+SRV.chuyenXong = function(url, token){
+  chuyenAdmin_();
+  var r = UrlFetchApp.fetch(url.replace(/\/$/, '') + '/nap/xong', {method:'post', muteHttpExceptions:true, headers:{Authorization:'Bearer ' + token}});
+  return JSON.parse(r.getContentText());
+};

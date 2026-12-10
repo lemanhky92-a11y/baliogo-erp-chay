@@ -2438,6 +2438,10 @@ function vHtAn(){if(!ME.admin)return '<div class="empty">Chỉ quản trị hệ
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:8px"><label class="meta" style="display:block">Ngày bản sao lưu<br><input id="akpn" value="${esc(ast.kpN)}" placeholder="2026-12-07" style="width:130px"></label><label class="meta" style="display:block;flex:1;min-width:200px">Số PO đã xoá chủ ý, không đưa lại (cách nhau dấu phẩy)<br><input id="akpb" value="${esc(ast.kpB)}" placeholder="BL-GL-26-268" style="width:100%"></label></div>
   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn ghost sm" id="akpt">Xem trước</button><button class="btn sm" id="akpx">Khôi phục</button></div>
   ${ast.kp?`<div class="note ${ast.kp.daGhi?'ok':'warn'}" style="margin:8px 0 0">${ast.kp.daGhi?'Đã khôi phục':'Xem trước (chưa ghi)'}: <b>${fmt(ast.kp.soDon)}</b> đơn, <b>${fmt(ast.kp.soDong)}</b> dòng đưa lại · hiện có ${fmt(ast.kp.hienCo)} dòng${ast.kp.trungNoiDung?' · bỏ '+fmt(ast.kp.trungNoiDung)+' dòng trùng nội dung với đơn đã đổi số':''}${ast.kp.boQua&&ast.kp.boQua.length?' · bỏ qua '+esc(ast.kp.boQua.join(', ')):''}${ast.kp.ds&&ast.kp.ds.length?'<div class="meta" style="margin-top:4px">'+esc(ast.kp.ds.slice(0,25).join(' · '))+(ast.kp.soDon>25?' …':'')+'</div>':''}${ast.kp.daGhi?'<div class="meta" style="margin-top:4px">Bấm “Tải lại dữ liệu” ở thanh bên để thấy đơn.</div>':''}</div>`:''}`)}
+ ${card('Chuyển dữ liệu sang nền tảng mới',`<div class="meta" style="display:block;margin-bottom:8px">Đẩy toàn bộ bảng của ERP này sang máy chủ mới (Postgres). Chạy được nhiều lần, mỗi lần ghi đè dữ liệu bên máy chủ mới. ERP này không bị thay đổi.</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:8px"><label class="meta" style="display:block;flex:1;min-width:220px">Địa chỉ máy chủ mới<br><input id="cyu" value="${esc(ast.cyU||'https://baliogo-erp.onrender.com')}" style="width:100%"></label><label class="meta" style="display:block;flex:1;min-width:200px">Mã bảo vệ (ADMIN_TOKEN)<br><input id="cyt" type="password" autocomplete="off" style="width:100%"></label></div>
+  <button class="btn sm" id="cygo">Đẩy dữ liệu</button>
+  <div id="cylog" class="meta" style="display:block;margin-top:8px;white-space:pre-wrap;max-height:240px;overflow:auto">${esc(ast.cyLog||'')}</div>`)}
  ${card('Chuẩn dữ liệu theo nhóm lỗi',ast.ds?donut(Object.entries(nhom).map(([l,v])=>({l,v})),fmt(tong),'lỗi'):'<div class="nod">Đang quét…</div>')}
  ${card('Chi tiết cần sửa trước khi chuyển SQL',!ast.ds?'<div class="nod">Đang quét…</div>':ds.length?`<div style="overflow-x:auto"><table><thead><tr><th>Bảng</th><th>Lỗi</th><th style="text-align:right">Số dòng</th><th>Ví dụ</th></tr></thead><tbody>${ds.sort((a,b)=>b.so-a.so).map(x=>`<tr><td class="code">${esc(x.bang)}</td><td>${esc(x.loai)}</td><td class="n">${fmt(x.so)}</td><td class="meta">${esc(x.vd.join(' · '))}</td></tr>`).join('')}</tbody></table></div><button class="btn ghost sm" id="akiem" style="margin-top:8px">Quét lại</button>`:'<div class="nod">✓ Không còn lỗi: khoá không trùng, mã đều có trong danh mục, ngày và số đúng kiểu.</div>',true)}
  </div>`}
@@ -2449,6 +2453,22 @@ document.addEventListener('click',e=>{const b=e.target.closest('#akhoa,#asao,#as
  else if(b.id==='akpt'||b.id==='akpx'){const thu=b.id==='akpt';if(!thu&&b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Bấm lần nữa để khôi phục';return}go(RUN('khoiPhucDonMua',(ast.kpN||'').trim(),thu,ast.kpB||''),r=>{ast.kp=r;toast(thu?'Xem trước: '+r.soDon+' đơn, '+r.soDong+' dòng sẽ được đưa lại.':'Đã khôi phục '+(r.daGhi||0)+' dòng.')})}
  else if(b.id==='akiem'){ast.ds=null;render()}
  else if(b.id==='asql'){b.disabled=true;RUN('sqlSchema').then(r=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([r.sql],{type:'text/plain'}));a.download='ERP_KhoaiChau_schema_postgres.sql';a.click();b.disabled=false}).catch(er=>{toast(er.message,true);b.disabled=false})}},true);
+
+// ---- Chuyển dữ liệu sang nền tảng mới: lần lượt từng bảng, từng đoạn 2000 dòng ----
+document.addEventListener('input',e=>{if(e.target.id==='cyu')ast.cyU=e.target.value},true);
+document.addEventListener('click',async e=>{const b=e.target.closest('#cygo');if(!b)return;e.preventDefault();e.stopPropagation();
+ const url=(document.getElementById('cyu').value||'').trim(),tok=(document.getElementById('cyt').value||'').trim();
+ if(!url||!tok){toast('Nhập địa chỉ máy chủ và mã bảo vệ.',true);return}
+ if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Bấm lần nữa để bắt đầu đẩy';return}
+ b.disabled=true;const log=document.getElementById('cylog');const say=t=>{ast.cyLog=(ast.cyLog?ast.cyLog+'\n':'')+t;if(log){log.textContent=ast.cyLog;log.scrollTop=log.scrollHeight}};
+ ast.cyLog='';let loi=0,tongDong=0,t0=Date.now();
+ try{const ds=await RUN('chuyenDanhSach');say('Có '+ds.length+' bảng. Bắt đầu…');
+  for(const x of ds){let tu=0,xong=false,lan=0;
+   while(!xong){try{const r=await RUN('chuyenBang',url,tok,x.bang,tu,2000);tu=r.den;xong=r.xong;if(xong){tongDong+=r.tong;say('✓ '+x.bang+': '+r.tong+' dòng')}}
+    catch(er){lan++;if(lan>=3){say('✗ '+x.bang+' lỗi: '+er.message);loi++;break}}}}
+  const f=await RUN('chuyenXong',url,tok);say('Xong: '+(ds.length-loi)+'/'+ds.length+' bảng, '+tongDong+' dòng, '+Math.round((Date.now()-t0)/1000)+' giây. Máy chủ mới nạp lại: '+(f.ok?f.bang+' bảng':JSON.stringify(f)));
+ }catch(er){say('Dừng: '+er.message)}
+ b.disabled=false;b.dataset.ok='';b.textContent='Đẩy dữ liệu';},true);
 
 // ===== MUA HÀNG theo thực tế phòng Mua: PO theo nhóm hàng (Can/Thùng/Tem/Hoá chất), 2 nhà máy, giao nhiều lần, dung sai =====
 // Nguồn số đã nhận của 1 dòng PO = lớn hơn của (phòng Mua ghi nhận giao) và (Kho nhập theo số PO). Đủ khi đạt SL đặt trừ dung sai.
