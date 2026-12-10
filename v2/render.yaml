@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: baliogo-erp
+    runtime: node
+    region: singapore
+    plan: standard
+    branch: v2-nen-tang-moi
+    buildCommand: cd v2 && npm ci
+    startCommand: node v2/server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_TOKEN
+        sync: false

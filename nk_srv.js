@@ -1,0 +1,67 @@
+
+// ===================== KHO: nạp lại dữ liệu kho từ bộ file Excel của thủ kho =====================
+// d = JSON đã chuẩn hoá trên Drive. Thay toàn bộ phiếu có nguồn "Excel…" và tồn đầu của kỳ; GIỮ phiếu lập trong app (nguồn khác Excel).
+// thu = true: chỉ xem trước, không ghi gì.
+SRV.napKho = function(fileId, thu){
+  zAdmin_(); nangCap_();
+  var d = JSON.parse(DriveApp.getFileById(fileId).getBlob().getDataAsString('UTF-8')), ss = ss_(), tz = tz_(), kq = {thu:!!thu, ky:d.KY};
+  var S = function(c){ return c instanceof Date ? Utilities.formatDate(c, tz, 'yyyy-MM-dd') : c; };
+  var doc = function(n){ var sh = ss.getSheetByName(n), v = sh.getDataRange().getValues(); return {sh:sh, h:v[0], v:v.slice(1).filter(function(r){ return r.join('') !== ''; })}; };
+  var ghi = function(T, rows, so){
+    var sh = T.sh, h = T.h; if(sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow()-1, sh.getLastColumn()).clearContent();
+    if(!rows.length) return;
+    if(sh.getMaxRows() < rows.length + 50) sh.insertRowsAfter(sh.getMaxRows(), rows.length + 50 - sh.getMaxRows());
+    var rg = sh.getRange(2, 1, rows.length, h.length); rg.setNumberFormat('@');
+    rg.setValues(rows.map(function(r){ var o = []; for(var i=0;i<h.length;i++){ var c = S(r[i]); o.push(c == null ? '' : (typeof c === 'number' ? c : String(c))); } return o; }));
+    h.forEach(function(c, k){ if((so || /^(SL|SL_|DON_GIA)/).test(c)) sh.getRange(2, k+1, rows.length, 1).setNumberFormat('#,##0.####'); });
+  };
+  var hang = function(h, src, o){ return h.map(function(c){ var j = src.indexOf(c); return j < 0 ? '' : (o[j] == null ? '' : o[j]); }); };
+  var lock = thu ? null : lock_();
+  try{
+    // 1. Phiếu: bỏ phiếu nguồn Excel, giữ phiếu lập trong app
+    var P = doc('PHIEU'), iN = P.h.indexOf('NGUON'), iId = P.h.indexOf('ID_PHIEU'), iNg = P.h.indexOf('NGAY'), iK = P.h.indexOf('KHO'), iSo = P.h.indexOf('SO_PHIEU'), giuId = {};
+    var giuP = P.v.filter(function(r){ return !/^Excel/i.test(String(r[iN])); });
+    giuP.forEach(function(r){ giuId[String(r[iId])] = 1; });
+    kq.phieuCu = P.v.length - giuP.length; kq.phieuApp = giuP.length; kq.phieuMoi = d.PHIEU.v.length;
+    var iDtA = P.h.indexOf('MA_DOI_TAC'), bbhc = giuP.filter(function(r){ return /^(BB|HC)$/.test(String(r[iK])); }), conLai = giuP.filter(function(r){ return !/^(BB|HC)$/.test(String(r[iK])); }); kq.dsApp = bbhc.concat(conLai).slice(0, 120).map(function(r){ return String(r[iK]) + ' · ' + String(r[iSo]) + ' · ' + String(S(r[iNg])).slice(0,10) + (/^(BB|HC)$/.test(String(r[iK])) ? ' · ' + String(r[iDtA]) : ''); }); kq.soBBHC = bbhc.length;
+    var trung = {}; d.PHIEU.v.forEach(function(r){ if(giuId[r[0]]) trung[r[0]] = 1; }); kq.trungId = Object.keys(trung).length;
+    var D = doc('DONG_PHIEU'), jP = D.h.indexOf('ID_PHIEU');
+    var giuD = D.v.filter(function(r){ return giuId[String(r[jP])]; });
+    kq.dongCu = D.v.length - giuD.length; kq.dongApp = giuD.length; kq.dongMoi = d.DONG_PHIEU.v.length;
+    // 2. Tồn đầu của kỳ
+    var T = doc('TON_DAU'), jKy = T.h.indexOf('KY');
+    var giuT = T.v.filter(function(r){ return String(S(r[jKy])).slice(0,7) !== d.KY; });
+    kq.tonDauCu = T.v.length - giuT.length; kq.tonDauMoi = d.TON_DAU.v.length;
+    // 3. Danh mục hàng: cập nhật mã đã có (giữ tồn tối thiểu và các cột khác), thêm mã mới
+    var H = doc('DM_HANG'), co = {}, CN = ['TEN_HANG','LOAI_HANG','KHO_MAC_DINH','NHOM','NHAN','DVT','QUY_CACH','DUNG_TICH_L','HANG_LOI','VI_TRI','HSD','QUAN_LY_LO','DANG_DUNG','MA_GOC'];
+    H.v.forEach(function(r, i){ co[String(r[0]).trim().toUpperCase()] = i; }); kq.hangMoi = 0; kq.hangSua = 0;
+    var src = d.DM_HANG.h;
+    d.DM_HANG.v.forEach(function(o){
+      var i = co[o[0]];
+      if(i == null){ H.v.push(hang(H.h, src, o)); co[o[0]] = H.v.length - 1; kq.hangMoi++; return; }
+      var doi = false; CN.forEach(function(c){ var a = H.h.indexOf(c), b = src.indexOf(c); if(a < 0 || b < 0) return; var moi = o[b] == null ? '' : o[b];
+        if((c === 'HSD' || c === 'VI_TRI' || c === 'NHAN' || c === 'QUY_CACH' || c === 'DUNG_TICH_L') && moi === '') return;
+        if(String(S(H.v[i][a])) !== String(moi)){ H.v[i][a] = moi; doi = true; } });
+      if(doi) kq.hangSua++; });
+    // 4. Kho, đối tác, lệnh SX: chỉ thêm cái chưa có
+    var K = doc('DM_KHO'), coK = {}; K.v.forEach(function(r){ coK[String(r[0])] = 1; });
+    var addK = d.DM_KHO.filter(function(r){ return !coK[r[0]]; }); kq.khoMoi = addK.map(function(r){ return r[1]; });
+    var DT = doc('DM_DOI_TAC'), coD = {}; DT.v.forEach(function(r){ coD[String(r[0]).trim().toUpperCase()] = 1; });
+    var addD = d.DM_DOI_TAC.filter(function(r){ return !coD[r[0]]; }); kq.doiTacMoi = addD.length;
+    var L = doc('LENH_SX'), coL = {}; L.v.forEach(function(r){ coL[String(r[0])] = 1; });
+    var addL = d.LENH_SX.filter(function(r){ return !coL[r[0]]; }); kq.lsxMoi = addL.length;
+    kq.loi = d.LOI_DU_LIEU.v.length;
+    if(thu) return kq;
+    // ---- ghi
+    ghi(H, H.v);
+    addK.forEach(function(r){ K.sh.appendRow(K.h.map(function(c){ return c === 'MA_KHO' ? r[0] : c === 'TEN_KHO' ? r[1] : ''; })); });
+    if(addD.length){ var rgD = DT.sh.getRange(DT.sh.getLastRow()+1, 1, addD.length, DT.h.length); rgD.setNumberFormat('@'); rgD.setValues(addD.map(function(r){ return DT.h.map(function(c){ return c === 'MA_DOI_TAC' ? r[0] : c === 'TEN_DOI_TAC' ? r[1] : c === 'LOAI' ? r[2] : ''; }); })); }
+    if(addL.length){ var rgL = L.sh.getRange(L.sh.getLastRow()+1, 1, addL.length, L.h.length); rgL.setValues(addL.map(function(r){ return L.h.map(function(c){ return c === 'MA_LSX' ? r[0] : (c === 'NGAY' || c === 'NGAY_BAT_DAU') ? r[1] : c === 'TRANG_THAI' ? 'Đang chạy' : c === 'GHI_CHU' ? 'Tạo từ ghi chú phiếu xuất kho T11' : ''; }); })); }
+    ghi(T, giuT.concat(d.TON_DAU.v.map(function(o){ return hang(T.h, d.TON_DAU.h, o); })));
+    ghi(P, giuP.concat(d.PHIEU.v.map(function(o){ return hang(P.h, d.PHIEU.h, o); })));
+    ghi(D, giuD.concat(d.DONG_PHIEU.v.map(function(o){ return hang(D.h, d.DONG_PHIEU.h, o); })));
+    var E = doc('LOI_DU_LIEU'); ghi(E, d.LOI_DU_LIEU.v.map(function(o){ return hang(E.h, d.LOI_DU_LIEU.h, o); }));
+    bust_();
+    return kq;
+  } finally { if(lock) lock.releaseLock(); }
+};

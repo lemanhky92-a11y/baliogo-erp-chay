@@ -1,0 +1,36 @@
+-- Khoá ngoại tách riêng: dữ liệu cũ (Google Sheet) chưa từng bị ràng buộc nên có dòng mồ côi.
+-- Chạy tools/doichieu.js để xem dòng vi phạm; chỉ bật khi đã làm sạch.
+ALTER TABLE "dong_phieu" ADD FOREIGN KEY ("id_phieu") REFERENCES "phieu" ("id_phieu");
+ALTER TABLE "dong_phieu" ADD FOREIGN KEY ("ma_hang") REFERENCES "dm_hang" ("ma_hang");
+ALTER TABLE "dong_phieu" ADD FOREIGN KEY ("ma_lsx") REFERENCES "lenh_sx" ("ma_lsx");
+ALTER TABLE "phieu" ADD FOREIGN KEY ("kho") REFERENCES "dm_kho" ("ma_kho");
+ALTER TABLE "phieu" ADD FOREIGN KEY ("ma_loai_nv") REFERENCES "dm_loai_nv" ("ma_loai_nv");
+ALTER TABLE "phieu" ADD FOREIGN KEY ("ma_doi_tac") REFERENCES "dm_doi_tac" ("ma_doi_tac");
+ALTER TABLE "phieu" ADD FOREIGN KEY ("ma_lsx") REFERENCES "lenh_sx" ("ma_lsx");
+ALTER TABLE "ton_dau" ADD FOREIGN KEY ("kho") REFERENCES "dm_kho" ("ma_kho");
+ALTER TABLE "ton_dau" ADD FOREIGN KEY ("ma_hang") REFERENCES "dm_hang" ("ma_hang");
+ALTER TABLE "dm_hang" ADD FOREIGN KEY ("kho_mac_dinh") REFERENCES "dm_kho" ("ma_kho");
+ALTER TABLE "lenh_sx" ADD FOREIGN KEY ("ma_hang_tp") REFERENCES "dm_hang" ("ma_hang");
+ALTER TABLE "lenh_sx" ADD FOREIGN KEY ("ma_khsx") REFERENCES "ke_hoach_sx" ("ma_khsx");
+ALTER TABLE "ke_hoach_sx" ADD FOREIGN KEY ("ma_hang_tp") REFERENCES "dm_hang" ("ma_hang");
+ALTER TABLE "dinh_muc" ADD FOREIGN KEY ("ma_hang_tp") REFERENCES "dm_hang" ("ma_hang");
+ALTER TABLE "dinh_muc" ADD FOREIGN KEY ("ma_hang_nvl") REFERENCES "dm_hang" ("ma_hang");
+ALTER TABLE "don_mua" ADD FOREIGN KEY ("ma_doi_tac") REFERENCES "dm_doi_tac" ("ma_doi_tac");
+ALTER TABLE "don_mua" ADD FOREIGN KEY ("ma_hang") REFERENCES "dm_hang" ("ma_hang");
+ALTER TABLE "don_mua_giao" ADD FOREIGN KEY ("id_dong") REFERENCES "don_mua" ("id");
+ALTER TABLE "dm_hang_mua" ADD FOREIGN KEY ("ma_hang") REFERENCES "dm_hang" ("ma_hang");
+ALTER TABLE "don_ban" ADD FOREIGN KEY ("ma_kh") REFERENCES "dm_doi_tac" ("ma_doi_tac");
+ALTER TABLE "don_ban" ADD FOREIGN KEY ("ma_hang") REFERENCES "dm_hang" ("ma_hang");
+ALTER TABLE "nhan_vien" ADD FOREIGN KEY ("ma_pb") REFERENCES "dm_phong_ban" ("ma_pb");
+ALTER TABLE "cham_cong" ADD FOREIGN KEY ("ma_nv") REFERENCES "nhan_vien" ("ma_nv");
+ALTER TABLE "tang_ca" ADD FOREIGN KEY ("ma_nv") REFERENCES "nhan_vien" ("ma_nv");
+ALTER TABLE "nghi_phep" ADD FOREIGN KEY ("ma_nv") REFERENCES "nhan_vien" ("ma_nv");
+ALTER TABLE "co_cau_luong" ADD FOREIGN KEY ("ma_nv") REFERENCES "nhan_vien" ("ma_nv");
+ALTER TABLE "bang_luong" ADD FOREIGN KEY ("ma_nv") REFERENCES "nhan_vien" ("ma_nv");
+ALTER TABLE "hop_dong" ADD FOREIGN KEY ("ma_nv") REFERENCES "nhan_vien" ("ma_nv");
+ALTER TABLE "ho_so_giay_to" ADD FOREIGN KEY ("ma_nv") REFERENCES "nhan_vien" ("ma_nv");
+ALTER TABLE "kt_dong_tien" ADD FOREIGN KEY ("ma_tk") REFERENCES "dm_tai_khoan_tien" ("ma_tk");
+ALTER TABLE "kt_dong_tien" ADD FOREIGN KEY ("ma_km") REFERENCES "dm_khoan_muc" ("ma_km");
+ALTER TABLE "kt_ngan_sach" ADD FOREIGN KEY ("ma_km") REFERENCES "dm_khoan_muc" ("ma_km");
+ALTER TABLE "kt_doanh_thu" ADD FOREIGN KEY ("ma_doi_tac") REFERENCES "dm_doi_tac" ("ma_doi_tac");
+ALTER TABLE "kt_doanh_thu" ADD FOREIGN KEY ("ma_hang") REFERENCES "dm_hang" ("ma_hang");
