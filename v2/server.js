@@ -28,6 +28,15 @@ http.createServer(async(req,res)=>{
    if(u==='/nap/xong'){san=false;try{await R.nap();}finally{san=true;}return send(res,200,{ok:true,bang:R.sheets.size});}
    try{return send(res,200,await nhan.lo(JSON.parse(await doc(req))));}catch(e){return send(res,200,{loi:String(e.message||e)});}
   }
+  if(req.method==='POST'&&u==='/admin/cap-pin'){ // cấp PIN trực tiếp trên máy mới (chủ app), cần ADMIN_TOKEN
+   if(!TOKEN||req.headers.authorization!=='Bearer '+TOKEN)return send(res,401,{loi:'Chưa xác thực'});
+   if(!san)return send(res,503,{loi:'Máy chủ đang khởi động.'});
+   try{const ma=String(JSON.parse(await doc(req)).ma||'').trim();if(!ma)return send(res,200,{loi:'Thiếu mã NV'});
+    const nd=R.sheets.get('NGUOI_DUNG').data,iE=nd[0].indexOf('EMAIL'),mail=nd.slice(1).map(r=>r[iE]).find(x=>x);
+    const r=await R.goi('','capPin',[ma],mail);const tk=R.sheets.get('TAI_KHOAN');
+    return send(res,200,{ok:true,ma:r.ma,pin:r.pin,soTaiKhoan:tk?tk.data.length-1:0});
+   }catch(e){return send(res,200,{loi:String(e.message||e)});}
+  }
   if(u==='/api/tong-quan'){
    if(!TOKEN||req.headers.authorization!=='Bearer '+TOKEN)return send(res,401,{loi:'Chưa xác thực'});
    return send(res,200,{bang:R.sheets.size,dong:[...R.sheets.values()].reduce((s,x)=>s+x.data.length-1,0)});
