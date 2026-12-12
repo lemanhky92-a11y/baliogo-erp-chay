@@ -6,6 +6,9 @@ const pool=new Pool({connectionString:url,ssl:/localhost|127\.0\.0\.1/.test(url)
 const W=path.join(__dirname,'..');
 const R=rt(pool,['srv.js','sx_srv.js','da_srv.js','antoan_srv.js','nk_srv.js'].map(f=>path.join(W,f)));
 const nhan=require('./gas/napnhanh.js')(pool);
+const zcn=require('./zalo-cn.js')(pool,TOKEN||url);
+const qAdmin=new Map();
+const laAdmin=async tok=>{if(!tok)return false;const c=qAdmin.get(tok);if(c&&c>Date.now())return true;try{await R.goi(tok,'zaloTrangThai',[],'');qAdmin.set(tok,Date.now()+60e3);return true;}catch(e){return false;}};
 const shim=fs.readFileSync(path.join(__dirname,'gas','shim-client.js'),'utf8');
 let html=null;const trang=()=>{if(html)return html;const f=path.join(__dirname,'public','index.html');let s=fs.readFileSync(f,'utf8');return html=s.replace(/<head[^>]*>/i,m=>m+'<script>'+shim+'</script>');};
 let san=false;
@@ -37,6 +40,22 @@ http.createServer(async(req,res)=>{
     return send(res,200,{ok:true,ma:r.ma,pin:r.pin,soTaiKhoan:tk?tk.data.length-1:0});
    }catch(e){return send(res,200,{loi:String(e.message||e)});}
   }
+  if(u==='/zalo'&&req.method==='GET'){res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});return res.end(fs.readFileSync(path.join(__dirname,'public','zalo.html'),'utf8'));}
+  if(req.method==='POST'&&u.startsWith('/zalo/api/')){ // Zalo cá nhân (bản thử): chỉ quản trị ERP, xác thực bằng phiên đăng nhập ERP
+   if(!san)return send(res,503,{loi:'Máy chủ đang khởi động.'});
+   if(!await laAdmin(String(req.headers['x-erp-token']||'')))return send(res,401,{loi:'Cần đăng nhập ERP bằng tài khoản quản trị.'});
+   const h=u.slice(10),b=JSON.parse(await doc(req)||'{}');
+   try{
+    if(h==='trang-thai')return send(res,200,zcn.trangThai());
+    if(h==='qr-bat-dau'){await zcn.dangNhapQR();return send(res,200,zcn.trangThai());}
+    if(h==='ngat'){await zcn.ngat(!!b.xoa);return send(res,200,zcn.trangThai());}
+    if(h==='danh-ba')return send(res,200,{ds:await zcn.danhBa()});
+    if(h==='hoi-thoai')return send(res,200,{ds:await zcn.hoiThoai()});
+    if(h==='tin-nhan')return send(res,200,{ds:await zcn.tinNhan(b.id,b.n)});
+    if(h==='gui')return send(res,200,await zcn.gui(b.id,b.loai,b.text,b.tep));
+    return send(res,404,{loi:'Không có lệnh này.'});
+   }catch(e){return send(res,200,{loi:String(e&&e.message||e)});}
+  }
   if(u==='/api/tong-quan'){
    if(!TOKEN||req.headers.authorization!=='Bearer '+TOKEN)return send(res,401,{loi:'Chưa xác thực'});
    return send(res,200,{bang:R.sheets.size,dong:[...R.sheets.values()].reduce((s,x)=>s+x.data.length-1,0)});
@@ -49,5 +68,6 @@ http.createServer(async(req,res)=>{
  if(!co){await pool.query(fs.readFileSync(path.join(__dirname,'db','schema.sql'),'utf8'));console.log('Đã tạo schema lần đầu');}
  await R.nap();})().then(()=>{san=true;console.log('ERP v2 sẵn sàng:',R.sheets.size,'bảng');
   // Bot Zalo 5 phút/lần: MẶC ĐỊNH TẮT, chỉ bật (ZALO_TICK=1) đúng đêm chuyển, sau khi đã tắt bộ hẹn giờ bên Google, kẻo hai nơi cùng gửi tin.
+  if(process.env.ZALO_CN!=='0')zcn.khoiPhuc().then(ok=>ok&&console.log('Zalo cá nhân đã nối lại')).catch(e=>console.error('Zalo cá nhân',e.message));
   if(process.env.ZALO_TICK==='1'&&R.zaloTick)setInterval(()=>R.chay(R.zaloTick).catch(e=>console.error('Zalo',e.message)),5*60e3);
  }).catch(e=>{console.error('Nạp dữ liệu lỗi',e);process.exit(1);});

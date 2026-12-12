@@ -1,0 +1,48 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Zalo trong ERP (bản thử)</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:#fffaf3;color:#2a1c17;height:100vh;display:flex;flex-direction:column}
+header{background:#2a1c17;color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px}header b{font-size:17px}header a{color:#f7a01a;text-decoration:none;margin-left:auto}
+#tt{font-size:13px;opacity:.85}button{font:inherit;border:0;border-radius:8px;padding:8px 14px;background:#f7a01a;color:#2a1c17;font-weight:700;cursor:pointer}button.x{background:#fff;border:1px solid #e3cfae}
+main{flex:1;display:flex;min-height:0}#ds{width:300px;border-right:1px solid #f1d9b5;background:#fff;display:flex;flex-direction:column}
+#ds input{margin:10px;padding:9px;border:1px solid #e3cfae;border-radius:8px;font:inherit}#dsl{overflow:auto;flex:1}
+.it{padding:10px 14px;border-bottom:1px solid #f6ead6;cursor:pointer}.it:hover,.it.on{background:#fff1da}.it b{display:block;font-size:14px}.it small{color:#7a6a60;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#kh{flex:1;display:flex;flex-direction:column;min-width:0}#tin{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:70%;padding:8px 12px;border-radius:12px;background:#fff;border:1px solid #f1d9b5;white-space:pre-wrap;word-break:break-word}.m.me{align-self:flex-end;background:#fde6bd}.m small{display:block;color:#7a6a60;font-size:11px;margin-bottom:2px}
+#gui{display:flex;gap:8px;padding:10px;border-top:1px solid #f1d9b5;background:#fff}#gui textarea{flex:1;height:44px;padding:9px;border:1px solid #e3cfae;border-radius:8px;font:inherit;resize:none}
+#qr{margin:40px auto;text-align:center}#qr img{width:260px;height:260px;border:1px solid #f1d9b5;background:#fff}.ghi{margin:20px;color:#7a6a60;text-align:center}
+@media(max-width:700px){#ds{width:100%}main{flex-direction:column}#kh{display:none}main.chat #ds{display:none}main.chat #kh{display:flex}}
+</style></head><body>
+<header><b>Zalo trong ERP</b><span id="tt">đang kiểm tra...</span><button class="x" id="bk" style="display:none">Ngắt kết nối</button><a href="/">Về ERP</a></header>
+<main id="mn"><div id="ds"><input id="tim" placeholder="Tìm người hoặc nhóm..."><div id="dsl"></div></div><div id="kh"><div id="tin"><div class="ghi">Bản thử, chỉ dành cho quản trị. Chọn một cuộc trò chuyện bên trái.</div></div>
+<div id="gui" style="display:none"><input type="file" id="tep" style="display:none"><button class="x" id="ghim">Đính kèm</button><textarea id="nd" placeholder="Nhập tin nhắn, Enter để gửi, Shift+Enter xuống dòng"></textarea><button id="g">Gửi</button></div></div></main>
+<script>
+const T=localStorage.getItem('erpTok')||'';let cur=null,ds=[],hist=[],tep=null,qrs=false;
+const $=i=>document.getElementById(i);
+async function api(h,b){const r=await fetch('/zalo/api/'+h,{method:'POST',headers:{'content-type':'application/json','x-erp-token':T},body:JSON.stringify(b||{})});const j=await r.json();if(j.loi)throw new Error(j.loi);return j}
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function tt(){try{const s=await api('trang-thai');
+ const t={chua:'Chưa kết nối',cho_qr:'Đang chờ quét mã QR',da_quet:'Đã quét, hãy xác nhận trên điện thoại',dang_nhap:'Đang đăng nhập...',online:'Đã kết nối: '+esc(s.ten),mat_ket_noi:'Mất kết nối, đang thử lại',loi:'Lỗi'}[s.tt]||s.tt;
+ $('tt').innerHTML=t+(s.loi?' ('+esc(s.loi)+')':'');$('bk').style.display=s.tt==='online'?'':'none';
+ if(s.tt==='chua'||s.tt==='loi'||s.tt==='cho_qr'||s.tt==='da_quet'){showQR(s)}else if(qrs){qrs=false;load()}
+ return s}catch(e){$('tt').textContent=e.message;return null}}
+function showQR(s){qrs=true;$('dsl').innerHTML='';$('gui').style.display='none';
+ if(s.tt==='chua'||s.tt==='loi'){$('tin').innerHTML='<div id="qr"><p>Quét mã QR bằng ứng dụng Zalo trên điện thoại (Zalo › Quét QR) để nối tài khoản vào ERP. Nên dùng tài khoản phụ khi chạy thử.</p><button id="bd">Hiện mã QR</button></div>';$('bd').onclick=async()=>{await api('qr-bat-dau')};return}
+ const im=s.qr?(s.qr.startsWith('data:')?s.qr:'data:image/png;base64,'+s.qr):'';$('tin').innerHTML='<div id="qr">'+(im?'<img src="'+im+'">':'<p>Đang tạo mã...</p>')+'<p>'+(s.tt==='da_quet'?'Đã quét. Xác nhận trên điện thoại.':'Mở Zalo › Quét QR rồi quét mã này.')+'</p></div>'}
+async function load(){try{const[a,b]=await Promise.all([api('hoi-thoai'),api('danh-ba').catch(()=>({ds:[]}))]);
+ const map={};a.ds.forEach(x=>map[x.thread_id]={id:x.thread_id,loai:x.loai,ten:x.ten||x.thread_id,cuoi:x.noi_dung,luc:x.luc});
+ b.ds.forEach(x=>{if(map[x.id])map[x.id].ten=x.ten;else map[x.id]={id:x.id,loai:x.loai,ten:x.ten,cuoi:'',luc:0}});
+ ds=Object.values(map).sort((x,y)=>String(y.luc).localeCompare(String(x.luc)));draw()}catch(e){}}
+function draw(){const q=$('tim').value.toLowerCase();$('dsl').innerHTML=ds.filter(x=>!q||x.ten.toLowerCase().includes(q)).slice(0,300).map(x=>'<div class="it'+(cur&&cur.id===x.id?' on':'')+'" data-i="'+esc(x.id)+'"><b>'+(x.loai?'👥 ':'')+esc(x.ten)+'</b><small>'+esc(x.cuoi||'')+'</small></div>').join('')}
+$('dsl').onclick=e=>{const d=e.target.closest('.it');if(!d)return;cur=ds.find(x=>x.id===d.dataset.i);$('mn').classList.add('chat');$('gui').style.display='flex';draw();tn()};
+$('tim').oninput=draw;
+async function tn(){if(!cur)return;try{const r=await api('tin-nhan',{id:cur.id,n:80});const t=$('tin'),xuong=t.scrollTop+t.clientHeight>=t.scrollHeight-40;
+ t.innerHTML=r.ds.map(m=>'<div class="m'+(m.la_minh?' me':'')+'"><small>'+esc(m.la_minh?'Tôi':m.ten)+' · '+new Date(m.luc).toLocaleString('vi-VN')+'</small>'+esc(m.noi_dung)+'</div>').join('')||'<div class="ghi">Chưa có tin nào được lưu từ lúc kết nối. Tin mới sẽ hiện ở đây.</div>';if(xuong)t.scrollTop=t.scrollHeight}catch(e){}}
+async function gui(){if(!cur)return;const text=$('nd').value.trim();if(!text&&!tep)return;$('g').disabled=true;
+ try{await api('gui',{id:cur.id,loai:cur.loai,text,tep});$('nd').value='';tep=null;$('ghim').textContent='Đính kèm';await tn()}catch(e){alert(e.message)}$('g').disabled=false}
+$('g').onclick=gui;$('nd').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();gui()}};
+$('ghim').onclick=()=>$('tep').click();
+$('tep').onchange=()=>{const f=$('tep').files[0];if(!f)return;if(f.size>25e6){alert('File quá lớn (tối đa 25 MB).');return}const r=new FileReader();r.onload=()=>{tep={ten:f.name,base64:String(r.result).split(',')[1]};$('ghim').textContent='Đã chọn: '+f.name.slice(0,20)};r.readAsDataURL(f)};
+$('bk').onclick=async()=>{if(confirm('Ngắt kết nối và xoá phiên Zalo khỏi máy chủ?')){await api('ngat',{xoa:true});tt()}};
+(async()=>{if(!T){$('tt').textContent='Chưa đăng nhập ERP. Hãy đăng nhập ở trang chính rồi mở lại.';return}
+ const s=await tt();if(s&&s.tt==='online')load();setInterval(async()=>{const s=await tt();if(s&&s.tt==='online'){tn();if(!qrs&&!cur)load()}},4000)})();
+</script></body></html>
