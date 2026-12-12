@@ -5,6 +5,7 @@ module.exports=function(pool,R){
  create table if not exists chat_tv(phong_id int references chat_phong(id) on delete cascade,ma text,doc_den bigint default 0,primary key(phong_id,ma));
  create table if not exists chat_tep(id bigserial primary key,ten text,loai text,du_lieu bytea);
  create table if not exists chat_tin(id bigserial primary key,phong_id int references chat_phong(id) on delete cascade,tu text,tu_ten text,noi_dung text,ref text,tep_id bigint,tep_ten text,tep_loai text,luc timestamptz default now());
+ alter table chat_tin add column if not exists tra_loi bigint;
  create index if not exists chat_tin_phong on chat_tin(phong_id,id);`;
  let san=null;const khoiTao=()=>san||(san=pool.query(sql));
  const nv=()=>{const s=R.sheets.get('NHAN_VIEN');if(!s)return[];const h=s.data[0],i=n=>h.indexOf(n);
@@ -39,7 +40,7 @@ module.exports=function(pool,R){
   async 'them-tv'(me,b){await lamThanhVien(b.phong,me);const p=(await q('select loai from chat_phong where id=$1',[b.phong]))[0];if(!p||p.loai!=='nhom')throw new Error('Chỉ thêm người vào nhóm.');
    for(const m of (b.tv||[]))await pool.query('insert into chat_tv(phong_id,ma) values($1,$2) on conflict do nothing',[b.phong,String(m)]);return{ok:true};},
   async tin(me,b){await lamThanhVien(b.phong,me);const sau=Number(b.sau||0);
-   const ds=await q('select id,tu,tu_ten,noi_dung,ref,tep_id,tep_ten,tep_loai,luc from chat_tin where phong_id=$1 and id>$2 order by id desc limit 200',[b.phong,sau]);ds.reverse();
+   const ds=await q('select t.id,t.tu,t.tu_ten,t.noi_dung,t.ref,t.tep_id,t.tep_ten,t.tep_loai,t.luc,t.tra_loi,q.tu_ten as q_ten,q.noi_dung as q_nd,q.tep_ten as q_tep from chat_tin t left join chat_tin q on q.id=t.tra_loi and q.phong_id=t.phong_id where t.phong_id=$1 and t.id>$2 order by t.id desc limit 200',[b.phong,sau]);ds.reverse();
    if(ds.length)await pool.query('update chat_tv set doc_den=greatest(doc_den,$3) where phong_id=$1 and ma=$2',[b.phong,me.ma,ds[ds.length-1].id]);
    const tv=await q('select ma from chat_tv where phong_id=$1',[b.phong]);
    return{ds,tv:tv.length};},
@@ -47,7 +48,7 @@ module.exports=function(pool,R){
    if(b.tep&&b.tep.b64){const buf=Buffer.from(b.tep.b64,'base64');if(buf.length>15e6)throw new Error('File quá 15 MB.');tn=String(b.tep.ten||'tep').slice(0,200);tl=String(b.tep.loai||'application/octet-stream').slice(0,100);
     tid=(await q('insert into chat_tep(ten,loai,du_lieu) values($1,$2,$3) returning id',[tn,tl,buf]))[0].id;}
    if(!text&&!tid)throw new Error('Tin nhắn trống.');
-   const r=await q('insert into chat_tin(phong_id,tu,tu_ten,noi_dung,ref,tep_id,tep_ten,tep_loai) values($1,$2,$3,$4,$5,$6,$7,$8) returning id',[b.phong,me.ma,me.ten,text,ref||null,tid,tn,tl]);
+   const r=await q('insert into chat_tin(phong_id,tu,tu_ten,noi_dung,ref,tep_id,tep_ten,tep_loai,tra_loi) values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id',[b.phong,me.ma,me.ten,text,ref||null,tid,tn,tl,b.tra_loi?Number(b.tra_loi):null]);
    await pool.query('update chat_tv set doc_den=greatest(doc_den,$3) where phong_id=$1 and ma=$2',[b.phong,me.ma,r[0].id]);return{id:r[0].id};},
   async tep(me,b){const r=await q('select t.ten,t.loai,t.du_lieu from chat_tep t join chat_tin g on g.tep_id=t.id join chat_tv m on m.phong_id=g.phong_id and m.ma=$2 where t.id=$1 limit 1',[b.id,me.ma]);
    if(!r.length)throw new Error('Không có quyền xem file này.');return{ten:r[0].ten,loai:r[0].loai,b64:r[0].du_lieu.toString('base64')};}

@@ -1,10 +1,20 @@
 (function(){try{
  if(location.pathname!=='/'||window.__chatNut)return;window.__chatNut=1;
- var a=document.createElement('a');a.href='/chat';a.title='Chat nội bộ';
- a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:99999;background:#F7A01A;color:#fff;font:600 15px system-ui,sans-serif;padding:10px 14px;border-radius:24px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3)';
- a.innerHTML='💬 Chat <span id="chatBadge" style="display:none;background:#E2231F;border-radius:10px;padding:1px 7px;margin-left:4px;font-size:12px"></span>';
- document.body.appendChild(a);
+ var css=document.createElement('style');css.textContent='#chatNut{position:fixed;right:18px;bottom:18px;z-index:99998;width:54px;height:54px;border-radius:50%;background:#F7A01A;color:#fff;font-size:24px;border:0;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35)}#chatNut i{position:absolute;top:-4px;right:-4px;background:#E2231F;color:#fff;font:600 11px system-ui;border-radius:10px;min-width:18px;padding:2px 5px;font-style:normal;display:none}#chatBox{position:fixed;right:18px;bottom:84px;z-index:99999;width:820px;height:600px;max-width:calc(100vw - 16px);max-height:calc(100vh - 100px);background:#fff;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.4);display:none;flex-direction:column;overflow:hidden;border:1px solid #d9d9d9}#chatBox.on{display:flex}#chatBox .tb{background:#2b1d17;color:#fff;font:600 14px system-ui;padding:8px 12px;display:flex;align-items:center;gap:8px;cursor:move}#chatBox .tb span{flex:1}#chatBox .tb button{background:none;border:0;color:#fff;font-size:16px;cursor:pointer;padding:2px 8px}#chatBox iframe{flex:1;border:0;width:100%}#chatBox.lon{width:calc(100vw - 36px);height:calc(100vh - 100px)}@media(max-width:700px){#chatBox{right:0;bottom:0;width:100vw;height:100vh;max-height:none;border-radius:0}}';document.head.appendChild(css);
+ var nut=document.createElement('button');nut.id='chatNut';nut.title='Chat nội bộ';nut.innerHTML='💬<i id="chatBadge"></i>';
+ var box=document.createElement('div');box.id='chatBox';box.innerHTML='<div class="tb"><span>💬 Chat nội bộ</span><button id="chatLon" title="Phóng to / thu nhỏ">⤢</button><button id="chatDong" title="Thu nhỏ xuống nút chat">—</button></div>';
+ var fr=null;
+ function mo(){if(!fr){fr=document.createElement('iframe');fr.src='/chat?nhung=1';box.appendChild(fr)}box.classList.add('on');}
+ nut.onclick=function(){box.classList.contains('on')?box.classList.remove('on'):mo()};
+ document.body.appendChild(box);document.body.appendChild(nut);
+ box.querySelector('#chatDong').onclick=function(){box.classList.remove('on')};
+ box.querySelector('#chatLon').onclick=function(){box.classList.toggle('lon')};
+ // kéo cửa sổ bằng thanh tiêu đề
+ var tb=box.querySelector('.tb'),dx=0,dy=0,k=false;
+ tb.onmousedown=function(e){if(e.target.tagName==='BUTTON')return;k=true;var r=box.getBoundingClientRect();dx=e.clientX-r.left;dy=e.clientY-r.top;fr&&(fr.style.pointerEvents='none');e.preventDefault()};
+ document.addEventListener('mousemove',function(e){if(!k)return;box.style.left=Math.max(0,e.clientX-dx)+'px';box.style.top=Math.max(0,e.clientY-dy)+'px';box.style.right='auto';box.style.bottom='auto'});
+ document.addEventListener('mouseup',function(){k=false;fr&&(fr.style.pointerEvents='')});
  function dem(){var t=localStorage.getItem('erpTok');if(!t)return;
-  fetch('/chat/api/chua-doc',{method:'POST',headers:{'content-type':'application/json','x-erp-token':encodeURIComponent(t)},body:'{}'}).then(function(r){return r.json()}).then(function(j){var b=document.getElementById('chatBadge');if(!b||j.loi)return;b.style.display=j.n?'inline':'none';b.textContent=j.n>99?'99+':j.n}).catch(function(){})}
- dem();setInterval(dem,20000);
+  fetch('/chat/api/chua-doc',{method:'POST',headers:{'content-type':'application/json','x-erp-token':encodeURIComponent(t)},body:'{}'}).then(function(r){return r.json()}).then(function(j){var b=document.getElementById('chatBadge');if(!b||j.loi)return;b.style.display=j.n?'block':'none';b.textContent=j.n>99?'99+':j.n}).catch(function(){})}
+ dem();setInterval(dem,15000);
 }catch(e){}})();
