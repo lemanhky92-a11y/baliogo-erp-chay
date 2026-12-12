@@ -4,13 +4,15 @@ const url=process.env.DATABASE_URL,TOKEN=process.env.ADMIN_TOKEN||'';
 if(!url){console.error('Thiếu DATABASE_URL');process.exit(1);}
 const pool=new Pool({connectionString:url,ssl:/localhost|127\.0\.0\.1/.test(url)?false:{rejectUnauthorized:false},max:5});
 const W=path.join(__dirname,'..');
-const R=rt(pool,['srv.js','sx_srv.js','da_srv.js','antoan_srv.js','nk_srv.js'].map(f=>path.join(W,f)));
+const R=rt(pool,['srv.js','sx_srv.js','da_srv.js','antoan_srv.js','nk_srv.js'].map(f=>path.join(W,f)).concat([path.join(__dirname,'gas','chat_srv.js')]));
 const nhan=require('./gas/napnhanh.js')(pool);
 const zcn=require('./zalo-cn.js')(pool,TOKEN||url);
+const chat=require('./chat.js')(pool,R);
 const qAdmin=new Map();
 const laAdmin=async tok=>{if(!tok)return false;const c=qAdmin.get(tok);if(c&&c>Date.now())return true;try{await R.goi(tok,'zaloTrangThai',[],'');qAdmin.set(tok,Date.now()+60e3);return true;}catch(e){return false;}};
 const shim=fs.readFileSync(path.join(__dirname,'gas','shim-client.js'),'utf8');
-let html=null;const trang=()=>{if(html)return html;const f=path.join(__dirname,'public','index.html');let s=fs.readFileSync(f,'utf8');return html=s.replace(/<head[^>]*>/i,m=>m+'<script>'+shim+'</script>');};
+let html=null;const nutChat=fs.readFileSync(path.join(__dirname,'public','chat-nut.js'),'utf8');
+const trang=()=>{if(html)return html;const f=path.join(__dirname,'public','index.html');let s=fs.readFileSync(f,'utf8');s=s.replace(/<head[^>]*>/i,m=>m+'<script>'+shim+'</script>');return html=s.replace(/<\/body>/i,'<script>'+nutChat+'</script></body>');};
 let san=false;
 const send=(res,code,obj)=>{res.writeHead(code,{'content-type':'application/json; charset=utf-8','cache-control':'no-store'});res.end(JSON.stringify(obj));};
 const doc=req=>new Promise((ok,no)=>{let b=[],n=0;req.on('data',c=>{n+=c.length;if(n>60e6){no(new Error('Quá lớn'));req.destroy();}else b.push(c)});req.on('end',()=>ok(Buffer.concat(b).toString('utf8')));req.on('error',no)});
@@ -39,6 +41,12 @@ http.createServer(async(req,res)=>{
     const r=await R.goi('','capPin',[ma],mail);const tk=R.sheets.get('TAI_KHOAN');
     return send(res,200,{ok:true,ma:r.ma,pin:r.pin,soTaiKhoan:tk?tk.data.length-1:0});
    }catch(e){return send(res,200,{loi:String(e.message||e)});}
+  }
+  if(u==='/chat'&&req.method==='GET'){res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});return res.end(fs.readFileSync(path.join(__dirname,'public','chat.html'),'utf8'));}
+  if(req.method==='POST'&&u.startsWith('/chat/api/')){
+   if(!san)return send(res,503,{loi:'Máy chủ đang khởi động.'});
+   try{const b=JSON.parse(await doc(req)||'{}');const kq=await chat(u.slice(10),decodeURIComponent(String(req.headers['x-erp-token']||'')),b);return send(res,200,kq);}
+   catch(e){return send(res,200,{loi:String(e&&e.message||e)});}
   }
   if(u==='/zalo'&&req.method==='GET'){res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});return res.end(fs.readFileSync(path.join(__dirname,'public','zalo.html'),'utf8'));}
   if(req.method==='POST'&&u.startsWith('/zalo/api/')){ // Zalo cá nhân (bản thử): chỉ quản trị ERP, xác thực bằng phiên đăng nhập ERP

@@ -1,0 +1,56 @@
+// Chat nội bộ trong ERP: 1-1, nhóm, gửi file, gắn chứng từ. Dữ liệu nằm trong Postgres (bảng chat_*).
+module.exports=function(pool,R){
+ const sql=`
+ create table if not exists chat_phong(id serial primary key,loai text not null,ten text,khoa text unique,tao_boi text,luc timestamptz default now());
+ create table if not exists chat_tv(phong_id int references chat_phong(id) on delete cascade,ma text,doc_den bigint default 0,primary key(phong_id,ma));
+ create table if not exists chat_tep(id bigserial primary key,ten text,loai text,du_lieu bytea);
+ create table if not exists chat_tin(id bigserial primary key,phong_id int references chat_phong(id) on delete cascade,tu text,tu_ten text,noi_dung text,ref text,tep_id bigint,tep_ten text,tep_loai text,luc timestamptz default now());
+ create index if not exists chat_tin_phong on chat_tin(phong_id,id);`;
+ let san=null;const khoiTao=()=>san||(san=pool.query(sql));
+ const nv=()=>{const s=R.sheets.get('NHAN_VIEN');if(!s)return[];const h=s.data[0],i=n=>h.indexOf(n);
+  return s.data.slice(1).filter(r=>r[i('MA_NV')]&&!/nghỉ|thôi/i.test(String(r[i('TRANG_THAI')]||''))).map(r=>({ma:String(r[i('MA_NV')]),ten:String(r[i('HO_TEN')]||''),pb:String(r[i('BO_PHAN')]||r[i('CHUC_VU')]||'')}));};
+ const cache=new Map();
+ async function toi(tok){if(!tok)throw new Error('Chưa đăng nhập ERP.');const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
+  const u=await R.goi(tok,'chatToi',[],'');cache.set(tok,{u,h:Date.now()+60e3});return u;}
+ const q=(t,p)=>pool.query(t,p).then(r=>r.rows);
+ async function lamThanhVien(p,me){const r=await q('select 1 from chat_tv where phong_id=$1 and ma=$2',[p,me.ma]);if(!r.length)throw new Error('Bạn không ở trong cuộc trò chuyện này.');}
+ const H={
+  async toi(me){return me;},
+  async nguoi(me){return nv().filter(x=>x.ma!==me.ma);},
+  async phong(me){
+   const ten=Object.fromEntries(nv().map(x=>[x.ma,x.ten]));
+   const rs=await q(`select p.id,p.loai,p.ten,
+     (select string_agg(ma,',') from chat_tv where phong_id=p.id and ma<>$1) as khac,
+     (select count(*) from chat_tin t where t.phong_id=p.id and t.id>m.doc_den and t.tu<>$1) as chua,
+     (select row_to_json(x) from (select tu_ten,noi_dung,tep_ten,luc,id from chat_tin where phong_id=p.id order by id desc limit 1) x) as cuoi
+     from chat_phong p join chat_tv m on m.phong_id=p.id and m.ma=$1`,[me.ma]);
+   return rs.map(r=>({id:r.id,loai:r.loai,ten:r.loai==='nhom'?r.ten:(ten[r.khac]||r.khac||'(đã nghỉ)'),chua:Number(r.chua),cuoi:r.cuoi,sx:r.cuoi?r.cuoi.id:0})).sort((a,b)=>b.sx-a.sx);},
+  async 'chua-doc'(me){const r=await q(`select count(*) n from chat_tin t join chat_tv m on m.phong_id=t.phong_id and m.ma=$1 where t.id>m.doc_den and t.tu<>$1`,[me.ma]);return{n:Number(r[0].n)};},
+  async 'mo-dm'(me,b){const voi=String(b.voi||'');if(!voi||voi===me.ma)throw new Error('Chọn người để nhắn.');
+   const khoa='dm:'+[me.ma,voi].sort().join('|');
+   let r=await q('select id from chat_phong where khoa=$1',[khoa]);
+   if(!r.length){r=await q("insert into chat_phong(loai,khoa,tao_boi) values('dm',$1,$2) on conflict(khoa) do update set khoa=excluded.khoa returning id",[khoa,me.ma]);
+    await pool.query('insert into chat_tv(phong_id,ma) values($1,$2),($1,$3) on conflict do nothing',[r[0].id,me.ma,voi]);}
+   return{id:r[0].id};},
+  async 'tao-nhom'(me,b){const ten=String(b.ten||'').trim();const tv=[...new Set([me.ma,...(b.tv||[]).map(String)])];
+   if(!ten)throw new Error('Nhập tên nhóm.');if(tv.length<2)throw new Error('Chọn ít nhất một thành viên.');
+   const r=await q("insert into chat_phong(loai,ten,tao_boi) values('nhom',$1,$2) returning id",[ten,me.ma]);
+   for(const m of tv)await pool.query('insert into chat_tv(phong_id,ma) values($1,$2) on conflict do nothing',[r[0].id,m]);return{id:r[0].id};},
+  async 'them-tv'(me,b){await lamThanhVien(b.phong,me);const p=(await q('select loai from chat_phong where id=$1',[b.phong]))[0];if(!p||p.loai!=='nhom')throw new Error('Chỉ thêm người vào nhóm.');
+   for(const m of (b.tv||[]))await pool.query('insert into chat_tv(phong_id,ma) values($1,$2) on conflict do nothing',[b.phong,String(m)]);return{ok:true};},
+  async tin(me,b){await lamThanhVien(b.phong,me);const sau=Number(b.sau||0);
+   const ds=await q('select id,tu,tu_ten,noi_dung,ref,tep_id,tep_ten,tep_loai,luc from chat_tin where phong_id=$1 and id>$2 order by id desc limit 200',[b.phong,sau]);ds.reverse();
+   if(ds.length)await pool.query('update chat_tv set doc_den=greatest(doc_den,$3) where phong_id=$1 and ma=$2',[b.phong,me.ma,ds[ds.length-1].id]);
+   const tv=await q('select ma from chat_tv where phong_id=$1',[b.phong]);
+   return{ds,tv:tv.length};},
+  async gui(me,b){await lamThanhVien(b.phong,me);const text=String(b.text||'').slice(0,5000).trim(),ref=String(b.ref||'').slice(0,100).trim();let tid=null,tn=null,tl=null;
+   if(b.tep&&b.tep.b64){const buf=Buffer.from(b.tep.b64,'base64');if(buf.length>15e6)throw new Error('File quá 15 MB.');tn=String(b.tep.ten||'tep').slice(0,200);tl=String(b.tep.loai||'application/octet-stream').slice(0,100);
+    tid=(await q('insert into chat_tep(ten,loai,du_lieu) values($1,$2,$3) returning id',[tn,tl,buf]))[0].id;}
+   if(!text&&!tid)throw new Error('Tin nhắn trống.');
+   const r=await q('insert into chat_tin(phong_id,tu,tu_ten,noi_dung,ref,tep_id,tep_ten,tep_loai) values($1,$2,$3,$4,$5,$6,$7,$8) returning id',[b.phong,me.ma,me.ten,text,ref||null,tid,tn,tl]);
+   await pool.query('update chat_tv set doc_den=greatest(doc_den,$3) where phong_id=$1 and ma=$2',[b.phong,me.ma,r[0].id]);return{id:r[0].id};},
+  async tep(me,b){const r=await q('select t.ten,t.loai,t.du_lieu from chat_tep t join chat_tin g on g.tep_id=t.id join chat_tv m on m.phong_id=g.phong_id and m.ma=$2 where t.id=$1 limit 1',[b.id,me.ma]);
+   if(!r.length)throw new Error('Không có quyền xem file này.');return{ten:r[0].ten,loai:r[0].loai,b64:r[0].du_lieu.toString('base64')};}
+ };
+ return async function(h,tok,b){await khoiTao();const f=H[h];if(!f)throw new Error('Không có lệnh này.');return f(await toi(tok),b||{});};
+};

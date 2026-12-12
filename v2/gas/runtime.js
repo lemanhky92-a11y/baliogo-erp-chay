@@ -15,7 +15,7 @@ function taoRuntime(pool,srvFiles,opt){
  // ---------- nạp từ Postgres ----------
  async function nap(){
   sheets.clear();
-  const tb=(await pool.query("select table_name from information_schema.tables where table_schema='public' order by 1")).rows;
+  const tb=(await pool.query("select table_name from information_schema.tables where table_schema='public' and table_name not like 'chat\_%' order by 1")).rows;
   for(const {table_name:t} of tb){
    const cols=(await pool.query("select column_name,data_type from information_schema.columns where table_schema='public' and table_name=$1 order by ordinal_position",[t])).rows;
    const pk=(await pool.query("select a.attname from pg_index i join pg_attribute a on a.attrelid=i.indrelid and a.attnum=any(i.indkey) where i.indrelid=('public.\"'||$1||'\"')::regclass and i.indisprimary",[t])).rows.map(r=>r.attname);

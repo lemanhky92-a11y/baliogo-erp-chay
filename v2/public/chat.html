@@ -1,0 +1,57 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chat nội bộ</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:#fffaf4;color:#2b1d17;height:100vh;height:100dvh;display:flex;flex-direction:column}
+header{background:#2b1d17;color:#fff;padding:10px 14px;display:flex;gap:12px;align-items:center}header b{font-size:17px}header a{color:#F7A01A;text-decoration:none;margin-left:auto}
+#bd{flex:1;display:flex;min-height:0}#ds{width:300px;border-right:1px solid #eadfce;background:#fff;display:flex;flex-direction:column}#kh{flex:1;display:flex;flex-direction:column;min-width:0}
+#tk{display:flex;gap:6px;padding:8px}#tk input{flex:1;padding:8px;border:1px solid #e6cfa5;border-radius:8px}button{background:#F7A01A;color:#fff;border:0;border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}button.x{background:#eee;color:#333}
+#lst{overflow:auto;flex:1}.it{padding:10px 12px;border-bottom:1px solid #f3eadb;cursor:pointer}.it:hover,.it.on{background:#fff1dc}.it b{display:flex;justify-content:space-between}.it small{color:#7a6a5f;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bg{background:#E2231F;color:#fff;border-radius:10px;padding:0 7px;font-size:12px}
+#tt{padding:10px 14px;background:#fff;border-bottom:1px solid #eadfce;font-weight:600;display:flex;gap:10px;align-items:center}#tt .bk{display:none}
+#ms{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:6px}.m{max-width:75%;padding:8px 11px;border-radius:12px;background:#fff;border:1px solid #eadfce;align-self:flex-start;word-wrap:break-word;white-space:pre-wrap}.m.me{align-self:flex-end;background:#ffe8c2;border-color:#f7cf8a}.m small{display:block;color:#8a7a6f;font-size:11px}.m .rf{display:inline-block;background:#fde3e2;color:#a1130f;border-radius:6px;padding:1px 7px;font-size:12px;margin-bottom:3px}.m img{max-width:240px;border-radius:8px;display:block;margin-top:4px}
+#gui{display:flex;gap:6px;padding:8px;background:#fff;border-top:1px solid #eadfce;align-items:flex-end}#gui textarea{flex:1;padding:8px;border:1px solid #e6cfa5;border-radius:8px;resize:none;font:inherit;height:42px}#gui input.rf{width:110px;padding:8px;border:1px solid #e6cfa5;border-radius:8px}
+#rong{margin:auto;color:#8a7a6f}#dlg{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center}#dlg>div{background:#fff;border-radius:12px;padding:16px;width:min(420px,92vw);max-height:80vh;overflow:auto}#dlg label{display:block;padding:4px 0}
+@media(max-width:700px){#ds{width:100%}#kh{display:none}body.vao #ds{display:none}body.vao #kh{display:flex}#tt .bk{display:inline-block}.m{max-width:88%}}
+</style></head><body>
+<header><b>💬 Chat nội bộ</b><span id="ten"></span><a href="/">Về ERP</a></header>
+<div id="bd"><div id="ds"><div id="tk"><input id="tim" placeholder="Tìm người hoặc nhóm..."><button id="bm" title="Nhắn người mới">＋</button><button id="bn" class="x" title="Tạo nhóm">👥</button></div><div id="lst"></div></div>
+<div id="kh"><div id="tt"><button class="x bk" id="bk">←</button><span id="tn">Chọn một cuộc trò chuyện</span><button class="x" id="btv" style="display:none;margin-left:auto">Thêm người</button></div><div id="ms"><div id="rong">Chọn một người hoặc nhóm để bắt đầu.</div></div>
+<div id="gui" style="display:none"><button class="x" id="bt" title="Gửi file">📎</button><input type="file" id="tep" style="display:none"><input class="rf" id="rf" placeholder="Gắn phiếu (mã)"><textarea id="nd" placeholder="Nhập tin nhắn, Enter để gửi"></textarea><button id="bg">Gửi</button></div></div></div>
+<div id="dlg"><div id="dl"></div></div>
+<script>
+var T=localStorage.getItem('erpTok')||'',cur=null,ds=[],ng=[],last=0,tep=null,me=null,busy=false;
+var $=function(i){return document.getElementById(i)};
+function api(h,b){return fetch('/chat/api/'+h,{method:'POST',headers:{'content-type':'application/json','x-erp-token':encodeURIComponent(T)},body:JSON.stringify(b||{})}).then(function(r){return r.json()}).then(function(j){if(j.loi)throw new Error(j.loi);return j})}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function gio(s){var d=new Date(s);return d.toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})}
+function loi(e){alert(e.message||e)}
+function dsv(){var k=$('tim').value.toLowerCase();$('lst').innerHTML=ds.filter(function(p){return !k||p.ten.toLowerCase().indexOf(k)>=0}).map(function(p){var c=p.cuoi;return '<div class="it'+(cur&&cur.id===p.id?' on':'')+'" data-id="'+p.id+'"><b><span>'+(p.loai==='nhom'?'👥 ':'')+esc(p.ten)+'</span>'+(p.chua?'<span class="bg">'+p.chua+'</span>':'')+'</b><small>'+(c?esc((c.noi_dung||('📎 '+c.tep_ten))):'Chưa có tin nhắn')+'</small></div>'}).join('')||'<div class="it"><small>Chưa có cuộc trò chuyện. Bấm ＋ để nhắn người mới.</small></div>'}
+function napDs(){return api('phong').then(function(j){ds=j;dsv()})}
+function mo(id){cur=ds.filter(function(p){return p.id===id})[0];if(!cur)return;last=0;$('ms').innerHTML='';$('tn').textContent=cur.ten;$('gui').style.display='flex';$('btv').style.display=cur.loai==='nhom'?'':'none';document.body.classList.add('vao');dsv();tai()}
+function tai(){if(!cur||busy)return;busy=true;var id=cur.id;api('tin',{phong:id,sau:last}).then(function(j){busy=false;if(!cur||cur.id!==id)return;var bot=$('ms');var cuoi=bot.scrollHeight-bot.scrollTop-bot.clientHeight<80||last===0;
+ j.ds.forEach(function(m){last=Math.max(last,Number(m.id));var d=document.createElement('div');d.className='m'+(m.tu===me.ma?' me':'');
+  var h=(cur.loai==='nhom'&&m.tu!==me.ma?'<small>'+esc(m.tu_ten||m.tu)+'</small>':'')+(m.ref?'<span class="rf">'+esc(m.ref)+'</span><br>':'')+esc(m.noi_dung||'');
+  if(m.tep_id)h+='<div><a href="#" data-t="'+m.tep_id+'" data-n="'+esc(m.tep_ten)+'" data-l="'+esc(m.tep_loai)+'">📎 '+esc(m.tep_ten)+'</a></div>'+(/^image\//.test(m.tep_loai)?'<img data-i="'+m.tep_id+'">':'');
+  h+='<small>'+gio(m.luc)+'</small>';d.innerHTML=h;bot.appendChild(d);
+  var im=d.querySelector('img[data-i]');if(im)api('tep',{id:m.tep_id}).then(function(f){im.src='data:'+f.loai+';base64,'+f.b64}).catch(function(){})});
+ if(j.ds.length&&cuoi)bot.scrollTop=bot.scrollHeight;if(j.ds.length)napDs()}).catch(function(e){busy=false})}
+function gui(){var t=$('nd').value.trim();if(!cur||(!t&&!tep))return;var b={phong:cur.id,text:t,ref:$('rf').value,tep:tep};$('bg').disabled=true;
+ api('gui',b).then(function(){$('nd').value='';$('rf').value='';tep=null;$('bt').textContent='📎';$('bg').disabled=false;tai();napDs()}).catch(function(e){$('bg').disabled=false;loi(e)})}
+function dang(html){$('dl').innerHTML=html;$('dlg').style.display='flex'}function dong(){$('dlg').style.display='none'}
+function chon(tit,nut,cb,nhom,ten){var lab=ng.map(function(x){return '<label><input type="'+(nhom?'checkbox':'radio')+'" name="c" value="'+esc(x.ma)+'"> '+esc(x.ten)+' <small style="color:#8a7a6f">'+esc(x.ma+' · '+x.pb)+'</small></label>'}).join('');
+ dang('<b>'+tit+'</b>'+(ten?'<p><input id="gt" placeholder="Tên nhóm" style="width:100%;padding:8px;border:1px solid #e6cfa5;border-radius:8px"></p>':'')+'<p><input id="lt" placeholder="Tìm tên..." style="width:100%;padding:8px;border:1px solid #e6cfa5;border-radius:8px"></p><div id="ln">'+lab+'</div><p><button id="ok">'+nut+'</button> <button class="x" id="hu">Huỷ</button></p>');
+ $('hu').onclick=dong;$('lt').oninput=function(){var k=this.value.toLowerCase();[].forEach.call($('ln').children,function(l){l.style.display=l.textContent.toLowerCase().indexOf(k)>=0?'':'none'})};
+ $('ok').onclick=function(){var v=[].map.call($('dl').querySelectorAll('input[name=c]:checked'),function(i){return i.value});cb(v,ten&&$('gt').value)}}
+function nap2(f){(ng.length?Promise.resolve():api('nguoi').then(function(j){ng=j})).then(f).catch(loi)}
+$('lst').onclick=function(e){var i=e.target.closest('.it');if(i&&i.dataset.id)mo(Number(i.dataset.id))};
+$('tim').oninput=dsv;$('bk').onclick=function(){document.body.classList.remove('vao');cur=null;dsv()};
+$('bm').onclick=function(){nap2(function(){chon('Nhắn người mới','Mở',function(v){if(!v.length)return;api('mo-dm',{voi:v[0]}).then(function(j){dong();return napDs().then(function(){mo(j.id)})}).catch(loi)},false)})};
+$('bn').onclick=function(){nap2(function(){chon('Tạo nhóm','Tạo nhóm',function(v,t){api('tao-nhom',{ten:t,tv:v}).then(function(j){dong();return napDs().then(function(){mo(j.id)})}).catch(loi)},true,true)})};
+$('btv').onclick=function(){nap2(function(){chon('Thêm người vào nhóm','Thêm',function(v){if(!v.length)return;api('them-tv',{phong:cur.id,tv:v}).then(dong).catch(loi)},true)})};
+$('bg').onclick=gui;$('nd').onkeydown=function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();gui()}};
+$('bt').onclick=function(){$('tep').click()};
+$('tep').onchange=function(){var f=this.files[0];if(!f)return;if(f.size>15e6){alert('File quá 15 MB.');return}var r=new FileReader();r.onload=function(){tep={ten:f.name,loai:f.type||'application/octet-stream',b64:String(r.result).split(',')[1]};$('bt').textContent='📎 '+f.name.slice(0,14)};r.readAsDataURL(f);this.value=''};
+$('ms').onclick=function(e){var a=e.target.closest('a[data-t]');if(!a)return;e.preventDefault();api('tep',{id:a.dataset.t}).then(function(f){var by=atob(f.b64),u=new Uint8Array(by.length);for(var i=0;i<by.length;i++)u[i]=by.charCodeAt(i);var l=document.createElement('a');l.href=URL.createObjectURL(new Blob([u],{type:f.loai}));l.download=f.ten;l.click()}).catch(loi)};
+$('dlg').onclick=function(e){if(e.target===this)dong()};
+if(!T){document.body.innerHTML='<p style="padding:20px">Bạn cần đăng nhập ERP trước. <a href="/">Mở ERP</a></p>'}
+else api('toi').then(function(j){me=j;$('ten').textContent=j.ten;return napDs()}).then(function(){setInterval(function(){tai();napDs()},4000)}).catch(function(e){document.body.innerHTML='<p style="padding:20px">'+esc(e.message)+' <a href="/">Mở ERP để đăng nhập</a></p>'});
+</script></body></html>
