@@ -3247,7 +3247,7 @@ window.chatTimPhieu=function(q){q=String(q||'').toLowerCase().trim();const L=[],
  try{if(okm('lsx'))(M.lsx||[]).forEach(l=>L.push({t:'lsx',id:l.MA_LSX,k:String(l.NGAY||''),label:'Lệnh sản xuất '+l.MA_LSX,sub:dd(l.NGAY)+(l.MA_HANG_TP?' · '+l.MA_HANG_TP:'')+(l.TRANG_THAI?' · '+l.TRANG_THAI:'')}))}catch(e){}
  try{if(okm('np'))rows('NGHI_PHEP').forEach(r=>L.push({t:'np',id:String(r.SO_DON),k:String(r.NGAY_TAO||''),label:'Đơn từ '+r.SO_DON,sub:(r.LOAI_DON||'Nghỉ phép')+' · '+r.MA_NV}))}catch(e){}
  const f=q?L.filter(x=>(x.label+' '+x.sub+' '+x.id).toLowerCase().includes(q)):L;
- return f.sort((a,b)=>String(b.k).localeCompare(String(a.k))).slice(0,40).map(x=>({t:x.t,id:x.id,label:x.label,sub:x.sub}))};
+ f.sort((a,b)=>String(b.k).localeCompare(String(a.k)));let out=f;if(!q){const dem={};out=f.filter(x=>(dem[x.t]=(dem[x.t]||0)+1)<=8)}else out=f.slice(0,50);return out.map(x=>({t:x.t,id:x.id,label:x.label,sub:x.sub}))};
 let _chatDs=null;
 function chatDsTai(){if(_chatDs)return;_chatDs={cho:true};Promise.all([chatApi('nguoi'),chatApi('phong')]).then(([n,p])=>{_chatDs={nguoi:n,nhom:p.filter(x=>x.loai==='nhom'),dm:p.filter(x=>x.loai==='dm'),cho:false};if(SH)vChatDs()}).catch(er=>{_chatDs={loi:er.message,cho:false};if(SH)vChatDs()})}
 function vChatDs(){const el=$('shcl');if(!el||!SH)return;const C=SH.chat,d=_chatDs||{};if(d.cho||!d.nguoi){el.innerHTML=`<div class="meta">${d.loi?esc(d.loi):'Đang lấy danh sách…'}</div>`;return}
