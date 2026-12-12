@@ -18,7 +18,7 @@ main{flex:1;display:flex;min-height:0}#ds{width:300px;border-right:1px solid #f1
 <script>
 const T=localStorage.getItem('erpTok')||'';let cur=null,ds=[],hist=[],tep=null,qrs=false;
 const $=i=>document.getElementById(i);
-async function api(h,b){const r=await fetch('/zalo/api/'+h,{method:'POST',headers:{'content-type':'application/json','x-erp-token':T},body:JSON.stringify(b||{})});const j=await r.json();if(j.loi)throw new Error(j.loi);return j}
+async function api(h,b){const r=await fetch('/zalo/api/'+h,{method:'POST',headers:{'content-type':'application/json','x-erp-token':encodeURIComponent(T)},body:JSON.stringify(b||{})});const j=await r.json();if(j.loi)throw new Error(j.loi);return j}
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function tt(){try{const s=await api('trang-thai');
  const t={chua:'Chưa kết nối',cho_qr:'Đang chờ quét mã QR',da_quet:'Đã quét, hãy xác nhận trên điện thoại',dang_nhap:'Đang đăng nhập...',online:'Đã kết nối: '+esc(s.ten),mat_ket_noi:'Mất kết nối, đang thử lại',loi:'Lỗi'}[s.tt]||s.tt;

@@ -43,7 +43,7 @@ http.createServer(async(req,res)=>{
   if(u==='/zalo'&&req.method==='GET'){res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});return res.end(fs.readFileSync(path.join(__dirname,'public','zalo.html'),'utf8'));}
   if(req.method==='POST'&&u.startsWith('/zalo/api/')){ // Zalo cá nhân (bản thử): chỉ quản trị ERP, xác thực bằng phiên đăng nhập ERP
    if(!san)return send(res,503,{loi:'Máy chủ đang khởi động.'});
-   if(!await laAdmin(String(req.headers['x-erp-token']||'')))return send(res,401,{loi:'Cần đăng nhập ERP bằng tài khoản quản trị.'});
+   if(!await laAdmin(decodeURIComponent(String(req.headers['x-erp-token']||''))))return send(res,401,{loi:'Cần đăng nhập ERP bằng tài khoản quản trị.'});
    const h=u.slice(10),b=JSON.parse(await doc(req)||'{}');
    try{
     if(h==='trang-thai')return send(res,200,zcn.trangThai());
