@@ -12,7 +12,7 @@ const qAdmin=new Map();
 const laAdmin=async tok=>{if(!tok)return false;const c=qAdmin.get(tok);if(c&&c>Date.now())return true;try{await R.goi(tok,'zaloTrangThai',[],'');qAdmin.set(tok,Date.now()+60e3);return true;}catch(e){return false;}};
 const shim=fs.readFileSync(path.join(__dirname,'gas','shim-client.js'),'utf8');
 let html=null;const nutChat=fs.readFileSync(path.join(__dirname,'public','chat-nut.js'),'utf8');
-const trang=()=>{if(html)return html;const f=path.join(__dirname,'public','index.html');let s=fs.readFileSync(f,'utf8');s=s.replace(/<head[^>]*>/i,m=>m+'<script>'+shim+'</script>');return html=s.replace(/<\/body>/i,'<script>'+nutChat+'</script></body>');};
+const trang=()=>{if(html)return html;const f=path.join(__dirname,'public','index.html');let s=fs.readFileSync(f,'utf8');s=s.replace(/<head[^>]*>/i,m=>m+'<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/i180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ERP Baliogo"><meta name="theme-color" content="#2b1d17"><script>'+shim+'</script>');return html=s.replace(/<\/body>/i,'<script>'+nutChat+'</script></body>');};
 let san=false;
 const send=(res,code,obj)=>{res.writeHead(code,{'content-type':'application/json; charset=utf-8','cache-control':'no-store'});res.end(JSON.stringify(obj));};
 const doc=req=>new Promise((ok,no)=>{let b=[],n=0;req.on('data',c=>{n+=c.length;if(n>60e6){no(new Error('Quá lớn'));req.destroy();}else b.push(c)});req.on('end',()=>ok(Buffer.concat(b).toString('utf8')));req.on('error',no)});
@@ -44,6 +44,7 @@ http.createServer(async(req,res)=>{
   }
   if(u==='/vendor/html2canvas.js'&&req.method==='GET'){res.writeHead(200,{'content-type':'application/javascript','cache-control':'public,max-age=86400'});return res.end(fs.readFileSync(path.join(__dirname,'node_modules','html2canvas','dist','html2canvas.min.js')));}
   {const m=u.match(/^\/anh\/(ERPANH_[\w]+)\.png$/);if(m&&req.method==='GET'){const f=path.join(__dirname,'public','anh',m[1]+'.png');if(fs.existsSync(f)){res.writeHead(200,{'content-type':'image/png','cache-control':'public,max-age=3600'});return res.end(fs.readFileSync(f));}}}
+  if(req.method==='GET'&&(u==='/manifest.webmanifest'||/^\/icons\/i(192|512|180)\.png$/.test(u))){const f=path.join(__dirname,'public',u);res.writeHead(200,{'content-type':u.endsWith('.png')?'image/png':'application/manifest+json','cache-control':'public,max-age=3600'});return res.end(fs.readFileSync(f));}
   if(u==='/sw.js'&&req.method==='GET'){res.writeHead(200,{'content-type':'application/javascript','cache-control':'no-cache','service-worker-allowed':'/'});return res.end(fs.readFileSync(path.join(__dirname,'public','sw.js')));}
   if(u==='/chat'&&req.method==='GET'){res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});return res.end(fs.readFileSync(path.join(__dirname,'public','chat.html'),'utf8'));}
   if(req.method==='POST'&&u.startsWith('/chat/api/')){

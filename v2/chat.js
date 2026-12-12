@@ -93,6 +93,9 @@ module.exports=function(pool,R){
   async 'ava-xoa'(me,b){let ma=me.ma;if(b.phong){await lamThanhVien(b.phong,me);ma='g'+Number(b.phong)}await pool.query('delete from chat_ava where ma=$1',[ma]);return{ok:true};},
   async 'ava-ds'(me,b){const co=b.co||{};const rs=await q('select ma,loai,v,replace(encode(du_lieu,\'base64\'),E\'\\n\',\'\') as d from chat_ava where true',[]);
    return{ds:rs.filter(r=>String(co[r.ma])!==String(r.v)).map(r=>({ma:r.ma,v:Number(r.v),d:'data:'+r.loai+';base64,'+r.d})),co:rs.map(r=>r.ma)};},
+  async goi(me,b){const den=String(b.den||'');if(!den||!b.m||!b.m.t)throw new Error('Thiếu thông tin cuộc gọi.');const G=global.__goi||(global.__goi={});const m=Object.assign({},b.m,{tu:me.ma,ten:me.ten,ts:Date.now()});(G[den]=G[den]||[]).push(m);
+   if(m.t==='offer'){try{const subs=(await pool.query('select endpoint,p256dh,auth from chat_push where ma=$1',[den])).rows;const pl=JSON.stringify({t:'📞 Cuộc gọi đến',b:me.ten+' đang gọi cho anh/chị. Mở ERP để nghe máy.',p:0});await Promise.all(subs.map(x=>wp.sendNotification({endpoint:x.endpoint,keys:{p256dh:x.p256dh,auth:x.auth}},pl,{TTL:30}).catch(()=>{})))}catch(e){}}return{ok:true};},
+  async 'goi-poll'(me){const G=global.__goi||(global.__goi={});const e=(G[me.ma]||[]).filter(x=>Date.now()-x.ts<90000);G[me.ma]=[];return{e};},
   async 'push-khoa'(me){return{key:vapid.publicKey};},
   async 'push-dk'(me,b){const x=b.sub||{};if(!x.endpoint||!x.keys)throw new Error('Thiếu thông tin đăng ký.');await pool.query('insert into chat_push(endpoint,ma,p256dh,auth) values($1,$2,$3,$4) on conflict(endpoint) do update set ma=excluded.ma,p256dh=excluded.p256dh,auth=excluded.auth',[x.endpoint,me.ma,x.keys.p256dh,x.keys.auth]);return{ok:true};},
   async 'push-huy'(me,b){await pool.query('delete from chat_push where endpoint=$1 and ma=$2',[String(b.endpoint||''),me.ma]);return{ok:true};},
