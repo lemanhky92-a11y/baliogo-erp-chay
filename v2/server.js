@@ -42,6 +42,7 @@ http.createServer(async(req,res)=>{
     return send(res,200,{ok:true,ma:r.ma,pin:r.pin,soTaiKhoan:tk?tk.data.length-1:0});
    }catch(e){return send(res,200,{loi:String(e.message||e)});}
   }
+  if(u==='/vendor/html2canvas.js'&&req.method==='GET'){res.writeHead(200,{'content-type':'application/javascript','cache-control':'public,max-age=86400'});return res.end(fs.readFileSync(path.join(__dirname,'node_modules','html2canvas','dist','html2canvas.min.js')));}
   if(u==='/chat'&&req.method==='GET'){res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});return res.end(fs.readFileSync(path.join(__dirname,'public','chat.html'),'utf8'));}
   if(req.method==='POST'&&u.startsWith('/chat/api/')){
    if(!san)return send(res,503,{loi:'Máy chủ đang khởi động.'});
