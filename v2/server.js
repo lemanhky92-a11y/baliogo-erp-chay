@@ -43,6 +43,7 @@ http.createServer(async(req,res)=>{
    }catch(e){return send(res,200,{loi:String(e.message||e)});}
   }
   if(u==='/vendor/html2canvas.js'&&req.method==='GET'){res.writeHead(200,{'content-type':'application/javascript','cache-control':'public,max-age=86400'});return res.end(fs.readFileSync(path.join(__dirname,'node_modules','html2canvas','dist','html2canvas.min.js')));}
+  {const m=u.match(/^\/anh\/(ERPANH_[\w]+)\.png$/);if(m&&req.method==='GET'){const f=path.join(__dirname,'public','anh',m[1]+'.png');if(fs.existsSync(f)){res.writeHead(200,{'content-type':'image/png','cache-control':'public,max-age=3600'});return res.end(fs.readFileSync(f));}}}
   if(u==='/sw.js'&&req.method==='GET'){res.writeHead(200,{'content-type':'application/javascript','cache-control':'no-cache','service-worker-allowed':'/'});return res.end(fs.readFileSync(path.join(__dirname,'public','sw.js')));}
   if(u==='/chat'&&req.method==='GET'){res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});return res.end(fs.readFileSync(path.join(__dirname,'public','chat.html'),'utf8'));}
   if(req.method==='POST'&&u.startsWith('/chat/api/')){

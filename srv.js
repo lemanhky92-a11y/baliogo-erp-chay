@@ -1324,7 +1324,7 @@ SRV.zaloGui = function(chats, loais, text){
   var noi = (text ? [text] : []).concat(ds.map(function(k){ return zBanTin_(k); })).join('\n\n'), loi = [], ten = {};
   var anh = []; if(coAnh){ var D = zData_(), cache = {}; (ds.length ? ds : ['BGD']).forEach(function(k){ anh = anh.concat(zAnhUrl_(k, D, cache)); }); }
   // Ảnh có sẵn trên Drive (dán link/ID ở màn Bot Zalo): chép vào thư mục ảnh tạm (tự xoá sau 1 ngày), chia sẻ link rồi gửi
-  fl.forEach(function(id){ var f = zThuMucAnh_().createFile(DriveApp.getFileById(id).getBlob()); f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); anh.push({tieu:'Ảnh kết quả', cap:'', url:'https://lh3.googleusercontent.com/d/' + f.getId(), url2:'https://drive.google.com/uc?export=view&id=' + f.getId()}); });
+  fl.forEach(function(id){ if(/^ERPANH_/.test(id)){ var u0='https://erp-baliogo.com/anh/' + id + '.png'; anh.push({tieu:'Ảnh hướng dẫn', cap:'', url:u0, url2:u0}); return; } var f = zThuMucAnh_().createFile(DriveApp.getFileById(id).getBlob()); f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); anh.push({tieu:'Ảnh kết quả', cap:'', url:'https://lh3.googleusercontent.com/d/' + f.getId(), url2:'https://drive.google.com/uc?export=view&id=' + f.getId()}); });
   zNhanDs_().v.forEach(function(r){ ten[String(r.CHAT_ID)] = r.TEN || r.CHAT_ID; });
   chats.forEach(function(c){ var ok = noi ? zGui_(c, noi) : true; if(ok && anh.length) ok = zGuiAnh_(c, anh); if(!ok) loi.push(ten[c] || c); });
   zLog_('Gửi ngay ' + (ds.join('+') || (noi ? 'lời nhắn' : '')) + (anh.length ? ' + ' + anh.length + ' ảnh' : '') + ' cho ' + chats.map(function(c){ return ten[c] || c; }).join(', ') + (loi.length ? ' (LỖI: ' + loi.join(', ') + ')' : ''));
