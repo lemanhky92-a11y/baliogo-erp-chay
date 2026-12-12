@@ -169,7 +169,13 @@ function moLk(x){if(window.parent!==window)parent.postMessage({chat:'xem',x:x},l
 var lkDinh=null;
 function datLk(P){lkDinh=P;var c=$('lkch');if(!P){c.style.display='none';return}c.style.display='inline';c.textContent='🔖 '+String(P.tieu).slice(0,28)+' ✕'}
 $('lkch').onclick=function(){datLk(null)};
-$('bpx').onclick=function(){if(window.parent===window){alert('Hãy mở chat từ trong ERP: mở một phiếu rồi bấm 🔖 để gắn.');return}parent.postMessage({chat:'lay-phieu'},location.origin)};
+var pxT=null;
+function pxVe(ds,dangMo){$('pxl').innerHTML=(dangMo?'<div class="it" data-pm="1">'+'<span class="av s" style="background:#F7A01A">📌</span><div class="gt"><div class="r1"><b>Phiếu đang mở trên ERP</b></div><div class="r2"><span>'+esc(dangMo.tieu)+'</span></div></div></div>':'')+(ds.length?ds.map(function(x,i){return '<div class="it" data-pi="'+i+'"><span class="av s" style="background:'+mau(x.t)+'">📄</span><div class="gt"><div class="r1"><b>'+esc(x.label)+'</b></div><div class="r2"><span>'+esc(x.sub)+'</span></div></div></div>'}).join(''):'<div style="padding:12px;color:#8f959e">Không tìm thấy phiếu nào'+($('pxq').value?' khớp "'+esc($('pxq').value)+'"':'')+'.</div>');window._pxDs=ds}
+function pxHoi(){parent.postMessage({chat:'tim-phieu',q:$('pxq').value},location.origin)}
+$('bpx').onclick=function(){if(window.parent===window){alert('Hãy mở chat từ trong ERP để gắn phiếu.');return}
+ dang('<b style="font-size:16px">Gắn phiếu vào tin nhắn</b><input type="text" id="pxq" placeholder="Gõ mã phiếu, tên kho, nhà cung cấp, khách hàng…"><div id="pxl" style="max-height:48vh;overflow:auto;margin:6px -4px"><div style="padding:12px;color:#8f959e">Đang tải…</div></div><p style="text-align:right"><button class="bx" id="hu">Đóng</button></p>');
+ $('hu').onclick=dong;$('pxq').focus();var tm=null;$('pxq').oninput=function(){clearTimeout(tm);tm=setTimeout(pxHoi,200)};
+ $('pxl').onclick=function(e){var i=e.target.closest('.it');if(!i)return;if(i.dataset.pm){parent.postMessage({chat:'lay-phieu'},location.origin)}else{var x=window._pxDs[Number(i.dataset.pi)];parent.postMessage({chat:'lay-phieu',t:x.t,id:x.id},location.origin)}};pxHoi()};
 var pkId=null;
 function hienPk(btn,id){var p=$('pk');pkId=id;p.innerHTML=BT.map(function(x){return '<button>'+x+'</button>'}).join('');var r=btn.getBoundingClientRect();p.style.display='block';p.style.left=Math.max(4,Math.min(r.left-20,innerWidth-250))+'px';p.style.top=Math.max(4,r.top-40)+'px'}
 $('pk').onclick=function(e){e.stopPropagation();if(e.target.tagName==='BUTTON'){var id=pkId;this.style.display='none';api('phan-ung',{id:id,bt:e.target.textContent}).then(function(){tai();if(gocId)taiChuoi()}).catch(loi)}};
@@ -185,7 +191,8 @@ function guiChuoi(){var t=$('ctn').value.trim();if(!t||!gocId)return;$('ctn').va
 $('ctg').onclick=guiChuoi;$('ctx').onclick=dongChuoi;$('ctn').onkeydown=function(e){if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();guiChuoi()}};
 $('ct').onclick=function(e){var t=e.target,p=t.closest('[data-p]');var lc=t.closest('.lkc');if(lc){moLk(lc.dataset.x);return}if(p){api('phan-ung',{id:p.dataset.p,bt:p.dataset.b}).then(function(){ctSig='';taiChuoi();tai()}).catch(loi);return}var pk=t.closest('[data-pk]');if(pk){e.stopPropagation();hienPk(pk,pk.dataset.pk);return}var sa=t.closest('[data-s]');if(sa){suaTin(sa.dataset.s);return}var a=t.closest('a[data-t]');if(a){e.preventDefault();api('tep',{id:a.dataset.t}).then(function(f){var by=atob(f.b64),u=new Uint8Array(by.length);for(var i=0;i<by.length;i++)u[i]=by.charCodeAt(i);var l=document.createElement('a');l.href=URL.createObjectURL(new Blob([u],{type:f.loai}));l.download=f.ten;l.click()}).catch(loi)}};
 window.addEventListener('message',function(e){var d=e.data||{};if(d.chat==='mo-phong'&&d.p){napDs().then(function(){mo(Number(d.p))});return}if(d.chat==='dinh-kem'&&d.b64){tep={ten:d.ten,loai:d.loai||'image/png',b64:d.b64};var c=$('tepch');c.style.display='inline';c.textContent='📎 '+d.ten.slice(0,22)+' ✕';c.style.cursor='pointer';c.onclick=function(){tep=null;c.style.display='none'};if(d.text)$('nd').value=($('nd').value?$('nd').value+'\n':'')+d.text;if(cur)$('nd').focus()}
- if(d.chat==='phieu'){if(d.loi){alert(d.loi)}else if(d.P){datLk(d.P);$('nd').focus()}return}
+ if(d.chat==='ds-phieu'){if($('pxl'))pxVe(d.ds||[],d.dangMo);return}
+ if(d.chat==='phieu'){if(d.loi){alert(d.loi)}else if(d.P){dong();datLk(d.P);$('nd').focus()}return}
  if(d.chat==='chen-chu'&&d.text){var n=$('nd');n.value=(n.value?n.value+'\n':'')+d.text;if(cur)n.focus()}});
 $('dlg').onclick=function(e){if(e.target===this)dong()};
 if(!T){document.body.innerHTML='<p style="padding:20px">Bạn cần đăng nhập ERP trước. <a href="/" target="_top">Mở ERP</a></p>'}
