@@ -34,6 +34,9 @@
  if(coPush){bell(false);navigator.serviceWorker.register('/sw.js').then(function(){return navigator.serviceWorker.ready}).then(function(r){return r.pushManager.getSubscription()}).then(function(s){if(s&&Notification.permission==='granted')dkPush()}).catch(function(){});
   navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.chat==='mo'){mo();fr.contentWindow.postMessage({chat:'mo-phong',p:e.data.p},location.origin)}})}
  var qs=new URLSearchParams(location.search).get('chat');if(qs){mo();setTimeout(function(){fr&&fr.contentWindow.postMessage({chat:'mo-phong',p:qs},location.origin)},1800)}
+ window.addEventListener('message',function(e){if(e.origin!==location.origin)return;var d=e.data||{};
+  if(d.chat==='xem'){box.classList.remove('on');if(typeof window.moLinkXem==='function')window.moLinkXem(d.x);else location.href='/?xem='+encodeURIComponent(d.x)}
+  if(d.chat==='lay-phieu'){var P=null;try{P=window.chatPhieuDangXem&&window.chatPhieuDangXem()}catch(x){}fr.contentWindow.postMessage(P?{chat:'phieu',P:P}:{chat:'phieu',loi:'Chưa có phiếu nào đang mở. Mở một phiếu trong ERP (bấm vào phiếu để xem chi tiết) rồi bấm 🔖 lại. Hoặc dùng nút "📤 Chia sẻ" trong phiếu để chọn người nhận.'},location.origin)}});
  // kéo cửa sổ bằng thanh tiêu đề
  var tb=box.querySelector('.tb'),dx=0,dy=0,k=false;
  tb.onmousedown=function(e){if(e.target.tagName==='BUTTON')return;k=true;var r=box.getBoundingClientRect();dx=e.clientX-r.left;dy=e.clientY-r.top;fr&&(fr.style.pointerEvents='none');e.preventDefault()};

@@ -3230,10 +3230,22 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-share]');i
 
 // ---------- hộp Chia sẻ ----------
 let SH=null,_danhBa=null;
-function linkXem(x){return DB&&DB.url&&x?DB.url+'?xem='+encodeURIComponent(x):''}
-function chiaSe(P){SH={P,chon:{},loi:'',anh:!!P.anh,busy:false};veChiaSe();if(!_danhBa)RUN('zaloDanhBa').then(r=>{_danhBa=r;veChiaSe()}).catch(er=>{_danhBa={co:false,ds:[],loi:er.message};veChiaSe()})}
+function linkXem(x){const u=(DB&&DB.url)||(location.origin+'/');return x?u+'?xem='+encodeURIComponent(x):''}
+// ---- Chat nội bộ: gắn phiếu đang mở + chia sẻ chọn người/nhóm nhận ----
+function chatApi(h,b){return fetch('/chat/api/'+h,{method:'POST',headers:{'content-type':'application/json','x-erp-token':encodeURIComponent(TOK)},body:JSON.stringify(b||{})}).then(r=>r.json()).then(j=>{if(j.loi)throw new Error(j.loi);return j})}
+function chatLk(P){return {x:P.xem||'',tieu:P.tieu||'',loai:P.loai||'',tom:String(P.text||'').slice(0,800)}}
+window.chatPhieuDangXem=function(){const b=document.querySelector('#sheetHost [data-in][data-id]')||document.querySelector('[data-in][data-id]');if(!b)return null;let t=b.dataset.in,id=b.dataset.id;if(t==='pl'&&!String(id).includes('|'))id=st.nsky+'|'+id;const o=layPhieu(t,id);if(!o)return null;
+ return {tieu:o.tieuDe+(o.phu?' '+o.phu:'')+(o.so?' · '+o.so:''),loai:IN_TEN[t],x:t+':'+id,xem:t+':'+id,text:noiDungPhieu(o)}};
+let _chatDs=null;
+function chatDsTai(){if(_chatDs)return;_chatDs={cho:true};Promise.all([chatApi('nguoi'),chatApi('phong')]).then(([n,p])=>{_chatDs={nguoi:n,nhom:p.filter(x=>x.loai==='nhom'),dm:p.filter(x=>x.loai==='dm'),cho:false};if(SH)vChatDs()}).catch(er=>{_chatDs={loi:er.message,cho:false};if(SH)vChatDs()})}
+function vChatDs(){const el=$('shcl');if(!el||!SH)return;const C=SH.chat,d=_chatDs||{};if(d.cho||!d.nguoi){el.innerHTML=`<div class="meta">${d.loi?esc(d.loi):'Đang lấy danh sách…'}</div>`;return}
+ const q=(C.q||'').toLowerCase(),ok=t=>!q||String(t).toLowerCase().includes(q);
+ const nh=d.nhom.filter(x=>ok(x.ten)).map(x=>['p:'+x.id,'👥 '+x.ten]),ng=d.nguoi.filter(x=>ok(x.ten)||ok(x.ma)).slice(0,q?40:14).map(x=>['u:'+x.ma,x.ten]);
+ el.innerHTML=[...nh,...ng].map(([k,t])=>`<button type="button" class="chip" data-shc="${esc(k)}" aria-pressed="${!!C.chon[k]}">${esc(t)}</button>`).join('')||'<div class="meta">Không tìm thấy.</div>';
+ const n=Object.keys(C.chon).length,b=$('shcg');if(b){b.disabled=C.busy||!n;b.textContent=C.busy?'Đang gửi…':`Gửi qua chat (${n})`}}
+function chiaSe(P){SH={P,chon:{},loi:'',anh:!!P.anh,busy:false,chat:{chon:{},q:'',note:'',busy:false}};veChiaSe();chatDsTai();if(!_danhBa)RUN('zaloDanhBa').then(r=>{_danhBa=r;veChiaSe()}).catch(er=>{_danhBa={co:false,ds:[],loi:er.message};veChiaSe()})}
 function veChiaSe(){let h=$('shHost');if(!h){h=document.createElement('div');h.id='shHost';document.body.appendChild(h)}if(!SH){h.innerHTML='';return}
- const P=SH.P,lk=linkXem(P.xem),db=_danhBa,mt=MOD_TEN[P.mod]||'';
+ if($('shcn'))SH.chat.note=$('shcn').value;const P=SH.P,lk=linkXem(P.xem),db=_danhBa,mt=MOD_TEN[P.mod]||'';
  h.innerHTML=`<div class="scrim" data-shx></div><div class="sheet shs" role="dialog" aria-modal="true" aria-label="Chia sẻ"><button class="x" data-shx>Đóng</button>
  <div class="meta">Chia sẻ ${esc(P.loai||'')}</div><h2 style="margin:4px 0 10px">${esc(P.tieu)}</h2>
  <div class="shgrid">
@@ -3243,23 +3255,32 @@ function veChiaSe(){let h=$('shHost');if(!h){h=document.createElement('div');h.i
   ${P.bang?`<button type="button" class="shb" data-sh="csv"><b>⬇️ Tải file Excel (CSV)</b><span>${fmt(P.bang.hang.length)} dòng số liệu</span></button>`:''}
  </div>
  <div class="note" style="margin-top:10px">🔒 Người nhận mở link phải đăng nhập ERP${mt?` và có quyền xem <b>${esc(mt)}</b>`:''} mới thấy nội dung. Bản sao chép và file tải về thì ai cầm cũng đọc được, chỉ gửi cho đúng người.</div>
+ <h3 style="margin-top:16px">💬 Gửi qua Chat nội bộ</h3>
+ <div class="meta">Chọn người hoặc nhóm nhận. Tin gửi đi có thẻ phiếu, bấm vào là mở thẳng phiếu trên ERP.</div>
+ <input id="shct" class="ztxt" style="width:100%;margin-top:6px" placeholder="Tìm người hoặc nhóm…" value="${esc(SH.chat.q)}" autocomplete="off"><div class="zact" id="shcl" style="margin-top:6px;max-height:120px;overflow:auto"></div>
+ <textarea id="shcn" class="ztxt" style="margin-top:6px;width:100%;min-height:54px" placeholder="Lời nhắn kèm theo, ví dụ: Chị kiểm giúp em phiếu này (không bắt buộc)">${esc(SH.chat.note)}</textarea>
+ <button class="btn" id="shcg" data-sh="chat" style="margin-top:8px" disabled>Gửi qua chat</button>
  <h3 style="margin-top:16px">Gửi qua bot Zalo của công ty</h3>
  ${!db?'<div class="meta">Đang lấy danh sách người nhận…</div>':!db.co?`<div class="meta">${esc(db.loi||'Bot Zalo chưa được cài. Quản lý cài ở Hệ thống > Bot Zalo.')}</div>`:!db.ds.length?'<div class="meta">Chưa có ai đăng ký nhận tin Zalo. Người nhận nhắn /dangky cho bot, Quản lý duyệt ở Hệ thống > Bot Zalo.</div>':
   `<div class="zact">${db.ds.map(d=>`<button type="button" class="chip" data-shk="${esc(d.k)}" aria-pressed="${!!SH.chon[d.k]}">${d.loai==='Nhóm'?'👥 ':''}${esc(d.ten)}</button>`).join('')}</div>
   <textarea id="shloi" class="ztxt" style="margin-top:8px;width:100%;min-height:60px" placeholder="Lời nhắn kèm theo (không bắt buộc)">${esc(SH.loi)}</textarea>
   ${P.anh?`<label class="meta" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="shanh" ${SH.anh?'checked':''}> Kèm ảnh biểu đồ</label>`:''}
   <button class="btn" data-sh="zalo" style="margin-top:10px" ${SH.busy||!Object.keys(SH.chon).length?'disabled':''}>${SH.busy?'Đang gửi…':`Gửi Zalo (${Object.keys(SH.chon).length})`}</button>`}
- </div>`}
+ </div>`;vChatDs()}
 function chepChu(s){const ok=()=>toast('Đã sao chép.');if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(s).then(ok).catch(()=>chepCu(s));chepCu(s)}
 function chepCu(s){const t=document.createElement('textarea');t.value=s;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();let k=false;try{k=document.execCommand('copy')}catch(e){}t.remove();toast(k?'Đã sao chép.':'Trình duyệt không cho sao chép tự động. Bôi đen rồi Ctrl+C.',!k)}
 function taiCSV(ten,b){const q=c=>{const s=c==null?'':String(c);return /[",;\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
  const L=[b.cot.map(q).join(',')].concat(b.hang.map(r=>r.map(q).join(',')));if(b.tong)L.push(b.tong.map(q).join(','));
  const blob=new Blob(['﻿'+'sep=,\r\n'+L.join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=ten.replace(/[\\/:*?"<>|]+/g,'-').slice(0,80)+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('Đã tải file. Mở bằng Excel.')}
 function chuChiaSe(P){const lk=linkXem(P.xem);return `${P.tieu}\n${P.text||''}${lk?`\n\nXem trên ERP: ${lk}`:''}`.trim()}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-shx],[data-sh],[data-shk]');if(!t||!SH)return;e.preventDefault();e.stopPropagation();const P=SH.P;
+document.addEventListener('click',e=>{const t=e.target.closest('[data-shx],[data-sh],[data-shk],[data-shc]');if(!t||!SH)return;e.preventDefault();e.stopPropagation();const P=SH.P;
+ if(t.dataset.shc){const k=t.dataset.shc,C=SH.chat;if(C.chon[k])delete C.chon[k];else C.chon[k]=1;return vChatDs()}
  if(t.dataset.shx!==undefined){SH=null;return veChiaSe()}
  if(t.dataset.shk){const k=t.dataset.shk;SH.loi=($('shloi')||{}).value||SH.loi;if(SH.chon[k])delete SH.chon[k];else SH.chon[k]=1;return veChiaSe()}
  const k=t.dataset.sh;
+ if(k==='chat'){const C=SH.chat,ks=Object.keys(C.chon);if(!ks.length||C.busy)return;C.note=($('shcn')||{}).value||'';C.busy=true;vChatDs();
+  (async()=>{let n=0,loi=[];for(const k of ks){try{let ph;if(k[0]==='p')ph=Number(k.slice(2));else ph=(await chatApi('mo-dm',{voi:k.slice(2)})).id;await chatApi('gui',{phong:ph,text:C.note,lk:chatLk(P)});n++}catch(er){loi.push(er.message)}}
+   toast(n?`Đã gửi qua chat cho ${n} người/nhóm.${loi.length?' Lỗi: '+loi[0]:''}`:('Không gửi được: '+(loi[0]||'')),!n||!!loi.length);if(n){SH=null;veChiaSe()}else if(SH){SH.chat.busy=false;vChatDs()}})();return}
  if(k==='link')return chepChu(linkXem(P.xem));
  if(k==='text')return chepChu(chuChiaSe(P));
  if(k==='csv')return taiCSV(P.tieu,P.bang);
@@ -3267,6 +3288,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-shx],[data
  if(k==='zalo'){SH.loi=($('shloi')||{}).value||'';SH.anh=!!($('shanh')||{}).checked;SH.busy=true;veChiaSe();
   RUN('zaloChiaSe',Object.keys(SH.chon),{tieu:P.tieu,mod:P.mod,xem:P.xem,text:P.text,loi:SH.loi,anh:SH.anh?P.anh:null}).then(r=>{toast(`Đã gửi Zalo cho ${r.n} người/nhóm${r.anh?' kèm ảnh':''}.${r.loi.length?' Lỗi: '+r.loi.join(', '):''}`,!!r.loi.length);SH=null;veChiaSe()}).catch(er=>{toast(er.message,true);if(SH){SH.busy=false;veChiaSe()}})}},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&SH){SH=null;veChiaSe()}});
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='shct'&&SH){SH.chat.q=e.target.value;vChatDs()}});
 
 // ---------- mở link được chia sẻ (?xem=loai:ma) ----------
 let _xemCho=null;
@@ -6077,7 +6099,7 @@ document.addEventListener('click',e=>{if(!M||st.mod!=='sx')return;const t=e.targ
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.id==='tkq'){st.tkq=t.value;clearTimeout(window._tkT);window._tkT=setTimeout(render,250)}});
 
 // ---------- Hệ thống › An toàn dữ liệu: nạp Báo cáo KHSX Hưng Yên ----------
-const F_KHSX='1zknn54WMhlscd9ztZCMTC2xcXEM_0ja8';let _khsxKq=null;
+const F_KHSX='14yEb-5hDaijCBUEaySIljlmuMoRmaXuO';let _khsxKq=null;
 const F_KHSX_TN='174xJwrZaenEH9Lmy4tfpYlIMq_OsPnJJ';let _khsxKqTn=null;
 function khsxTomTat(k){return `<div class="kv" style="margin-top:8px"><div><span>Yêu cầu còn phải SX (${esc(k.nm||'Bali')})</span><b>${fmt(k.ycMoi)} mã (thay ${fmt(k.ycCu)} dòng Excel cũ)</b></div><div><span>Ô KH/TH từng ngày từ 01/11</span><b>${fmt(k.khMoi)} ô (thay ${fmt(k.khCu)} ô Excel cũ, giữ ${fmt(k.khApp)} ô nhập trong app)</b></div><div><span>Mã BTP gắn với mã TP</span><b>${fmt(k.btp)} mã</b></div>${k.hangMoi?`<div><span>Mã mới thêm vào danh mục hàng</span><b>${fmt(k.hangMoi)}: ${esc((k.hangMoiMa||[]).join(', '))}</b></div>`:''}${k.khongMa?`<div><span>Mã chưa có trong danh mục hàng (bỏ qua)</span><b>${fmt(k.khongMa)}: ${esc((k.maThieu||[]).join(', '))}</b></div>`:''}</div>`}
 {const g=vHtAn;vHtAn=function(){const h=g();if(!ME.admin)return h;
