@@ -1,5 +1,6 @@
 // Chat nội bộ trong ERP: 1-1, nhóm, gửi file, gắn chứng từ. Dữ liệu nằm trong Postgres (bảng chat_*).
 module.exports=function(pool,R){
+ const wp=require('web-push');let vapid=null;
  const sql=`
  create table if not exists chat_phong(id serial primary key,loai text not null,ten text,khoa text unique,tao_boi text,luc timestamptz default now());
  create table if not exists chat_tv(phong_id int references chat_phong(id) on delete cascade,ma text,doc_den bigint default 0,primary key(phong_id,ma));
@@ -12,8 +13,20 @@ module.exports=function(pool,R){
  alter table chat_tin add column if not exists sua_luc timestamptz;
  alter table chat_tin add column if not exists thu_hoi boolean default false;
  create table if not exists chat_pu(tin_id bigint references chat_tin(id) on delete cascade,ma text,bt text,primary key(tin_id,ma,bt));
+ create table if not exists chat_cfg(k text primary key,v text);
+ create table if not exists chat_push(endpoint text primary key,ma text,p256dh text,auth text,luc timestamptz default now());
  create index if not exists chat_tin_phong on chat_tin(phong_id,id);`;
- let san=null;const khoiTao=()=>san||(san=pool.query(sql));
+ let san=null;const khoiTao=()=>san||(san=pool.query(sql).then(async()=>{
+  let r=await pool.query("select v from chat_cfg where k='vapid'");
+  if(!r.rows.length){const k=wp.generateVAPIDKeys();await pool.query("insert into chat_cfg(k,v) values('vapid',$1) on conflict do nothing",[JSON.stringify(k)]);r=await pool.query("select v from chat_cfg where k='vapid'");}
+  vapid=JSON.parse(r.rows[0].v);wp.setVapidDetails('mailto:erp@erp-baliogo.com',vapid.publicKey,vapid.privateKey);}));
+ async function bao(phong,me,text,tepTen,chuoi){try{
+  const p=(await pool.query('select loai,ten from chat_phong where id=$1',[phong])).rows[0]||{};
+  const subs=(await pool.query('select s.endpoint,s.p256dh,s.auth from chat_push s join chat_tv m on m.ma=s.ma where m.phong_id=$1 and s.ma<>$2',[phong,me.ma])).rows;
+  const tit=p.loai==='nhom'?(p.ten+' · '+me.ten):me.ten,body=(chuoi?'↩ ':'')+(text||('[File] '+(tepTen||''))).slice(0,140);
+  const pl=JSON.stringify({t:tit,b:body,p:phong});
+  await Promise.all(subs.map(x=>wp.sendNotification({endpoint:x.endpoint,keys:{p256dh:x.p256dh,auth:x.auth}},pl,{TTL:3600}).catch(e=>{if(e.statusCode===404||e.statusCode===410)return pool.query('delete from chat_push where endpoint=$1',[x.endpoint])})));
+ }catch(e){console.error('push',e.message)}}
  const nv=()=>{const s=R.sheets.get('NHAN_VIEN');if(!s)return[];const h=s.data[0],i=n=>h.indexOf(n);
   return s.data.slice(1).filter(r=>r[i('MA_NV')]&&!/nghỉ|thôi/i.test(String(r[i('TRANG_THAI')]||''))).map(r=>({ma:String(r[i('MA_NV')]),ten:String(r[i('HO_TEN')]||''),pb:String(r[i('BO_PHAN')]||r[i('CHUC_VU')]||'')}));};
  const cache=new Map();
@@ -69,12 +82,21 @@ module.exports=function(pool,R){
     tid=(await q('insert into chat_tep(ten,loai,du_lieu) values($1,$2,$3) returning id',[tn,tl,buf]))[0].id;}
    if(!text&&!tid)throw new Error('Tin nhắn trống.');
    const r=await q('insert into chat_tin(phong_id,tu,tu_ten,noi_dung,ref,tep_id,tep_ten,tep_loai,tra_loi,chuoi) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id',[b.phong,me.ma,me.ten,text,ref||null,tid,tn,tl,b.tra_loi?Number(b.tra_loi):null,b.chuoi?Number(b.chuoi):null]);
-   await pool.query('update chat_tv set doc_den=greatest(doc_den,$3) where phong_id=$1 and ma=$2',[b.phong,me.ma,r[0].id]);return{id:r[0].id};},
+   await pool.query('update chat_tv set doc_den=greatest(doc_den,$3) where phong_id=$1 and ma=$2',[b.phong,me.ma,r[0].id]);bao(b.phong,me,text,tn,b.chuoi);return{id:r[0].id};},
   async 'ava-dat'(me,b){const buf=Buffer.from(String(b.b64||''),'base64');if(!buf.length||buf.length>300e3)throw new Error('Ảnh quá lớn (tối đa 300 KB sau khi thu nhỏ).');
    await pool.query('insert into chat_ava(ma,loai,du_lieu,v) values($1,$2,$3,$4) on conflict(ma) do update set loai=excluded.loai,du_lieu=excluded.du_lieu,v=excluded.v',[me.ma,String(b.loai||'image/jpeg').slice(0,40),buf,Date.now()]);return{ok:true};},
   async 'ava-xoa'(me){await pool.query('delete from chat_ava where ma=$1',[me.ma]);return{ok:true};},
   async 'ava-ds'(me,b){const co=b.co||{};const rs=await q('select ma,loai,v,encode(du_lieu,\'base64\') as d from chat_ava where true',[]);
    return{ds:rs.filter(r=>String(co[r.ma])!==String(r.v)).map(r=>({ma:r.ma,v:Number(r.v),d:'data:'+r.loai+';base64,'+r.d})),co:rs.map(r=>r.ma)};},
+  async 'push-khoa'(me){return{key:vapid.publicKey};},
+  async 'push-dk'(me,b){const x=b.sub||{};if(!x.endpoint||!x.keys)throw new Error('Thiếu thông tin đăng ký.');await pool.query('insert into chat_push(endpoint,ma,p256dh,auth) values($1,$2,$3,$4) on conflict(endpoint) do update set ma=excluded.ma,p256dh=excluded.p256dh,auth=excluded.auth',[x.endpoint,me.ma,x.keys.p256dh,x.keys.auth]);return{ok:true};},
+  async 'push-huy'(me,b){await pool.query('delete from chat_push where endpoint=$1 and ma=$2',[String(b.endpoint||''),me.ma]);return{ok:true};},
+  async tim(me,b){const k=String(b.q||'').trim();if(k.length<2)return{ds:[]};
+   const rs=await q(`select t.id,t.phong_id,t.chuoi,t.tu_ten,t.noi_dung,t.tep_ten,t.luc,p.loai,p.ten as ptc,(select string_agg(ma,',') from chat_tv where phong_id=p.id and ma<>$1) as khac
+     from chat_tin t join chat_tv m on m.phong_id=t.phong_id and m.ma=$1 join chat_phong p on p.id=t.phong_id
+     where not t.thu_hoi and (t.noi_dung ilike $2 or t.tep_ten ilike $2) order by t.id desc limit 60`,[me.ma,'%'+k.replace(/[%_\\]/g,'\\$&')+'%']);
+   const ten=Object.fromEntries(nv().map(x=>[x.ma,x.ten]));
+   return{ds:rs.map(r=>({id:r.id,phong:r.phong_id,chuoi:r.chuoi,tu:r.tu_ten,nd:r.noi_dung||('[File] '+r.tep_ten),luc:r.luc,loai:r.loai,voi:r.loai==='dm'?r.khac:null,phong_ten:r.loai==='nhom'?r.ptc:(ten[r.khac]||r.khac)}))};},
   async tep(me,b){const r=await q('select t.ten,t.loai,t.du_lieu from chat_tep t join chat_tin g on g.tep_id=t.id join chat_tv m on m.phong_id=g.phong_id and m.ma=$2 where t.id=$1 limit 1',[b.id,me.ma]);
    if(!r.length)throw new Error('Không có quyền xem file này.');return{ten:r[0].ten,loai:r[0].loai,b64:r[0].du_lieu.toString('base64')};}
  };
