@@ -50,7 +50,7 @@ module.exports=function(pool,R){
    const rs=await q(`select p.id,p.loai,p.ten,
      (select string_agg(ma,',') from chat_tv where phong_id=p.id and ma<>$1) as khac,
      (select count(*) from chat_tin t where t.phong_id=p.id and t.id>m.doc_den and t.tu<>$1) as chua,
-     (select row_to_json(x) from (select tu_ten,noi_dung,tep_ten,luc,id from chat_tin where phong_id=p.id order by id desc limit 1) x) as cuoi
+     (select row_to_json(x) from (select tu_ten,case when thu_hoi then 'Tin nhắn đã thu hồi' else noi_dung end as noi_dung,tep_ten,lk_tieu,luc,id from chat_tin where phong_id=p.id order by id desc limit 1) x) as cuoi
      from chat_phong p join chat_tv m on m.phong_id=p.id and m.ma=$1`,[me.ma]);
    return rs.map(r=>({id:r.id,loai:r.loai,ten:r.loai==='nhom'?r.ten:(ten[r.khac]||r.khac||'(đã nghỉ)'),voi:r.loai==='dm'?r.khac:null,chua:Number(r.chua),cuoi:r.cuoi,sx:r.cuoi?r.cuoi.id:0})).sort((a,b)=>b.sx-a.sx);},
   async 'chua-doc'(me){const r=await q(`select count(*) n from chat_tin t join chat_tv m on m.phong_id=t.phong_id and m.ma=$1 where t.id>m.doc_den and t.tu<>$1`,[me.ma]);return{n:Number(r[0].n)};},
@@ -88,10 +88,10 @@ module.exports=function(pool,R){
    if(!text&&!tid&&!lkx)throw new Error('Tin nhắn trống.');
    const r=await q('insert into chat_tin(phong_id,tu,tu_ten,noi_dung,ref,tep_id,tep_ten,tep_loai,tra_loi,chuoi,lk,lk_tieu,lk_loai,lk_tom) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning id',[b.phong,me.ma,me.ten,text,ref||null,tid,tn,tl,b.tra_loi?Number(b.tra_loi):null,b.chuoi?Number(b.chuoi):null,lkx||null,lkx?String(b.lk.tieu||'').slice(0,300):null,lkx?String(b.lk.loai||'').slice(0,60):null,lkx?String(b.lk.tom||'').slice(0,900):null]);
    await pool.query('update chat_tv set doc_den=greatest(doc_den,$3) where phong_id=$1 and ma=$2',[b.phong,me.ma,r[0].id]);bao(b.phong,me,text||(lkx?'📄 '+String(b.lk.tieu||'phiếu').slice(0,100):''),tn,b.chuoi);return{id:r[0].id};},
-  async 'ava-dat'(me,b){const buf=Buffer.from(String(b.b64||''),'base64');if(!buf.length||buf.length>300e3)throw new Error('Ảnh quá lớn (tối đa 300 KB sau khi thu nhỏ).');
-   await pool.query('insert into chat_ava(ma,loai,du_lieu,v) values($1,$2,$3,$4) on conflict(ma) do update set loai=excluded.loai,du_lieu=excluded.du_lieu,v=excluded.v',[me.ma,String(b.loai||'image/jpeg').slice(0,40),buf,Date.now()]);return{ok:true};},
-  async 'ava-xoa'(me){await pool.query('delete from chat_ava where ma=$1',[me.ma]);return{ok:true};},
-  async 'ava-ds'(me,b){const co=b.co||{};const rs=await q('select ma,loai,v,encode(du_lieu,\'base64\') as d from chat_ava where true',[]);
+  async 'ava-dat'(me,b){let ma=me.ma;if(b.phong){await lamThanhVien(b.phong,me);ma='g'+Number(b.phong)}const buf=Buffer.from(String(b.b64||''),'base64');if(!buf.length||buf.length>300e3)throw new Error('Ảnh quá lớn (tối đa 300 KB sau khi thu nhỏ).');
+   await pool.query('insert into chat_ava(ma,loai,du_lieu,v) values($1,$2,$3,$4) on conflict(ma) do update set loai=excluded.loai,du_lieu=excluded.du_lieu,v=excluded.v',[ma,String(b.loai||'image/jpeg').slice(0,40),buf,Date.now()]);return{ok:true};},
+  async 'ava-xoa'(me,b){let ma=me.ma;if(b.phong){await lamThanhVien(b.phong,me);ma='g'+Number(b.phong)}await pool.query('delete from chat_ava where ma=$1',[ma]);return{ok:true};},
+  async 'ava-ds'(me,b){const co=b.co||{};const rs=await q('select ma,loai,v,replace(encode(du_lieu,\'base64\'),E\'\\n\',\'\') as d from chat_ava where true',[]);
    return{ds:rs.filter(r=>String(co[r.ma])!==String(r.v)).map(r=>({ma:r.ma,v:Number(r.v),d:'data:'+r.loai+';base64,'+r.d})),co:rs.map(r=>r.ma)};},
   async 'push-khoa'(me){return{key:vapid.publicKey};},
   async 'push-dk'(me,b){const x=b.sub||{};if(!x.endpoint||!x.keys)throw new Error('Thiếu thông tin đăng ký.');await pool.query('insert into chat_push(endpoint,ma,p256dh,auth) values($1,$2,$3,$4) on conflict(endpoint) do update set ma=excluded.ma,p256dh=excluded.p256dh,auth=excluded.auth',[x.endpoint,me.ma,x.keys.p256dh,x.keys.auth]);return{ok:true};},
