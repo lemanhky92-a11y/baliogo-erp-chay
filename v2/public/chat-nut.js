@@ -4,10 +4,15 @@
  var nut=document.createElement('button');nut.id='chatNut';nut.title='Chat nội bộ';nut.innerHTML='💬<i id="chatBadge"></i>';
  var box=document.createElement('div');box.id='chatBox';box.innerHTML='<div class="tb"><span>💬 Chat nội bộ</span><button id="chatBell" title="Bật/tắt thông báo tin nhắn mới trên máy này">🔔</button><button id="chatCap" title="Chụp màn hình ERP đang xem và đính vào tin nhắn">📷 Chụp màn hình</button><button id="chatLon" title="Phóng to / thu nhỏ">⤢</button><button id="chatDong" title="Đóng khung chat">—</button></div>';
  var fr=null;
- function mo(){if(!fr){fr=document.createElement('iframe');fr.src='/chat?nhung=1';box.appendChild(fr)}box.classList.add('on');}
+ function ps(){if(!(history.state&&history.state.chat))history.pushState({chat:1},'')}
+ function mkFr(){if(fr)return;fr=document.createElement('iframe');box.appendChild(fr);fr.contentWindow.location.replace('/chat?nhung=1')}
+ function mo(){mkFr();box.classList.add('on');ps()}
+ var inConv=false;function blank(){try{return !fr.contentDocument||!fr.contentDocument.getElementById('lst')}catch(e){return true}}
+ function nap(){try{fr.contentWindow.location.replace('/chat?nhung=1')}catch(e){}}
+ addEventListener('popstate',function(){if(!box.classList.contains('on'))return;var cv=inConv;setTimeout(function(){var bl=blank();if(cv){inConv=false;if(bl)nap();else{try{fr.contentWindow.postMessage({chat:'back'},location.origin)}catch(e){}}ps()}else{box.classList.remove('on');if(bl)nap()}},120)});
  nut.onclick=function(){box.classList.contains('on')?box.classList.remove('on'):mo()};
- document.body.appendChild(box);document.body.appendChild(nut);
- box.querySelector('#chatDong').onclick=function(){box.classList.remove('on')};var dg=box.querySelector('#chatDong');function mb(){dg.textContent=innerWidth<=700?'✕ Đóng':'—'}mb();addEventListener('resize',mb);
+ document.body.appendChild(box);document.body.appendChild(nut);setTimeout(mkFr,1500);
+ box.querySelector('#chatDong').onclick=function(){box.classList.remove('on');if(history.state&&history.state.chat)history.back()};var dg=box.querySelector('#chatDong');function mb(){dg.textContent=innerWidth<=700?'✕ Đóng':'—'}mb();addEventListener('resize',mb);
  box.querySelector('#chatLon').onclick=function(){box.classList.toggle('lon')};
  function gui(m){mo();var go=function(){fr.contentWindow.postMessage(m,location.origin)};fr.contentDocument&&fr.contentDocument.readyState==='complete'?go():setTimeout(go,900)}
  function taiLib(){return window.html2canvas?Promise.resolve():new Promise(function(ok,no){var s=document.createElement('script');s.src='/vendor/html2canvas.js';s.onload=ok;s.onerror=function(){no(new Error('Không tải được bộ chụp màn hình'))};document.head.appendChild(s)})}
@@ -28,14 +33,17 @@
  function tatPush(){return navigator.serviceWorker.ready.then(function(r){return r.pushManager.getSubscription()}).then(function(s){if(!s)return;return apiC('push-huy',{endpoint:s.endpoint}).then(function(){return s.unsubscribe()})}).then(function(){bell(false)})}
  box.querySelector('#chatBell').onclick=function(){
   if(!coPush){alert('Trình duyệt này không hỗ trợ thông báo. Trên iPhone cần thêm ERP vào Màn hình chính trước.');return}
+  if(Notification.permission==='denied'){alert('Thông báo đang bị chặn. Trên iPhone: Cài đặt > Thông báo > ERP Baliogo > Cho phép thông báo. Trên máy tính: bấm biểu tượng ổ khoá cạnh địa chỉ, chọn Thông báo = Cho phép.');return}
+  if(Notification.permission!=='granted'){Notification.requestPermission().then(function(p){if(p!=='granted'){alert('Anh/chị chưa cho phép thông báo.');return}return dkPush().then(function(){alert('Đã bật thông báo tin nhắn mới trên máy này.')})}).catch(function(e){alert('Không bật được thông báo: '+(e.message||e))});return}
   navigator.serviceWorker.ready.then(function(r){return r.pushManager.getSubscription()}).catch(function(){return null}).then(function(s){
-   if(s){return tatPush()}
-   return Notification.requestPermission().then(function(p){if(p!=='granted'){alert('Anh/chị chưa cho phép thông báo. Bấm biểu tượng ổ khoá cạnh địa chỉ trang, chọn Thông báo = Cho phép.');return}return dkPush()})}).catch(function(e){alert('Không bật được thông báo: '+(e.message||e))})};
+   if(s){return tatPush().then(function(){alert('Đã tắt thông báo trên máy này.')})}
+   return dkPush().then(function(){alert('Đã bật thông báo tin nhắn mới trên máy này.')})}).catch(function(e){alert('Không bật được thông báo: '+(e.message||e))})};
  if(coPush){bell(false);navigator.serviceWorker.register('/sw.js').then(function(){return navigator.serviceWorker.ready}).then(function(r){return r.pushManager.getSubscription()}).then(function(s){if(s&&Notification.permission==='granted')dkPush()}).catch(function(){});
   navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.chat==='mo'){mo();fr.contentWindow.postMessage({chat:'mo-phong',p:e.data.p},location.origin)}})}
  var qs=new URLSearchParams(location.search).get('chat');if(qs){mo();setTimeout(function(){fr&&fr.contentWindow.postMessage({chat:'mo-phong',p:qs},location.origin)},1800)}
  window.addEventListener('message',function(e){if(e.origin!==location.origin)return;var d=e.data||{};
   if(d.chat==='goi'&&window.chatGoi){window.chatGoi(d.ma,d.ten)}
+  if(d.chat==='vao'){inConv=!!d.on}
   if(d.chat==='xem'){box.classList.remove('on');if(typeof window.moLinkXem==='function')window.moLinkXem(d.x);else location.href='/?xem='+encodeURIComponent(d.x)}
   if(d.chat==='tim-phieu'){var ds=[],dm=null;try{ds=window.chatTimPhieu?window.chatTimPhieu(d.q):[]}catch(x){}try{if(!d.q&&window.chatPhieuDangXem)dm=window.chatPhieuDangXem()}catch(x){}fr.contentWindow.postMessage({chat:'ds-phieu',ds:ds,dangMo:dm?{tieu:dm.tieu}:null},location.origin)}
   if(d.chat==='lay-phieu'){var P=null;try{P=d.t?window.chatLayPhieu(d.t,d.id):(window.chatPhieuDangXem&&window.chatPhieuDangXem())}catch(x){}fr.contentWindow.postMessage(P?{chat:'phieu',P:P}:{chat:'phieu',loi:'Không lấy được nội dung phiếu này (có thể anh/chị chưa có quyền xem).'},location.origin)}
@@ -46,8 +54,13 @@
  document.addEventListener('mousemove',function(e){if(!k)return;box.style.left=Math.max(0,e.clientX-dx)+'px';box.style.top=Math.max(0,e.clientY-dy)+'px';box.style.right='auto';box.style.bottom='auto'});
  document.addEventListener('mouseup',function(){k=false;fr&&(fr.style.pointerEvents='')});
  function dem(){var t=localStorage.getItem('erpTok');if(!t)return;
-  fetch('/chat/api/chua-doc',{method:'POST',headers:{'content-type':'application/json','x-erp-token':encodeURIComponent(t)},body:'{}'}).then(function(r){return r.json()}).then(function(j){var b=document.getElementById('chatBadge');if(!b||j.loi)return;b.style.display=j.n?'block':'none';b.textContent=j.n>99?'99+':j.n}).catch(function(){})}
- dem();setInterval(dem,15000);
+  fetch('/chat/api/chua-doc',{method:'POST',headers:{'content-type':'application/json','x-erp-token':encodeURIComponent(t)},body:'{}'}).then(function(r){return r.json()}).then(function(j){var b=document.getElementById('chatBadge');if(!b||j.loi)return;b.style.display=j.n?'block':'none';b.textContent=j.n>99?'99+':j.n;try{if(navigator.setAppBadge){j.n?navigator.setAppBadge(j.n):navigator.clearAppBadge()}}catch(e){}
+   var mo2=document.getElementById('chatBox').classList.contains('on')&&document.visibilityState==='visible';
+   if(window.__chatN!==undefined&&j.n>window.__chatN&&!mo2)banner(j.n);window.__chatN=j.n}).catch(function(){})}
+ function banner(n){var d=document.getElementById('chatBn');if(!d){d=document.createElement('div');d.id='chatBn';d.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:100000;background:#2b1d17;color:#fff;border-left:5px solid #F7A01A;border-radius:12px;padding:12px 16px;font:600 15px system-ui;box-shadow:0 8px 28px rgba(0,0,0,.45);max-width:92vw;cursor:pointer';d.onclick=function(){d.style.display='none';document.getElementById('chatNut').click()};document.body.appendChild(d)}
+  d.textContent='💬 Có tin nhắn mới ('+n+' chưa đọc). Bấm để mở';d.style.display='block';clearTimeout(d._t);d._t=setTimeout(function(){d.style.display='none'},7000);try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}
+  try{var ac=new (window.AudioContext||window.webkitAudioContext)(),o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.08;o.connect(g);g.connect(ac.destination);o.start();setTimeout(function(){o.stop()},180)}catch(e){}}
+ dem();setInterval(dem,6000);
 }catch(e){}})();
 ;(function(){try{
 var ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}]};
