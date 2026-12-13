@@ -104,7 +104,7 @@ module.exports=function(pool,R){
      from chat_tin t join chat_tv m on m.phong_id=t.phong_id and m.ma=$1 join chat_phong p on p.id=t.phong_id
      where not t.thu_hoi and (t.noi_dung ilike $2 or t.tep_ten ilike $2 or t.lk_tieu ilike $2) order by t.id desc limit 60`,[me.ma,'%'+k.replace(/[%_\\]/g,'\\$&')+'%']);
    const ten=Object.fromEntries(nv().map(x=>[x.ma,x.ten]));
-   return{ds:rs.map(r=>({id:r.id,phong:r.phong_id,chuoi:r.chuoi,tu:r.tu_ten,nd:r.noi_dung||(r.lk_tieu?'📄 '+r.lk_tieu:'[File] '+r.tep_ten),luc:r.luc,loai:r.loai,voi:r.loai==='dm'?r.khac:null,phong_ten:r.loai==='nhom'?r.ptc:(ten[r.khac]||r.khac)}))};},
+   return{ds:rs.map(r=>({id:r.id,phong:r.phong_id,chuoi:r.chuoi,tu:r.tu_ten,tep:r.tep_ten||null,nd:r.noi_dung||(r.lk_tieu?'📄 '+r.lk_tieu:'[File] '+r.tep_ten),luc:r.luc,loai:r.loai,voi:r.loai==='dm'?r.khac:null,phong_ten:r.loai==='nhom'?r.ptc:(ten[r.khac]||r.khac)}))};},
   async tep(me,b){const r=await q('select t.ten,t.loai,t.du_lieu from chat_tep t join chat_tin g on g.tep_id=t.id join chat_tv m on m.phong_id=g.phong_id and m.ma=$2 where t.id=$1 limit 1',[b.id,me.ma]);
    if(!r.length)throw new Error('Không có quyền xem file này.');return{ten:r[0].ten,loai:r[0].loai,b64:r[0].du_lieu.toString('base64')};}
  };
