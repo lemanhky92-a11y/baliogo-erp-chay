@@ -100,6 +100,7 @@ function taiKhoan_(){
   if(!sh){ sh = ss.insertSheet('TAI_KHOAN'); sh.getRange(1,1,1,5).setValues([['MA_NV','PIN_HASH','CAP_LUC','NGUOI_CAP','TRANG_THAI']]); sh.getRange('A:A').setNumberFormat('@'); sh.hideSheet(); }
   return sh;
 }
+function hEq_(a, b){ return String(a || '').replace(/=+$/, '') === String(b || '').replace(/=+$/, ''); }
 function hash_(s){ return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)); }
 function sig_(p){ return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(p, hethong_().BI_MAT)); }
 function tokNV_(){
@@ -116,7 +117,7 @@ SRV.dangNhap = function(maNV, pin){
   var c = cache_(), k = 'sai_' + maNV.toUpperCase(), sai = Number(c.get(k) || 0);
   if(sai >= 5) throw new Error('Sai PIN quá 5 lần. Thử lại sau 15 phút hoặc nhờ HCNS cấp PIN mới.');
   var tk = taiKhoan_().getDataRange().getValues().filter(function(r){ return String(r[0]).toUpperCase() === maNV.toUpperCase(); })[0];
-  if(!tk || tk[4] === 'Khoá' || tk[1] !== hash_(String(tk[0]) + '|' + pin)){ c.put(k, String(sai + 1), 900); throw new Error('Mã nhân viên hoặc mã PIN không đúng.'); }
+  if(!tk || tk[4] === 'Khoá' || !hEq_(tk[1], hash_(String(tk[0]) + '|' + pin))){ c.put(k, String(sai + 1), 900); throw new Error('Mã nhân viên hoặc mã PIN không đúng.'); }
   var pay = String(tk[0]) + '|' + Date.now() + '|' + (Date.now() + 30*24*3600*1000);
   return {tok: pay + '|' + sig_(pay)};
 };
@@ -142,7 +143,7 @@ SRV.doiPin = function(cu, moi){
   var me = meNow_(); if(!me.manv || me.chu) throw new Error('Tài khoản này đăng nhập bằng Gmail, không dùng PIN.');
   moi = String(moi || ''); if(!/^\d{6}$/.test(moi)) throw new Error('PIN mới phải gồm đúng 6 chữ số.');
   var tk = taiKhoan_().getDataRange().getValues().filter(function(r){ return String(r[0]) === me.manv; })[0];
-  if(!tk || tk[1] !== hash_(me.manv + '|' + String(cu || ''))) throw new Error('PIN hiện tại không đúng.');
+  if(!tk || !hEq_(tk[1], hash_(me.manv + '|' + String(cu || '')))) throw new Error('PIN hiện tại không đúng.');
   var lock = lock_(); try{ datPin_(me.manv, moi, me.ten); } finally { lock.releaseLock(); }
   return SRV.dangNhap(me.manv, moi);
 };
