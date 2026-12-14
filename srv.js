@@ -1758,8 +1758,11 @@ function qcKiemPO_(p, ct, lines, dung){
 var LSX_BB = ['NHAP_SX','XUAT_SX','HOAN_NHAP'];
 (function(){ var f = SRV.savePhieu; SRV.savePhieu = function(p){
   if(p && LSX_BB.indexOf(p.loainv) >= 0){
-    if(!p.lsx) throw new Error('Phiếu nhập thành phẩm, xuất NVL cho SX và hoàn nhập phải chọn lệnh sản xuất.');
-    var ls = read_('LENH_SX', tz_()); if(!ls.v.some(function(r){ return String(r[0]) === String(p.lsx); })) throw new Error('Lệnh SX ' + p.lsx + ' chưa có. Tạo lệnh trước.');
+    var dongL = p.lines || [], dau = String(p.lsx || '').trim();
+    if(!dau && !(dongL.length && dongL.every(function(l){ return String(l.lsx || '').trim(); }))) throw new Error('Phiếu nhập thành phẩm, xuất NVL cho SX và hoàn nhập phải chọn lệnh sản xuất: chọn ở đầu phiếu hoặc điền bồn cho từng dòng.');
+    var ls = read_('LENH_SX', tz_()), co = {}; ls.v.forEach(function(r){ co[String(r[0])] = 1; });
+    [dau].concat(dongL.map(function(l){ return String(l.lsx || '').trim(); })).filter(Boolean).forEach(function(k){ if(!co[k]) throw new Error('Lệnh SX ' + k + ' chưa có. Tạo lệnh trước.'); });
+    if(!dau) p.lsx = String(dongL[0].lsx).trim();
   }
   return f(p);
 }; })();

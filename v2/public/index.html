@@ -693,7 +693,7 @@ function vLap(){
   <label>Loại phiếu<select id="pl">${['Nhập','Xuất'].map(c=>`<optgroup label="${c}">${M.loai.filter(l=>l.CHIEU===c).map(l=>`<option value="${esc(l.MA_LOAI_NV)}" ${l.MA_LOAI_NV===d.lnv?'selected':''}>${esc(l.TEN)}</option>`).join('')}</optgroup>`).join('')}</select></label>
   <label>Ngày<input id="pd" type="date" value="${esc(d.ngay)}"></label>
   <label>Đối tác / bộ phận<input id="pdt" list="dtl" value="${esc(d.dt||(nhap?'':'NM'))}" placeholder="Gõ mã hoặc tên"></label>
-  <label>Lệnh sản xuất ${L.BAT_BUOC_LSX==='Có'?'<span class="pill bad">bắt buộc</span>':'<span class="hint">(nếu có)</span>'}<input id="plsx" list="lsxl" value="${esc(d.lsx||'')}" placeholder="Gõ số bồn, vd: 11B033 hoặc BL26-11B033"></label>
+  <label>Lệnh sản xuất ${L.BAT_BUOC_LSX==='Có'?'<span class="pill bad">bắt buộc</span> <span class="hint">(chọn ở đây hoặc điền bồn cho từng dòng bên dưới)</span>':'<span class="hint">(nếu có)</span>'}<input id="plsx" list="lsxl" value="${esc(d.lsx||'')}" placeholder="Gõ số bồn, vd: 11B033 hoặc BL26-11B033"></label>
   <label>Bộ phận nhận / yêu cầu<input id="pbp" list="bpl" value="${esc(d.bp||'')}" placeholder="Vd: Chiết 1, Pha chế…"></label>
   <label>Ghi chú<input id="pgc" value="${esc(d.gc||'')}"></label>
   ${typeof ctLabel==='function'?ctLabel(d):''}
