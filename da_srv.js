@@ -12,7 +12,7 @@ Object.assign(BANG_MOI, {
   DM_THIET_BI: ['MA_TB','TEN_TB','LOAI','CONG_SUAT','DVT_CS','TRANG_THAI','GHI_CHU']
 });
 ['DU_AN','DA_DONG','DA_MOC','DA_4M','DM_CONG_DOAN_DA','DM_THIET_BI'].forEach(function(n){ MOD_OF[n] = 'sx'; if(TABLES.indexOf(n) < 0) TABLES.push(n); if(LUON_GUI.indexOf(n) < 0) LUON_GUI.push(n); });
-SCHEMA = 13;
+if(SCHEMA < 13) SCHEMA = 13; // không hạ SCHEMA đã đặt ở srv.js (sự cố 14/12/2026: dòng này đè về 13 nên nangCap_ không chạy)
 var CD_MAC_DINH = [
   ['CD1','Nhận & xác nhận đơn',1,'Kinh doanh',1,'','Chốt mã, số lượng, hạn giao, mẫu nhãn với khách'],
   ['CD2','Kiểm vật tư & 4M',2,'KHSX',1,'VAT_TU','So định mức với tồn kho; rà người, máy, phương pháp'],
