@@ -26,10 +26,13 @@ module.exports=function(pool,R){
   vapid=JSON.parse(r.rows[0].v);wp.setVapidDetails('mailto:erp@erp-baliogo.com',vapid.publicKey,vapid.privateKey);}));
  async function bao(phong,me,text,tepTen,chuoi){try{
   const p=(await pool.query('select loai,ten from chat_phong where id=$1',[phong])).rows[0]||{};
-  const subs=(await pool.query('select s.endpoint,s.p256dh,s.auth from chat_push s join chat_tv m on m.ma=s.ma where m.phong_id=$1 and s.ma<>$2',[phong,me.ma])).rows;
-  const tit=p.loai==='nhom'?(p.ten+' · '+me.ten):me.ten,nhac=text&&text.indexOf('@')>=0,body=(chuoi?'↩ ':'')+(text||('[File] '+(tepTen||''))).slice(0,140);
-  const pl=JSON.stringify({t:(nhac?'@ ':'')+tit,b:body,p:phong});
-  await Promise.all(subs.map(x=>wp.sendNotification({endpoint:x.endpoint,keys:{p256dh:x.p256dh,auth:x.auth}},pl,{TTL:3600}).catch(e=>{if(e.statusCode===404||e.statusCode===410)return pool.query('delete from chat_push where endpoint=$1',[x.endpoint])})));
+  const subs=(await pool.query('select s.endpoint,s.p256dh,s.auth,s.ma from chat_push s join chat_tv m on m.ma=s.ma where m.phong_id=$1 and s.ma<>$2',[phong,me.ma])).rows;
+  const tx=String(text||''),lc=tx.toLowerCase(),tatca=/@(tất cả|tat ca|all|everyone)(\s|$|[.,!?])/i.test(tx);
+  const ten={};nv().forEach(x=>{ten[x.ma]=String(x.ten||'')});
+  const nhac=ma=>tatca||(ten[ma]&&lc.indexOf('@'+ten[ma].toLowerCase())>=0);
+  const tit=p.loai==='nhom'?(p.ten+' · '+me.ten):me.ten,body=(chuoi?'↩ ':'')+(text||('[File] '+(tepTen||''))).slice(0,140);
+  const pl1=JSON.stringify({t:tit,b:body,p:phong}),pl2=JSON.stringify({t:'📣 '+me.ten+' đã nhắc đến bạn'+(p.loai==='nhom'?' trong '+p.ten:''),b:body,p:phong});
+  await Promise.all(subs.map(x=>wp.sendNotification({endpoint:x.endpoint,keys:{p256dh:x.p256dh,auth:x.auth}},nhac(x.ma)?pl2:pl1,{TTL:3600}).catch(e=>{if(e.statusCode===404||e.statusCode===410)return pool.query('delete from chat_push where endpoint=$1',[x.endpoint])})));
  }catch(e){console.error('push',e.message)}}
  const nv=()=>{const s=R.sheets.get('NHAN_VIEN');if(!s)return[];const h=s.data[0],i=n=>h.indexOf(n);
   return s.data.slice(1).filter(r=>r[i('MA_NV')]&&!/nghỉ|thôi/i.test(String(r[i('TRANG_THAI')]||''))).map(r=>({ma:String(r[i('MA_NV')]),ten:String(r[i('HO_TEN')]||''),pb:String(r[i('BO_PHAN')]||r[i('CHUC_VU')]||'')}));};
