@@ -3916,6 +3916,16 @@ SRV.psXacNhan = function(id, donGia, ghiChu, tuChoi){
     return {ok:true, t:{PS_XUAT: read_('PS_XUAT', tz)}};
   } finally { lock.releaseLock(); }
 };
+// Chẩn đoán/ép nâng cấp cấu trúc bảng (admin): cho biết SCHEMA đang lưu, rồi chạy nangCap_ và trả về tiêu đề các bảng liên quan.
+SRV.nangCapNgay = function(){
+  var me = meNow_(); if(!me.admin) throw new Error('Chỉ quản trị.');
+  var c = cache_(), truoc = {schemaMay:SCHEMA, cache:c.get('schema'), luu:hethong_().SCHEMA}, loi = '';
+  c.remove('schema');
+  try{ nangCap_(); }catch(e){ loi = String(e && e.stack || e).slice(0, 400); }
+  var ss = ss_(), ds = ['PHIEU','TON_DAU','PS_XUAT'], o = {};
+  ds.forEach(function(n){ var sh = ss.getSheetByName(n); o[n] = sh ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].slice(-4) : null; });
+  bust_(); return {ok:true, truoc:truoc, loi:loi, tieuDe:o, sauLuu:hethong_().SCHEMA};
+};
 // CHƯA ĐƯA VÀO BẢN CHẠY. Dùng đúng đêm chuyển (hoặc diễn tập): đẩy mọi bảng của Google Sheet sang máy chủ mới qua POST /nap.
 // Chỉ quản trị dùng được. Nối vào cuối ERP_KhoaiChau_may_chu.txt khi deploy bản chuyển.
 function chuyenAdmin_(){ var me = meNow_(); if(!me.admin) throw new Error('Chỉ quản trị hệ thống được chuyển dữ liệu.'); return me; }
