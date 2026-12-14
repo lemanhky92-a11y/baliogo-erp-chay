@@ -1736,6 +1736,11 @@ function qcKiemPO_(p, ct, lines, dung){
           if(ok[l.ma]) Array.prototype.push.apply(dung, ok[l.ma]); return;
         }
         if(ok[l.ma]){ Array.prototype.push.apply(dung, ok[l.ma]); return; }
+        if(bb && daDung[l.ma]){ /* phiếu QC đã gắn phiếu nhập nhưng QC đã ghi nhận LẦN GIAO THÊM: cho nhập phần QC đã duyệt mà kho chưa nhận */
+          var apQC = 0, coLan = false; q.v.forEach(function(r){ var o = obj_(h, r); if(String(o.SO_PO).toUpperCase() === up && o.MA_HANG === l.ma && (o.KET_QUA === 'Đạt' || o.KET_QUA === 'Đạt có điều kiện')){ apQC += qcSlThuc_(o.SL_GIAO, o.CHI_TIET, o.LAN_GIAO); if(qcLanTong_(o.LAN_GIAO) > 0) coLan = true; } });
+          if(coLan && sl <= apQC - daNhan(l.ma) + 0.5) return;
+          if(coLan) throw new Error(l.ma + ': QC đã duyệt tổng ' + Math.round(apQC) + ', kho đã nhận ' + Math.round(daNhan(l.ma)) + ', chỉ còn được nhập ' + Math.max(0, Math.round(apQC - daNhan(l.ma))) + '. Muốn nhập thêm, QC ghi nhận lần giao thêm cho lô này (PO ' + ct + ') hoặc tạo phiếu QC mới.');
+        }
         if(bb) throw new Error(daDung[l.ma] ? l.ma + ': phiếu QC ' + daDung[l.ma].join(', ') + ' đã dùng cho lần nhập trước. Mỗi lần nhập kho cần một phiếu QC mới, báo QC kiểm lần giao này (PO ' + ct + ').' : l.ma + ' chưa có phiếu QC đạt cho PO ' + ct + '. Báo QC kiểm trước khi nhập kho.');
       });
     }
