@@ -3880,7 +3880,8 @@ Object.assign(BANG_MOI, {
 MOD_OF.PS_XUAT = 'admin'; if(TABLES.indexOf('PS_XUAT') < 0) TABLES.push('PS_XUAT'); if(LUON_GUI.indexOf('PS_XUAT') < 0) LUON_GUI.push('PS_XUAT');
 COT_GIA.ban.PS_XUAT = ['DON_GIA'];
 COT_THEM.PHIEU = (COT_THEM.PHIEU || []).concat(['NHA_MAY']); COT_THEM.TON_DAU = (COT_THEM.TON_DAU || []).concat(['NHA_MAY']); // 14/12: tồn theo từng nhà máy (trống = Bali)
-SCHEMA = 43;
+COT_THEM.NHAN_VIEN = (COT_THEM.NHAN_VIEN || []).concat(['NHA_MAY']); // 14/12: nhân viên thuộc nhà máy Bali hoặc Bawin (trống = Bali)
+SCHEMA = 44;
 function psTinh_(p){
   var ct = String(p.ct || '').trim().toUpperCase(); if(!ct) return [];
   var tz = tz_(), db = read_('DON_BAN', tz), D = db.h, iS = D.indexOf('SO_DON'), iM = D.indexOf('MA_HANG'), iL = D.indexOf('SL'), iV = D.indexOf('NHOM_DONG'), co = false, don = {};
