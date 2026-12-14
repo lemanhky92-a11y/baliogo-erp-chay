@@ -95,7 +95,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .btn.busy,.btn:disabled{opacity:.75;cursor:progress}
 .btn .spin{display:inline-block;width:13px;height:13px;margin-right:7px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:btnspin .7s linear infinite}
 @keyframes btnspin{to{transform:rotate(360deg)}}
-</style>
+.pqs-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line,#eee)}.pqs-l{font-weight:600;display:flex;flex-direction:column;gap:2px}.pqs .seg{flex-wrap:wrap}.pqs .seg button{padding:8px 12px}</style>
 <style>
 nav.mods{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0 8px}
 nav.mods button{flex:0 0 auto;display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--card);color:var(--body);border-radius:12px;padding:8px 14px;font:700 14px var(--f);cursor:pointer}
@@ -3359,6 +3359,50 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-pqsave3],[
  if(dr.role&&U&&dr.role!==U.VAI_TRO)jobs.push(RUN('saveRow','NGUOI_DUNG',Object.assign({},U,{VAI_TRO:dr.role}),false).then(patchRow));
  jobs.push(RUN('saveRow','PHAN_QUYEN',o,!P.EMAIL).then(patchRow));
  Promise.all(jobs).then(()=>{delete pqDraft[k];render();toast('Đã lưu quyền cho '+o.HO_TEN+'. Người đó tải lại app là có hiệu lực.')}).catch(er=>{toast(er.message,true);t.disabled=false})},true);
+
+// ---------- Phân quyền v3: danh sách gọn, bấm vào người để mở bảng phụ chỉnh quyền (14/12/2026) ----------
+function pqCalc(key){const U=rows('NGUOI_DUNG').find(u=>String(u.EMAIL||'').toLowerCase()===key)||{},P=rows('PHAN_QUYEN').find(r=>String(r.EMAIL).toLowerCase()===key)||{},dr=pqDraft[key]||{},role=dr.role||U.VAI_TRO||'Nhân viên',md=MD[role]||MD['Xem'],ql=role==='Quản lý',gmd=GIA_MD_C[role]||{GIA_MUA:'Ẩn',GIA_BAN:'Ẩn'};
+ const g=GIA_COT.map(([k,l])=>{const cur=dr[k]!==undefined?dr[k]:(P[k]||'');return{k,l,cur,eff:ql?'Xem':(cur||gmd[k])}}),m=PQ_MODS.map(([k,l])=>{const cur=dr[k]!==undefined?dr[k]:(P[k]||'');return{k,l,cur,eff:ql?'Xoá':(cur||md[k])}});
+ return{U,P,dr,role,ql,g,m}}
+function pqMa(u){const NV=nvMap();return String(u.MA_NV||(NV[u.EMAIL]?u.EMAIL:'')||'')}
+vPQ=function(){if(!ME.admin)return isNsEdit()?'<div class="note">Phân quyền phân hệ do Quản lý chỉnh. HCNS cấp mã PIN cho nhân viên ở dưới.</div>'+vPin():'<div class="note">Chỉ Quản lý xem và chỉnh phân quyền.</div>';
+ const U=rows('NGUOI_DUNG'),pin={};(ME.coPin||[]).forEach(([m,s])=>pin[m]=s);
+ const q=(window._pqq||'').toLowerCase();
+ const L=U.filter(u=>!q||(String(u.HO_TEN||'')+' '+u.EMAIL+' '+u.MA_NV+' '+u.VAI_TRO).toLowerCase().includes(q));
+ return `<div class="hbar"><h2>Phân quyền <span class="hint">· ${U.length} người dùng</span></h2></div>
+ <div class="note" style="margin-bottom:10px">Bấm vào một người để mở bảng chỉnh quyền: vai trò, giá mua, giá bán và từng phân hệ.</div>
+ <div class="panel" style="margin:12px 0"><h3>Cấp quyền cho nhân viên</h3><div class="pqadd"><input id="pqnv" data-pick="nv" autocomplete="off" placeholder="Gõ tên hoặc mã nhân viên"><select id="pqrole">${ROLES.map(r=>`<option ${r==='Nhân viên'?'selected':''}>${r}</option>`).join('')}</select><button class="btn sm" id="pqaddb">Thêm vào danh sách</button></div>
+ <div class="meta" style="margin-top:6px">Mọi nhân viên có mã PIN đều tự vào được mục "Của tôi" để xin nghỉ phép. Chỉ thêm vào đây khi người đó cần xem hoặc sửa dữ liệu phân hệ.</div></div>
+ <div class="tools"><input id="pqs" type="search" placeholder="Tìm theo tên, mã, vai trò…" value="${esc(window._pqq||'')}"></div>
+ <div class="list">${L.map(u=>{const key=String(u.EMAIL||'').toLowerCase(),ma=pqMa(u),c=pqCalc(key),lvc=['Không','Xem','Sửa','Xoá'];
+  const chips=c.m.filter(x=>x.eff!=='Không').map(x=>`<span class="pill ${x.eff==='Xoá'?'bad':x.eff==='Sửa'?'warn':'k'}">${esc(x.l)}: ${x.eff}</span>`).join(' ')||'<span class="hint">Chưa có phân hệ nào</span>';
+  return `<button class="row" data-pqopen="${esc(key)}"><div style="min-width:0"><div class="name">${esc(u.HO_TEN||key)}${pqDraft[key]&&Object.keys(pqDraft[key]).length?' <span class="pill warn">chưa lưu</span>':''}</div><div class="meta">${[ma?'NV '+esc(ma):'',key&&key!==ma.toLowerCase()?esc(key):''].filter(Boolean).join(' · ')}</div><div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">${chips}</div></div><div style="text-align:right"><span class="pill k">${esc(c.role)}</span><div class="meta" style="margin-top:4px">${ma?(pin[ma]?(pin[ma]==='Khoá'?'PIN đã khoá':'Có PIN'):'Chưa có PIN'):'Gmail'}</div></div></button>`}).join('')||'<div class="empty">Không có người nào khớp.</div>'}</div>
+${vPin()}`};
+function pqSheet(key){const c=pqCalc(key),u=c.U,ma=pqMa(u),me=String(ME.email||'').toLowerCase(),pin={};(ME.coPin||[]).forEach(([m,s])=>pin[m]=s);const keep=document.querySelector('#sheetHost .sheet'),sc=keep?keep.scrollTop:0;
+ const lv=['Không','Xem','Sửa','Xoá'],dirty=Object.keys(c.dr).length>0;
+ const seg=(x,opts,gia)=>`<div class="pqs-row"><div class="pqs-l">${esc(x.l)}${x.cur&&!c.ql?`<button type="button" class="lnk" data-pqs-reset="${x.k}">↺ theo vai trò</button>`:''}</div><div class="seg ${x.cur?'own':''}" data-pqs-m="${x.k}">${opts.map((v,i)=>`<button type="button" class="${x.eff===v?'on '+(gia?(v==='Xem'?'lv1':'lv0'):'lv'+i):''}" data-pqs-v="${v}" ${c.ql?'disabled':''}>${gia&&v==='Ẩn'?'🔒 Ẩn':v}</button>`).join('')}</div></div>`;
+ openSheet(`<div class="pqs" data-pqs="${esc(key)}"><h2 style="margin:0 0 2px">${esc(u.HO_TEN||key)}</h2><div class="meta">${[ma?'NV '+esc(ma):'',key&&key!==ma.toLowerCase()?esc(key):''].filter(Boolean).join(' · ')}</div>
+ <h3 style="margin:14px 0 6px">Vai trò</h3><select data-pqs-role style="width:100%">${ROLES.map(x=>`<option ${x===c.role?'selected':''}>${x}</option>`).join('')}</select>
+ ${c.ql?'<div class="note" style="margin-top:8px">Quản lý có toàn quyền ở mọi phân hệ.</div>':'<div class="meta" style="margin-top:6px">Quyền để theo vai trò sẽ tự đổi khi đổi vai trò. Bấm từng mức để đặt riêng cho người này.</div>'}
+ <h3 style="margin:14px 0 6px">Giá</h3>${c.g.map(x=>seg(x,['Ẩn','Xem'],true)).join('')}
+ <h3 style="margin:14px 0 6px">Phân hệ</h3>${c.m.map(x=>seg(x,lv,false)).join('')}
+ <h3 style="margin:14px 0 6px">Mã PIN</h3><div>${ma?`${pin[ma]?`<span class="pill ${pin[ma]==='Khoá'?'bad':'ok'}">${pin[ma]==='Khoá'?'đã khoá':'đã có'}</span>`:'<span class="pill warn">chưa có</span>'} <button type="button" class="lnk" data-cappin="${esc(ma)}">${pin[ma]?'cấp lại':'cấp PIN'}</button>`:'<span class="hint">Đăng nhập bằng Gmail</span>'}</div>
+ <div style="display:flex;gap:8px;margin-top:18px;align-items:center"><button class="btn" data-pqs-save="${esc(key)}" ${dirty?'':'disabled'}>Lưu quyền</button>${key!==me||!key?`<button type="button" class="lnk pqdel" data-pqs-del="${esc(key||('ten:'+String(u.HO_TEN||'').trim().toLowerCase()))}" style="margin-left:auto">✕ Xoá người dùng</button>`:''}</div>
+ <div class="meta" style="margin-top:6px">Người được đổi quyền tải lại app là có hiệu lực.</div></div>`);
+ const sh=document.querySelector('#sheetHost .sheet');if(sh)sh.scrollTop=sc}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-pqopen],[data-pqs-v],[data-pqs-reset],[data-pqs-save],[data-pqs-del]');if(!t)return;
+ if(t.dataset.pqopen!==undefined){e.preventDefault();e.stopPropagation();return pqSheet(t.dataset.pqopen)}
+ const root=t.closest('[data-pqs]');if(!root)return;const k=root.dataset.pqs;e.preventDefault();e.stopPropagation();
+ if(t.dataset.pqsV!==undefined){const m=t.closest('[data-pqs-m]').dataset.pqsM;(pqDraft[k]=pqDraft[k]||{})[m]=t.dataset.pqsV;return pqSheet(k)}
+ if(t.dataset.pqsReset){(pqDraft[k]=pqDraft[k]||{})[t.dataset.pqsReset]='';return pqSheet(k)}
+ if(t.dataset.pqsDel){const kk=t.dataset.pqsDel,ten=(pqCalc(k).U.HO_TEN)||kk;if(t.dataset.ok!=='1'){t.dataset.ok='1';t.textContent='Bấm lần nữa để xoá';return}
+  t.disabled=true;RUN('xoaNguoiDung',kk).then(()=>{['NGUOI_DUNG','PHAN_QUYEN'].forEach(n=>{const T=DB.t[n];if(!T)return;const iE=T.h.indexOf('EMAIL'),iM=T.h.indexOf('MA_NV'),iT=T.h.indexOf('HO_TEN'),tn=kk.startsWith('ten:')?kk.slice(4):null;T.v=T.v.filter(r=>tn!==null?!(String(r[iT]||'').trim().toLowerCase()===tn&&!String(r[iE]||'').trim()&&!(iM>=0&&String(r[iM]||'').trim())):(String(r[iE]||'').toLowerCase()!==kk&&!(iM>=0&&String(r[iM]||'').toLowerCase()===kk)))});delete pqDraft[k];$('sheetHost').innerHTML='';render();toast('Đã xoá '+ten+' khỏi danh sách người dùng.')}).catch(er=>{toast(er.message,true);t.disabled=false});return}
+ if(t.dataset.pqsSave){const c=pqCalc(k),dr=c.dr,P=c.P,o={EMAIL:k,HO_TEN:c.U.HO_TEN,MA_NV:pqMa(c.U)};PQ_MODS.concat(GIA_COT).forEach(([m])=>o[m]=dr[m]!==undefined?dr[m]:(P[m]||''));t.disabled=true;const jobs=[];
+  if(dr.role&&c.U.EMAIL&&dr.role!==c.U.VAI_TRO)jobs.push(RUN('saveRow','NGUOI_DUNG',Object.assign({},c.U,{VAI_TRO:dr.role}),false).then(patchRow));
+  jobs.push(RUN('saveRow','PHAN_QUYEN',o,!P.EMAIL).then(patchRow));
+  Promise.all(jobs).then(()=>{delete pqDraft[k];$('sheetHost').innerHTML='';render();toast('Đã lưu quyền cho '+o.HO_TEN+'. Người đó tải lại app là có hiệu lực.')}).catch(er=>{toast(er.message,true);t.disabled=false})}},true);
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.pqsRole!==undefined){const k=t.closest('[data-pqs]').dataset.pqs;(pqDraft[k]=pqDraft[k]||{}).role=t.value;e.stopPropagation();pqSheet(k)}},true);
+document.addEventListener('input',e=>{if(e.target.id==='pqs'){window._pqq=e.target.value;const p=e.target.selectionStart;render();const n=$('pqs');if(n){n.focus();n.setSelectionRange(p,p)}}},true);
 
 // ================= LIÊN THÔNG v2 =================
 // ---------- A. NHẬP MUA PHẢI THEO PO ----------
