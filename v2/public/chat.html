@@ -29,6 +29,7 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .gio{font-size:11px;color:#8f959e;margin:1px 3px 0}
 .hv{position:absolute;top:-14px;display:none;background:#fff;border:1px solid #dee0e3;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.12);z-index:3}.row:not(.me) .hv{left:54px}.row.me .hv{right:54px}.row:hover .hv{display:flex}
 .hv button{padding:3px 9px;font-size:13px;color:#646a73}.hv button:hover{background:#f2f3f5;color:#1f2329}
+#hp{position:relative}#nhac{display:none;position:absolute;left:8px;right:8px;bottom:100%;background:#fff;border:1px solid #dee0e3;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.15);z-index:20;max-height:210px;overflow:auto}#nhac .nh{display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer}#nhac .nh:hover{background:#fff3dc}#nhac small{color:#8f959e}.mt{color:#d9730d;font-weight:600}.mt.me{background:#ffe08a;border-radius:3px;padding:0 2px}
 .fl{animation:fl 1.4s}@keyframes fl{0%,60%{background:#fff3c4}100%{background:transparent}}
 #rong{margin:auto;color:#8f959e;text-align:center;padding-top:80px}
 #cp{padding:6px 12px 10px;flex:none}#tl{display:none;align-items:center;gap:8px;background:#f5f6f7;border-left:3px solid #F7A01A;border-radius:4px;padding:4px 8px;margin-bottom:6px;font-size:12.5px;color:#646a73}#tl span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -61,7 +62,7 @@ mark{background:#ffe58f;border-radius:2px}.lkc{margin-top:5px;background:#fff;bo
 <div id="bd"><div id="ds"><div id="tk"><button id="ava" title="Ảnh đại diện của tôi"></button><input id="tim" placeholder="Tìm kiếm"><button class="ib" id="bm" title="Nhắn tin mới">✎</button><button class="ib" id="bn" title="Tạo nhóm">👥</button></div><div id="lst"></div></div>
 <div id="kh"><div id="tt"><button class="bk" id="bk">←</button><span id="at"></span><div><b id="tn">Chọn một cuộc trò chuyện</b><br><small id="ts"></small></div><button class="ib sp" id="bgoi" style="display:none;white-space:nowrap;width:auto;padding:0 10px" title="Gọi thoại">📞</button><button class="ib sp" id="btv" style="display:none;white-space:nowrap;width:auto;padding:0 10px" title="Thêm người vào nhóm">＋👤</button></div>
 <div id="ms"><div id="rong">💬<br>Chọn một người hoặc nhóm<br>để bắt đầu trò chuyện</div></div>
-<div id="cp" style="display:none"><div id="tl"><span id="tlnd"></span><button id="tlx">✕</button></div><div id="hp"><textarea id="nd" placeholder="Nhập tin nhắn, Enter để gửi, Shift+Enter xuống dòng"></textarea>
+<div id="cp" style="display:none"><div id="tl"><span id="tlnd"></span><button id="tlx">✕</button></div><div id="hp"><div id="nhac"></div><textarea id="nd" placeholder="Nhập tin nhắn, Enter để gửi, Shift+Enter xuống dòng"></textarea>
 <div id="tl2"><button class="ib" id="bem" title="Biểu tượng cảm xúc">😊</button><button class="ib" id="bt" title="Gửi file hoặc ảnh">📎</button><button class="ib" id="bpx" title="Gắn phiếu đang mở trong ERP (kèm link mở thẳng)">🔖</button><span id="lkch" style="display:none;cursor:pointer;font-size:12px;color:#c46a00;max-width:220px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"></span><input type="file" id="tep" style="display:none"><span id="tepch"></span><span class="sp"></span><button id="bg2">Gửi</button></div></div></div>
 <button id="nx">⬇ Tin mới</button><div id="em"></div><div id="ct"><div class="h">Chuỗi trả lời<button id="ctx">✕</button></div><div id="ctm"></div><div id="ctc"><textarea id="ctn" placeholder="Trả lời trong chuỗi..."></textarea><button id="ctg">Gửi</button></div></div></div></div><div id="pk"></div>
 <div id="dlg"><div id="dl"></div></div>
@@ -70,6 +71,13 @@ var T=localStorage.getItem('erpTok')||'',cur=null,ds=[],ng=[],last=0,tep=null,me
 var $=function(i){return document.getElementById(i)};
 if(!/nhung=1/.test(location.search))document.body.classList.add('ngoai');
 function api(h,b){return fetch('/chat/api/'+h,{method:'POST',headers:{'content-type':'application/json','x-erp-token':encodeURIComponent(T)},body:JSON.stringify(b||{})}).then(function(r){return r.json()}).then(function(j){if(j.loi)throw new Error(j.loi);return j})}
+
+var tvDs=[],tvPh=0;
+function nhacH(t){if(t.indexOf('@')<0)return t;var ten=(window.ng||[]).concat(window.me?[{ten:me.ten,ma:me.ma}]:[]).concat(tvDs).map(function(x){return x.ten}).filter(Boolean).sort(function(a,b){return b.length-a.length});var seen={};ten=ten.filter(function(n){if(seen[n])return 0;seen[n]=1;return 1});ten.forEach(function(n){var e=esc(n);t=t.split('@'+e).join('<span class="mt'+(window.me&&n===me.ten?' me':'')+'">@'+e+'</span>')});return t}
+function tvNap(){if(!cur||cur.loai!=='nhom'){tvDs=[];return}var id=cur.id;if(tvPh===id&&tvDs.length)return;api('tv-ds',{phong:id}).then(function(r){if(cur&&cur.id===id){tvDs=r;tvPh=id}}).catch(function(){})}
+function nhacMo(){var el=$('nd'),pos=el.selectionStart,tx=el.value.slice(0,pos),m=/(^|\s)@([^\s@]*)$/.exec(tx),box=$('nhac');if(!m||!cur||cur.loai!=='nhom'){box.style.display='none';return}tvNap();var k=m[2].toLowerCase(),ds=tvDs.filter(function(x){return x.ma!==me.ma&&((x.ten||'').toLowerCase().indexOf(k)>=0||String(x.ma).toLowerCase().indexOf(k)>=0)}).slice(0,6);if(!ds.length){box.style.display='none';return}box.innerHTML=ds.map(function(x){return '<div class="nh" data-n="'+esc(x.ten)+'">'+av(x.ten,'dm',1,x.ma)+'<span>'+esc(x.ten)+' <small>'+esc(x.pb||'')+'</small></span></div>'}).join('');box.style.display='block';box.dataset.st=pos-m[2].length-1}
+document.addEventListener('mousedown',function(e){var n=e.target.closest&&e.target.closest('#nhac .nh');if(!n)return;e.preventDefault();var el=$('nd'),st=Number(n.parentNode.dataset.st),pos=el.selectionStart;el.value=el.value.slice(0,st)+'@'+n.dataset.n+' '+el.value.slice(pos);var c=st+n.dataset.n.length+2;el.focus();el.setSelectionRange(c,c);$('nhac').style.display='none'});
+document.addEventListener('touchstart',function(e){var n=e.target.closest&&e.target.closest('#nhac .nh');if(!n)return;e.preventDefault();var el=$('nd'),st=Number(n.parentNode.dataset.st),pos=el.selectionStart;el.value=el.value.slice(0,st)+'@'+n.dataset.n+' '+el.value.slice(pos);var c=st+n.dataset.n.length+2;el.focus();el.setSelectionRange(c,c);$('nhac').style.display='none'},{passive:false});
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function mau(s){var h=0;s=String(s);for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return mauSet[h%mauSet.length]}
 var AVS={};try{AVS=JSON.parse(localStorage.getItem('chatAva')||'{}')}catch(e){}
@@ -101,7 +109,7 @@ function lkH(m){if(!m.lk)return '';var t=String(m.lk_tom||'').split('\n').slice(
 function ndH(m){var h='';if(m.thu_hoi)return '<span class="thu">Tin nhắn đã được thu hồi</span>';
  if(m.tra_loi&&m.q_ten!==undefined)h+='<div class="qt" data-q="'+m.tra_loi+'"><b>'+esc(m.q_ten||'Tin nhắn')+'</b><br>'+esc((m.q_nd||('[File] '+(m.q_tep||''))).slice(0,90))+'</div>';
  if(m.ref)h+='<span class="rf">🔖 '+esc(m.ref)+'</span><br>';
- h+=esc(m.noi_dung||'')+(m.sua_luc?' <span class="da">(đã sửa)</span>':'')+lkH(m);
+ h+=nhacH(esc(m.noi_dung||''))+(m.sua_luc?' <span class="da">(đã sửa)</span>':'')+lkH(m);
  if(m.tep_id)h+='<a class="tp" href="#" data-t="'+m.tep_id+'">📎 <span>'+esc(m.tep_ten)+'</span></a>'+(/^image\//.test(m.tep_loai)?'<img data-i="'+m.tep_id+'">':'');return h}
 function anh(el,m){var im=el.querySelector('img[data-i]');if(im&&!im.src)api('tep',{id:m.tep_id}).then(function(f){im.src='data:'+f.loai+';base64,'+f.b64}).catch(function(){})}
 function cmH(m){var n=Number(m.so_tl);if(!n)return '';var h='<div class="cm">';if(n>2)h+='<div class="xt" data-r="'+m.id+'">Xem tất cả '+n+' trả lời</div>';(m.tl2||[]).forEach(function(r){h+='<div class="ci" data-r="'+m.id+'">'+av(r.tu_ten||r.tu,'dm',1,r.tu)+'<div><b>'+esc(r.tu_ten||r.tu)+'</b>'+(r.thu_hoi?'<i class="thu">đã thu hồi</i>':esc((r.noi_dung||('[File] '+(r.tep_ten||''))).slice(0,120)))+'</div></div>'});return h+'<div class="xt" data-r="'+m.id+'">↩ Trả lời</div></div>'}
@@ -138,7 +146,8 @@ $('bn').onclick=function(){nap2(function(){exclMa=[];chon('Tạo nhóm chat','T�
 $('bgoi').onclick=function(){if(cur&&cur.voi)parent.postMessage({chat:'goi',ma:cur.voi,ten:cur.ten},location.origin)};
 $('btv').onclick=function(){nap2(function(){exclMa=docCache.map(function(x){return x.ma});chon('Thêm người vào nhóm','Thêm',function(v){if(!v.length)return;api('them-tv',{phong:cur.id,tv:v}).then(function(){dong();tai()}).catch(loi)},true)})};
 $('bg2').onclick=gui;$('tlx').onclick=huyTl;
-$('nd').onkeydown=function(e){if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();gui()}};
+$('nd').addEventListener('input',nhacMo);$('nd').addEventListener('click',nhacMo);
+$('nd').onkeydown=function(e){if(e.key==='Escape')$('nhac').style.display='none';if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();gui()}};
 $('nd').oninput=function(){this.style.height='44px';this.style.height=Math.min(this.scrollHeight,140)+'px'};
 $('bt').onclick=function(){$('tep').click()};
 function chonTep(f){if(!f)return;if(f.size>10e6){alert('File quá 10 MB.');return}var r=new FileReader();r.onload=function(){tep={ten:f.name,loai:f.type||'application/octet-stream',b64:String(r.result).split(',')[1]};var c=$('tepch');c.style.display='inline';c.textContent='📎 '+f.name.slice(0,22)+' ✕';c.style.cursor='pointer';c.onclick=function(){tep=null;c.style.display='none'}};r.readAsDataURL(f)}

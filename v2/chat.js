@@ -27,8 +27,8 @@ module.exports=function(pool,R){
  async function bao(phong,me,text,tepTen,chuoi){try{
   const p=(await pool.query('select loai,ten from chat_phong where id=$1',[phong])).rows[0]||{};
   const subs=(await pool.query('select s.endpoint,s.p256dh,s.auth from chat_push s join chat_tv m on m.ma=s.ma where m.phong_id=$1 and s.ma<>$2',[phong,me.ma])).rows;
-  const tit=p.loai==='nhom'?(p.ten+' · '+me.ten):me.ten,body=(chuoi?'↩ ':'')+(text||('[File] '+(tepTen||''))).slice(0,140);
-  const pl=JSON.stringify({t:tit,b:body,p:phong});
+  const tit=p.loai==='nhom'?(p.ten+' · '+me.ten):me.ten,nhac=text&&text.indexOf('@')>=0,body=(chuoi?'↩ ':'')+(text||('[File] '+(tepTen||''))).slice(0,140);
+  const pl=JSON.stringify({t:(nhac?'@ ':'')+tit,b:body,p:phong});
   await Promise.all(subs.map(x=>wp.sendNotification({endpoint:x.endpoint,keys:{p256dh:x.p256dh,auth:x.auth}},pl,{TTL:3600}).catch(e=>{if(e.statusCode===404||e.statusCode===410)return pool.query('delete from chat_push where endpoint=$1',[x.endpoint])})));
  }catch(e){console.error('push',e.message)}}
  const nv=()=>{const s=R.sheets.get('NHAN_VIEN');if(!s)return[];const h=s.data[0],i=n=>h.indexOf(n);
@@ -45,6 +45,7 @@ module.exports=function(pool,R){
  const H={
   async toi(me){return me;},
   async nguoi(me){return nv().filter(x=>x.ma!==me.ma);},
+  async 'tv-ds'(me,b){const r=(await pool.query('select ma from chat_tv where phong_id=$1',[b.phong])).rows.map(x=>x.ma);if(r.indexOf(me.ma)<0)throw new Error('Bạn không ở trong nhóm này.');return nv().filter(x=>r.indexOf(x.ma)>=0);},
   async phong(me){
    const ten=Object.fromEntries(nv().map(x=>[x.ma,x.ten]));
    const rs=await q(`select p.id,p.loai,p.ten,
