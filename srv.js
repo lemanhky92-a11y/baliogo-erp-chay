@@ -841,10 +841,11 @@ SRV.savePhieu = function(p){
     if(nH > 0) shH.getRange(2, 1, nH, 1).getValues().forEach(function(r){ dmh[r[0]] = 1; });
     var ton = {}, D = ss.getSheetByName('DONG_PHIEU').getRange(1, 1, 1, ss.getSheetByName('DONG_PHIEU').getLastColumn()).getValues()[0];
     if(chieu === 'Xuất'){   // chỉ phiếu xuất mới cần tồn để chặn xuất vượt; phiếu nhập bỏ qua việc đọc 2 bảng lớn
-      var td = read_('TON_DAU', tz), dp = read_('DONG_PHIEU', tz);
-      var ky0 = td.v.map(function(r){ return r[1]; }).sort()[0];
-      td.v.forEach(function(r){ if(r[1] === ky0) ton[r[3]] = (ton[r[3]]||0) + Number(r[4]||0); });
-      dp.v.forEach(function(r){ var m = r[D.indexOf('MA_HANG')]; ton[m] = (ton[m]||0) + Number(r[D.indexOf('SL_NHAP')]||0) - Number(r[D.indexOf('SL_XUAT')]||0); });
+      var td = read_('TON_DAU', tz), dp = read_('DONG_PHIEU', tz), nmP = (p.nm === 'Bawin' ? 'Bawin' : 'Bali');   // tồn tính riêng từng nhà máy (14/12/2026)
+      var ky0 = td.v.map(function(r){ return r[1]; }).sort()[0], iTN = td.h.indexOf('NHA_MAY'), phS = read_('PHIEU', tz), nmPh = {};
+      phS.v.forEach(function(r){ nmPh[r[phS.h.indexOf('ID_PHIEU')]] = (String(r[phS.h.indexOf('NHA_MAY')] || '') === 'Bawin' ? 'Bawin' : 'Bali'); });
+      td.v.forEach(function(r){ if(r[1] === ky0 && (iTN < 0 ? 'Bali' : (String(r[iTN] || '') === 'Bawin' ? 'Bawin' : 'Bali')) === nmP) ton[r[3]] = (ton[r[3]]||0) + Number(r[4]||0); });
+      dp.v.forEach(function(r){ if((nmPh[r[D.indexOf('ID_PHIEU')]] || 'Bali') !== nmP) return; var m = r[D.indexOf('MA_HANG')]; ton[m] = (ton[m]||0) + Number(r[D.indexOf('SL_NHAP')]||0) - Number(r[D.indexOf('SL_XUAT')]||0); });
     }
     var can = {};
     p.lines.forEach(function(l){
@@ -857,7 +858,7 @@ SRV.savePhieu = function(p){
     ph.v.forEach(function(r){ if(r[P.indexOf('KHO')] !== p.kho || String(r[P.indexOf('NGAY')]).slice(0,7) !== ky) return;
       var m = String(r[P.indexOf('SO_PHIEU')]).match(new RegExp('^' + pre + '(\\d+)/')); if(m) mx = Math.max(mx, Number(m[1])); });
     var so = pre + (mx + 1) + '/' + mm, id = p.kho + '-' + so + '-' + Utilities.getUuid().slice(0,4);
-    var rec = {ID_PHIEU:id, SO_PHIEU:so, KHO:p.kho, LOAI:chieu, MA_LOAI_NV:p.loainv, NGAY:p.ngay, MA_DOI_TAC:p.dt||'', MA_LSX:p.lsx||'', MA_CT_GOC:p.ct||'', SO_CT_KT:'', TRANG_THAI_KT:'Chờ hạch toán', NGUOI_LAP:me.email, TRANG_THAI:'Đã ghi', NGUON:'Web app', GHI_CHU:p.ghichu||'', BO_PHAN:String(p.bophan||'').trim()};
+    var rec = {ID_PHIEU:id, SO_PHIEU:so, KHO:p.kho, LOAI:chieu, MA_LOAI_NV:p.loainv, NGAY:p.ngay, MA_DOI_TAC:p.dt||'', MA_LSX:p.lsx||'', MA_CT_GOC:p.ct||'', NHA_MAY:(p.nm === 'Bawin' ? 'Bawin' : 'Bali'), SO_CT_KT:'', TRANG_THAI_KT:'Chờ hạch toán', NGUOI_LAP:me.email, TRANG_THAI:'Đã ghi', NGUON:'Web app', GHI_CHU:p.ghichu||'', BO_PHAN:String(p.bophan||'').trim()};
     var prow = P.map(function(c){ return c in rec ? rec[c] : ''; });
     ss.getSheetByName('PHIEU').appendRow(prow);
     var out = p.lines.map(function(l, i){
@@ -3878,7 +3879,8 @@ Object.assign(BANG_MOI, {
 });
 MOD_OF.PS_XUAT = 'admin'; if(TABLES.indexOf('PS_XUAT') < 0) TABLES.push('PS_XUAT'); if(LUON_GUI.indexOf('PS_XUAT') < 0) LUON_GUI.push('PS_XUAT');
 COT_GIA.ban.PS_XUAT = ['DON_GIA'];
-SCHEMA = 42;
+COT_THEM.PHIEU = (COT_THEM.PHIEU || []).concat(['NHA_MAY']); COT_THEM.TON_DAU = (COT_THEM.TON_DAU || []).concat(['NHA_MAY']); // 14/12: tồn theo từng nhà máy (trống = Bali)
+SCHEMA = 43;
 function psTinh_(p){
   var ct = String(p.ct || '').trim().toUpperCase(); if(!ct) return [];
   var tz = tz_(), db = read_('DON_BAN', tz), D = db.h, iS = D.indexOf('SO_DON'), iM = D.indexOf('MA_HANG'), iL = D.indexOf('SL'), iV = D.indexOf('NHOM_DONG'), co = false, don = {};
