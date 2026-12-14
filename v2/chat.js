@@ -31,8 +31,10 @@ module.exports=function(pool,R){
   const ten={};nv().forEach(x=>{ten[x.ma]=String(x.ten||'')});
   const nhac=ma=>tatca||(ten[ma]&&lc.indexOf('@'+ten[ma].toLowerCase())>=0);
   const tit=p.loai==='nhom'?(p.ten+' · '+me.ten):me.ten,body=(chuoi?'↩ ':'')+(text||('[File] '+(tepTen||''))).slice(0,140);
+  let lienQuan=new Set();if(chuoi){const lq=await pool.query('select tu from chat_tin where id=$1 union select tu from chat_tin where chuoi=$1',[chuoi]);lq.rows.forEach(x=>lienQuan.add(x.tu))}
+  const pl3=JSON.stringify({t:'💬 '+me.ten+' đã trả lời trong chuỗi của bạn'+(p.loai==='nhom'?' · '+p.ten:''),b:(text||('[File] '+(tepTen||''))).slice(0,140),p:phong});
   const pl1=JSON.stringify({t:tit,b:body,p:phong}),pl2=JSON.stringify({t:'📣 '+me.ten+' đã nhắc đến bạn'+(p.loai==='nhom'?' trong '+p.ten:''),b:body,p:phong});
-  await Promise.all(subs.map(x=>wp.sendNotification({endpoint:x.endpoint,keys:{p256dh:x.p256dh,auth:x.auth}},nhac(x.ma)?pl2:pl1,{TTL:3600}).catch(e=>{if(e.statusCode===404||e.statusCode===410)return pool.query('delete from chat_push where endpoint=$1',[x.endpoint])})));
+  await Promise.all(subs.map(x=>wp.sendNotification({endpoint:x.endpoint,keys:{p256dh:x.p256dh,auth:x.auth}},nhac(x.ma)?pl2:(lienQuan.has(x.ma)?pl3:pl1),{TTL:3600}).catch(e=>{if(e.statusCode===404||e.statusCode===410)return pool.query('delete from chat_push where endpoint=$1',[x.endpoint])})));
  }catch(e){console.error('push',e.message)}}
  const nv=()=>{const s=R.sheets.get('NHAN_VIEN');if(!s)return[];const h=s.data[0],i=n=>h.indexOf(n);
   return s.data.slice(1).filter(r=>r[i('MA_NV')]&&!/nghỉ|thôi/i.test(String(r[i('TRANG_THAI')]||''))).map(r=>({ma:String(r[i('MA_NV')]),ten:String(r[i('HO_TEN')]||''),pb:String(r[i('BO_PHAN')]||r[i('CHUC_VU')]||'')}));};
