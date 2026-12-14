@@ -5196,7 +5196,7 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
 
 // Mã tạo file Excel nằm ở file riêng trên máy chủ, tải khi bấm tải về. Không đưa vào trang chính để không thể làm hỏng việc mở app.
 let _xlsOk=false;
-async function xlsChay(ten){try{if(!_xlsOk){toast('Đang chuẩn bị file Excel…');const src=await RUN('xlsLib');const el=document.createElement('script');el.textContent=src;document.head.appendChild(el);if(typeof window[ten]!=='function')throw new Error('thư viện Excel không nạp được');_xlsOk=true}window[ten]()}catch(e){toast('Không tạo được file Excel: '+(e&&e.message||e),true)}}
+async function xlsChay(ten){try{if(!_xlsOk){toast('Đang chuẩn bị file Excel…');const src=await fetch('/xlsx_lib.js').then(r=>{if(!r.ok)throw new Error('không tải được thư viện Excel');return r.text()});const el=document.createElement('script');el.textContent=src;document.head.appendChild(el);if(typeof window[ten]!=='function')throw new Error('thư viện Excel không nạp được');_xlsOk=true}window[ten]()}catch(e){toast('Không tạo được file Excel: '+(e&&e.message||e),true)}}
 
 // Sắp xếp theo cột cho mọi bảng + ô giờ 24h (20/11/2026)
 (function(){
