@@ -7025,7 +7025,9 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
 
 // ================= HAI NHÀ MÁY: TỒN KHO THEO TỪNG NHÀ MÁY (14/12/2026) =================
 // Kho (BB, HC, TP, NVL...) là loại kho dùng chung; mỗi phiếu và mỗi dòng tồn đầu kỳ có cột NHA_MAY (trống = Bali). Tồn tính riêng từng nhà máy.
-const siteF=()=>st.nm==='Bawin'?'Bawin':'Bali';
+const siteF=()=>{const d=typeof draft==='object'&&draft;if(d&&d.lnv){const k=String(d.lsx||((d.lines||[]).find(l=>l.lsx)||{}).lsx||'');if(/^BW/i.test(k))return'Bawin';if(/^BL/i.test(k))return'Bali';
+  if(d.lnv==='NHAP_MUA'&&d.ct&&typeof MU==='function'){const o=MU().L.find(x=>String(x.so).toUpperCase()===String(d.ct).toUpperCase());if(o&&o.nm==='NM2')return'Bawin';if(o&&o.nm==='NM1')return'Bali'}}
+ return st.nm==='Bawin'?'Bawin':'Bali'};
 const tonF=it=>{const o=(it&&it.s||{})[siteF()];return o?o.dk+o.n-o.x:0};
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-nmk]');if(!t||!M)return;e.preventDefault();e.stopPropagation();st.nm=t.dataset.nmk;_ns=null;model();render()},true);
 function nmBox(){if(st.mod!=='kho')return;const msg=$('lmsg');if(!msg||$('nmbox')||!msg.parentNode)return;const d=document.createElement('div');d.id='nmbox';d.className='note';
@@ -7043,4 +7045,46 @@ function nmBox(){if(st.mod!=='kho')return;const msg=$('lmsg');if(!msg||$('nmbox'
 function nmNsBox(){if(st.mod!=='ns'||!$('view')||$('nmns'))return;const T=DB.t.NHAN_VIEN,iN=T?T.h.indexOf('NHA_MAY'):-1,dem={Bali:0,Bawin:0};if(T)T.v.forEach(r=>{if(r[T.h.indexOf('TRANG_THAI')]!=='Đã nghỉ')dem[nmOf(iN<0?'':r[iN])]++});
  $('view').insertAdjacentHTML('afterbegin',`<div id="nmns" class="zact" style="margin:0 0 12px;gap:6px"><b style="font-size:13px">Nhà máy:</b>${[['ALL','Cả hai',dem.Bali+dem.Bawin],['Bali','Bali – Hưng Yên',dem.Bali],['Bawin','Bawin – Long An',dem.Bawin]].map(([k,t,n])=>`<button class="btn ${(st.nm||'ALL')===k?'':'ghost'} sm" data-nmk="${k}">${t} (${n})</button>`).join('')}${(st.nm==='Bali'||st.nm==='Bawin')?`<span class="meta">Đang xem nhân sự, chấm công, lương của nhà máy ${st.nm}</span>`:''}</div>`)}
 {const g=render;render=function(){const r=g.apply(this,arguments);try{nmNsBox()}catch(e){console.error(e)}return r}}
+
+// ================= PHÂN BỔ ĐƠN LỚN CHO HAI NHÀ MÁY (14/12/2026) =================
+// Nhập mã thành phẩm, tổng số thùng và tỷ lệ chia cho Bawin: hệ thống tính NVL cần cho từng nhà máy, so với tồn NVL của đúng nhà máy đó, báo chỗ thiếu.
+{const i=TABS.sx.findIndex(t=>t[0]==='bom');if(!TABS.sx.some(t=>t[0]==='pb'))TABS.sx.splice(i<0?TABS.sx.length:i+1,0,['pb','Phân bổ nhà máy'])}
+if(typeof TI_LOAI!=='undefined')TI_LOAI.bc.push('sx.pb');
+const tonNm2=(ma,nm)=>{const it=M.byMa[ma],o=it&&it.s&&it.s[nm];return o?Math.max(0,o.dk+o.n-o.x):0};
+function pbTinh(B,th,nm){const can=Math.round(th*B.qc);const L=B.L.map(r=>{const cap=r.per*can,ton=tonNm2(r.ma,nm);return Object.assign({},r,{cap,tonS:ton,thieuS:Math.max(0,cap-ton),duTh:r.per>0?Math.floor(ton/r.per/B.qc):Infinity})});
+ const du=L.filter(r=>r.per>0).map(r=>r.duTh),maxTh=du.length?Math.min(...du):Infinity;return {th,can,L,maxTh,nThieu:L.filter(r=>r.thieuS>0.0001).length}}
+function vSxPb(){const tp=st.pbtp||'',it=tp&&M.byMa[tp];const ycL=tp?sxYC().filter(o=>o.tp===tp):[];const yc=ycL.reduce((a,o)=>a+o.con,0);
+ const th=st.pbth!=null&&st.pbth!==''?sxN(st.pbth):(yc>0?Math.round(yc):1000),pc=st.pbpc!=null&&st.pbpc!==''?Math.min(100,Math.max(0,sxN(st.pbpc))):50;
+ const B=it?sxBom(tp,th):null,thB=Math.round(th*pc)/100,thA=th-thB;
+ const head=`<div class="hbar"><h2>Phân bổ đơn lớn cho hai nhà máy</h2></div><div class="note">Chọn thành phẩm, nhập tổng số thùng cần làm và tỷ lệ chia cho Bawin. Hệ thống tính nguyên vật liệu cần cho từng nhà máy và so với tồn NVL của đúng nhà máy đó. Hoá chất tính theo công thức pha chế, bao bì theo định mức (đã cộng hao hụt).</div>
+ <div class="form" style="grid-template-columns:2fr 1fr 1fr;margin:10px 0"><label>Thành phẩm<input id="pbq" data-pick="hangtp" autocomplete="off" placeholder="Gõ mã hoặc tên thành phẩm" value="${esc(tp?tp+' · '+sxTen(tp):'')}"></label><label>Tổng số thùng<input id="pbth" type="number" min="0" step="any" value="${esc(th)}"></label><label>Chia cho Bawin (%)<input id="pbpc" type="number" min="0" max="100" step="1" value="${esc(pc)}"></label></div>`;
+ if(!tp)return head+'<div class="empty">Chọn một mã thành phẩm.</div>';if(!it||!B)return head+'<div class="empty">Không thấy mã này.</div>';
+ const A=pbTinh(B,thA,'Bali'),W=pbTinh(B,thB,'Bawin'),mx=(x)=>x===Infinity?'không giới hạn':sxF(x);
+ const tpA=tonNm2(tp,'Bali')/B.qc,tpW=tonNm2(tp,'Bawin')/B.qc;
+ const ycNm=['Bali','Bawin'].map(k=>[k,ycL.filter(o=>nmOf(o.nm)===k).reduce((a,o)=>a+o.con,0)]);
+ const tot=(A.maxTh===Infinity||W.maxTh===Infinity)?null:(A.maxTh+W.maxTh);
+ const kpi=(t,x,a)=>`<div class="kpi ${a?'alert':''}"><div class="l">${t}</div><div class="v">${x[0]}</div><div class="s">${x[1]}</div></div>`;
+ const card=(nm,X,tpTon)=>kpi(nm+': '+sxF(X.th)+' thùng',[X.nThieu?X.nThieu+' NVL thiếu':'Đủ NVL',`NVL đủ làm tối đa ${mx(X.maxTh)} thùng · tồn thành phẩm ${sxF(tpTon)} thùng`],X.nThieu>0);
+ const row=r=>`<tr><td>${esc(r.loai)}</td><td><span class="code">${esc(r.ma)}</span> ${esc(r.ten)}</td><td class="n">${sxF(r.per,4)} ${esc(r.dvt)}</td>`+[['Bali',A],['Bawin',W]].map(([k,X])=>{const q=X.L.find(z=>z.ma===r.ma&&z.loai===r.loai)||{cap:0,tonS:0,thieuS:0};return `<td class="n">${sxF(q.cap,2)}</td><td class="n" style="${q.tonS<q.cap?'color:var(--bad);font-weight:700':''}">${sxF(q.tonS,2)}</td><td class="n" style="${q.thieuS>0.0001?'color:var(--bad);font-weight:700':''}">${q.thieuS>0.0001?sxF(q.thieuS,2):'–'}</td>`}).join('')+'</tr>';
+ const gop={};[...A.L.map(r=>[r,'A']),...W.L.map(r=>[r,'W'])].forEach(([r,k])=>{const g=gop[r.ma+'|'+r.loai]=gop[r.ma+'|'+r.loai]||{ma:r.ma,ten:r.ten,loai:r.loai,dvt:r.dvt,per:r.per};});
+ const hang=Object.values(gop);const nThieuTong=hang.filter(h=>{const a=A.L.find(z=>z.ma===h.ma&&z.loai===h.loai),w=W.L.find(z=>z.ma===h.ma&&z.loai===h.loai);return (a&&a.thieuS>0.0001)||(w&&w.thieuS>0.0001)}).length;
+ return head+`<div class="meta" style="margin-bottom:8px"><span class="code">${esc(tp)}</span> ${esc(it.ten)} · quy cách ${sxF(B.qc)} ${esc((it.dvt||'').toLowerCase())}/thùng · còn phải SX: ${ycNm.map(([k,v])=>k+' '+sxF(v)+' thùng').join(', ')}</div>
+ <div class="kpis">${card('Bali',A,tpA)}${card('Bawin',W,tpW)}${kpi('Gợi ý',[tot==null?'–':sxF(tot)+' thùng','tổng thùng NVL hai nhà máy đủ làm theo tồn hiện tại'],tot!=null&&tot<th)}</div>
+ <div class="zact" style="margin:8px 0"><span class="meta">Chia nhanh:</span>${[0,30,50,70,100].map(p=>`<button class="btn ${pc===p?'':'ghost'} sm" data-pbpc="${p}">Bawin ${p}%</button>`).join('')}<button class="btn ghost sm" data-pbauto="1">Chia theo NVL đủ làm</button></div>
+ ${nThieuTong?'':'<div class="note">Với cách chia này, cả hai nhà máy đủ nguyên vật liệu theo tồn hiện tại.</div>'}
+ <div class="panel"><div style="overflow:auto"><table class="bct"><thead><tr><th rowspan="2">Loại</th><th rowspan="2">Nguyên vật liệu</th><th rowspan="2" class="n">Định mức</th><th colspan="3" class="n">Bali · ${sxF(thA)} thùng</th><th colspan="3" class="n">Bawin · ${sxF(thB)} thùng</th></tr><tr><th class="n">Cần</th><th class="n">Tồn Bali</th><th class="n">Thiếu</th><th class="n">Cần</th><th class="n">Tồn Bawin</th><th class="n">Thiếu</th></tr></thead><tbody>${hang.map(row).join('')}</tbody></table></div></div>
+ <div class="meta" style="margin-top:8px">Tồn NVL lấy theo từng nhà máy (phiếu kho và tồn đầu kỳ có ghi nhà máy). Chưa trừ phần đã giữ cho bồn khác. Công suất máy chiết và nhân công chưa tính.</div>`}
+{const g=render;render=function(){if(DB&&M&&st.mod==='sx'&&st.tab.sx==='pb'){$('khoChips').style.display='none';mods();tabs();let h;
+  try{h=!(ME.admin||canSee('sx'))?'<div class="note">Anh/chị chưa có quyền xem Sản xuất.</div>':vSxPb()}catch(er){console.error(er);h=`<div class="note">Lỗi hiển thị: ${esc(er.message)}</div>`}
+  const a=document.activeElement,id=a&&a.id,pos=a&&a.selectionStart;$('view').innerHTML=h;if(id&&/^pb(q|th|pc)$/.test(id)&&$(id)){$(id).focus();try{$(id).setSelectionRange(pos,pos)}catch(e){}}
+  save();if(typeof sideSync==='function')sideSync();return}
+ return g.apply(this,arguments)}}
+document.addEventListener('change',e=>{const t=e.target;if(!t||st.mod!=='sx'||st.tab.sx!=='pb')return;
+ if(t.id==='pbq'){const m=/^([A-Z0-9]+)/i.exec(t.value.trim());st.pbtp=m&&M.byMa[m[1].toUpperCase()]?m[1].toUpperCase():'';st.pbth=null;return render()}
+ if(t.id==='pbth'){st.pbth=t.value;return render()}if(t.id==='pbpc'){st.pbpc=t.value;return render()}},true);
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-pbpc],[data-pbauto]');if(!t||!M||st.mod!=='sx')return;e.preventDefault();e.stopPropagation();
+ if(t.dataset.pbpc!=null){st.pbpc=t.dataset.pbpc;return render()}
+ const tp=st.pbtp,it=tp&&M.byMa[tp];if(!it)return toast('Chọn thành phẩm trước.',true);const th=st.pbth!=null&&st.pbth!==''?sxN(st.pbth):1000,B=sxBom(tp,1);
+ const cap=nm=>{const x=pbTinh(B,1,nm);return x.L.filter(r=>r.per>0).length?Math.min(...x.L.filter(r=>r.per>0).map(r=>Math.floor(tonNm2(r.ma,nm)/r.per/B.qc))):0},a=cap('Bali'),w=cap('Bawin');
+ st.pbpc=a+w>0?String(Math.round(w/(a+w)*100)):'50';render()},true);
 </script></body></html>
