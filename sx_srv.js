@@ -13,7 +13,7 @@ Object.assign(BANG_MOI, {
 });
 COT_THEM.LENH_SX = ['NHA_MAY','SO_BON','SO_KHSX','MA_BTP','TEN_BTP','M3','GIO_GIAO_BTP'];
 ['LSX_TP','SX_SAN_LUONG','SX_BTP','SX_CONG_THUC','SX_YEU_CAU'].forEach(function(n){ MOD_OF[n] = 'sx'; if(TABLES.indexOf(n) < 0) TABLES.push(n); });
-SCHEMA = 15;
+if(SCHEMA < 15) SCHEMA = 15; // không hạ SCHEMA đã đặt ở srv.js
 function sxDoc_(n){ var ss = ss_(), sh = ss.getSheetByName(n); if(!sh) throw new Error('Chưa có bảng ' + n + '. Tải lại trang để hệ thống tự nâng cấp.'); var v = sh.getDataRange().getValues(); return {sh:sh, h:v[0], v:v.slice(1).filter(function(r){ return r.join('') !== ''; })}; }
 function sxS_(c){ return c instanceof Date ? Utilities.formatDate(c, tz_(), 'yyyy-MM-dd') : c; }
 function sxGhi_(T, rows){
