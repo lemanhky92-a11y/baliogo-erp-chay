@@ -638,7 +638,7 @@ function vTon(){
  its.sort((a,b)=>a.kho===b.kho?String(a.ma).localeCompare(b.ma):String(a.kho).localeCompare(b.kho));
  return `<div class="tools"><input id="q" type="search" placeholder="Tìm mã hoặc tên hàng… (vd: Sả Chanh, BBTEM0003)" value="${esc(st.q)}">
  <select id="f" aria-label="Lọc"><option value="co">Đang có tồn</option><option value="ps">Có phát sinh</option><option value="am">Tồn âm</option><option value="min">Dưới tồn tối thiểu</option><option value="hsd">Hoá chất: hạn dùng cần xem</option><option value="all">Tất cả mã</option></select></div>
- <div class="meta" style="margin-bottom:6px">${fmt(its.length)} mã · bấm vào một mã để xem thẻ kho</div>
+ <div class="meta" style="margin-bottom:6px">${fmt(its.length)} mã · bấm vào một mã để xem thẻ kho <button type="button" class="btn ghost sm" data-tonxuat="loc" style="margin-left:6px" title="Tải đúng danh sách đang lọc">⬇ Tải Excel (đang lọc)</button> <button type="button" class="btn ghost sm" data-tonxuat="all" title="Tất cả mã của kho đang chọn, kể cả không phát sinh">⬇ Tải tất cả mã</button></div>
  <div class="list">${its.slice(0,st.lim).map(i=>`<button class="row" data-ma="${esc(i.ma)}"><div style="min-width:0"><div class="name">${esc(i.ten)}</div><div class="meta"><span class="code">${esc(i.ma)}</span>${st.kho==='ALL'?`<span class="pill k">${esc(KN(i.kho))}</span>`:''}${i.vt?`<span>Vị trí ${esc(i.vt)}</span>`:''}${stockPill(i)}</div></div><div><div class="qty">${fmt(i.ton)} ${esc(i.dvt)}</div><div class="sub">${thung(i)}</div></div></button>`).join('')||'<div class="empty">Không có mã nào khớp. Thử bỏ bộ lọc hoặc gõ ít chữ hơn.</div>'}</div>
  ${its.length>st.lim?`<button class="more" id="moreTon">Hiện thêm (${fmt(its.length-st.lim)} mã nữa)</button>`:''}`}
 function phDuyetRow(p){return typeof duyetRow==='function'?(duyetRow('hp',p.id)||duyetRow('sp',p.id)):null}
@@ -3279,6 +3279,13 @@ function veChiaSe(){let h=$('shHost');if(!h){h=document.createElement('div');h.i
   ${P.anh?`<label class="meta" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="shanh" ${SH.anh?'checked':''}> Kèm ảnh biểu đồ</label>`:''}
   <button class="btn" data-sh="zalo" style="margin-top:10px" ${SH.busy||!Object.keys(SH.chon).length?'disabled':''}>${SH.busy?'Đang gửi…':`Gửi Zalo (${Object.keys(SH.chon).length})`}</button>`}
  </div>`;vChatDs()}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-tonxuat]');if(!t)return;e.preventDefault();
+ const all=t.dataset.tonxuat==='all';let its=M.items.filter(i=>inK(i.kho));
+ if(!all){const f=st.f;if(f==='co')its=its.filter(i=>i.ton>0.001);else if(f==='am')its=its.filter(i=>i.ton<-0.001);else if(f==='hsd')its=its.filter(i=>i.kho==='HC'&&i.ton>0&&(i.days==null||i.days<=90));else if(f==='ps')its=its.filter(i=>i.n||i.x);else if(f==='min')its=its.filter(i=>i.min>0&&i.ton<i.min);const q=(st.q||'').trim().toLowerCase();if(q)its=its.filter(i=>(i.ma+' '+i.ten+' '+(i.nhan||'')).toLowerCase().includes(q))}
+ its.sort((a,b)=>a.kho===b.kho?String(a.ma).localeCompare(b.ma):String(a.kho).localeCompare(b.kho));
+ const q=v=>{v=v==null?'':String(v);return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ const L=[['Kho','Mã hàng','Tên hàng','Nhãn','ĐVT','Tồn','Tồn tối thiểu','Vị trí']].concat(its.map(i=>[KN(i.kho),i.ma,i.ten,i.nhan||'',i.dvt||'',Math.round((i.ton||0)*1000)/1000,i.min||'',i.vt||'']));
+ const b=new Blob(['\ufeff'+'sep=,\r\n'+L.map(l=>l.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ton-kho-'+(all?'tat-ca-ma':'dang-loc')+'-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('Đã tải '+its.length+' mã. Mở bằng Excel.')});
 function chepChu(s){const ok=()=>toast('Đã sao chép.');if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(s).then(ok).catch(()=>chepCu(s));chepCu(s)}
 function chepCu(s){const t=document.createElement('textarea');t.value=s;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();let k=false;try{k=document.execCommand('copy')}catch(e){}t.remove();toast(k?'Đã sao chép.':'Trình duyệt không cho sao chép tự động. Bôi đen rồi Ctrl+C.',!k)}
 function taiCSV(ten,b){const q=c=>{const s=c==null?'':String(c);return /[",;\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
