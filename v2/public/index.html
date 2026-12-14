@@ -3363,7 +3363,7 @@ ctLabel=function(d){if(d.lnv!=='NHAP_MUA'){return _ctLabel0(d)}
  const ncc=(d.dt||'').trim(),L=donList().filter(x=>x.tt!=='Huỷ'&&x.tt!=='Đã nhập kho đủ'&&(!ncc||x.ncc===ncc||(M.DT[x.ncc]||'')===ncc));
  return `<label>Theo đơn mua (PO) ${d.khongPO?'<span class="hint">(bỏ qua)</span>':'<span class="pill bad">bắt buộc</span>'}<input id="pct" list="ctl" value="${esc(d.ct||'')}" placeholder="${ncc?'PO đang mở của '+esc(M.DT[ncc]||ncc):'Gõ số PO hoặc chọn NCC trước'}" autocomplete="off" ${d.khongPO?'disabled':''}>
   <datalist id="ctl">${L.slice(0,400).map(x=>`<option value="${esc(x.so)}">${esc((M.DT[x.ncc]||x.ncc||'')+' · '+dmy(x.ngay)+' · còn '+fmt(x.L.reduce((s,l)=>s+l.con,0))+' · '+x.L.map(l=>(M.byMa[l.ma]||{}).ten||l.ma).slice(0,2).join(', '))}</option>`).join('')}</datalist>
-  <span class="nkck" style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mut);margin-top:4px"><input type="checkbox" id="pkpo" ${d.khongPO?'checked':''}> Hàng không có PO (ghi rõ lý do ở Ghi chú)</span></label>`};
+  <span class="nkck" style="display:${ME.admin?'flex':'none'};gap:6px;align-items:center;font-size:12px;color:var(--mut);margin-top:4px"><input type="checkbox" id="pkpo" ${d.khongPO?'checked':''}> Hàng không có PO (ghi rõ lý do ở Ghi chú)</span></label>`};
 // gói bảng PO ngay dưới phần đầu phiếu để thủ kho thấy còn phải nhận bao nhiêu
 function poTomTat(d){if(d.lnv!=='NHAP_MUA'||!d.ct)return '';const o=poCon(d.ct);if(!o)return `<div class="note warn">Không thấy PO ${esc(d.ct)}. Kiểm tra lại số PO.</div>`;
  return `<div class="note" style="margin-top:10px"><b>PO ${esc(o.so)}</b> · ${esc(M.DT[o.ncc]||o.ncc||'')} · đặt ${dmy(o.ngay)}${o.giao?' · hẹn giao '+dmy(o.giao):''} · đã nhận ${Math.round(o.pt*100)}%
@@ -6163,6 +6163,7 @@ let podBan=false;
 {const g=poTomTat;poTomTat=function(d){if(d.lnv!=='NHAP_MUA')return g(d);const ds=podDs(d);if(!ds.length)return g(d);return ds.map(p=>g(Object.assign({},d,{ct:p}))).join('')}}
 // kiểm tra theo từng PO
 kiemPO=function(d){if(d.lnv!=='NHAP_MUA')return '';
+ if(d.khongPO&&!ME.admin)return 'Chỉ quản trị viên được nhập hàng không có PO. Hãy chọn PO cho từng dòng.';
  if(d.khongPO){if(!String(d.gc||'').replace(KHONG_PO,'').trim())return 'Nhập hàng không có PO: ghi lý do vào ô Ghi chú.';return ''}
  const G={},thieu=[];d.lines.forEach(l=>{const p=podPoCuaDong(d,l);if(!p){thieu.push(l.ma);return}const k=p.toUpperCase();(G[k]=G[k]||{po:p,L:[]}).L.push(l)});
  if(thieu.length)return 'Còn dòng chưa gắn PO: '+thieu.join(', ')+'. Chọn PO cho từng dòng ở bảng, hoặc tích "Hàng không có PO" và ghi lý do.';
@@ -6901,7 +6902,7 @@ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.tar
 // Kinh doanh chưa cập nhật đủ phụ lục lên ERP, nên: Kho ghi số phụ lục khi lập phiếu xuất bán; Sản xuất ghi số phụ lục cho từng thành phẩm khi lên lệnh.
 // Phụ lục có trên ERP: chọn trong danh sách (tự điền hàng). Chưa có: gõ số phụ lục ghi trên giấy (vd PL09), phiếu vẫn lưu được.
 const KHONG_PL='[Không theo phụ lục] ';
-const PL_XUAT_BAT_BUOC=false; // 09/12: tạm bỏ bắt buộc phụ lục khi Kho xuất bán; đổi true để bật lại (và PL_XUAT_BAT_BUOC trong srv.js)
+const PL_XUAT_BAT_BUOC=true; // 14/12: bắt buộc lại (khớp máy chủ); ngoại lệ chỉ admin
 const glChuan=q=>{q=String(q||'').trim().toUpperCase().replace(/\s+/g,' ');return /^\d+$/.test(q)?'PL'+q.padStart(2,'0'):q.replace(/^PL\s+/,'PL')};
 const glMo=()=>banList().filter(o=>o.pl&&!['Huỷ','Đã giao','Trả hàng'].includes(o.tt));
 // danh sách gợi ý phụ lục cho form lệnh sản xuất
@@ -6911,7 +6912,7 @@ function glPlDL(){return `<datalist id="sxpll">${glMo().slice(0,400).map(o=>`<op
  return `<label>Theo phụ lục ${d.khongPL||!PL_XUAT_BAT_BUOC?'<span class="hint">(nếu có)</span>':'<span class="pill bad">bắt buộc</span>'}<input id="pct" list="ctl" value="${esc(d.ct||'')}" placeholder="Chọn phụ lục, hoặc gõ số phụ lục (vd PL09)" autocomplete="off" ${d.khongPL?'disabled':''}>
   <datalist id="ctl">${L.slice(0,400).map(o=>`<option value="${esc(o.so)}">${esc((o.pl?'PL '+o.pl+' · ':'')+(M.DT[o.kh]||o.kh||'')+' · '+o.tt)}</option>`).join('')}</datalist>
   <span class="meta" style="display:block;margin-top:3px;text-transform:none;letter-spacing:0;font-weight:400">Phụ lục chưa có trên ERP: gõ đúng số phụ lục trên giấy (vd PL09) và chọn khách hàng.</span>
-  <span class="nkck" style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mut);margin-top:4px;text-transform:none;letter-spacing:0;font-weight:400"><input type="checkbox" id="pkpl" style="width:auto;height:auto" ${d.khongPL?'checked':''}> Xuất không theo phụ lục (hàng mẫu, hàng tặng; ghi lý do ở Ghi chú)</span></label>`}}
+  <span class="nkck" style="display:${ME.admin?'flex':'none'};gap:6px;align-items:center;font-size:12px;color:var(--mut);margin-top:4px;text-transform:none;letter-spacing:0;font-weight:400"><input type="checkbox" id="pkpl" style="width:auto;height:auto" ${d.khongPL?'checked':''}> Xuất không theo phụ lục (hàng mẫu, hàng tặng; ghi lý do ở Ghi chú)</span></label>`}}
 // gõ số phụ lục: có trên ERP thì tự điền hàng, chưa có thì vẫn ghi nhận số phụ lục
 {const g=ctFill;ctFill=function(so){const d=draft;if(d.lnv!=='XUAT_BAN')return g.apply(this,arguments);
  const q=String(so||'').trim().toUpperCase();if(!q)return;if(banList().some(x=>x.so.toUpperCase()===q))return g(q);
@@ -6921,7 +6922,7 @@ function glPlDL(){return `<datalist id="sxpll">${glMo().slice(0,400).map(o=>`<op
  toast(m.length>1?`Có ${m.length} phụ lục số ${c} của nhiều khách. Chọn khách hàng trước hoặc chọn trong danh sách.`:`Phụ lục ${c} chưa có trên ERP. Phiếu vẫn ghi số phụ lục này, anh/chị nhập dòng hàng như bình thường.`)}}
 {const g=readHead;readHead=function(){g();const c=$('pkpl');if(c)draft.khongPL=c.checked;if(draft.lnv==='XUAT_BAN'&&draft.ct&&!banList().some(x=>x.so.toUpperCase()===String(draft.ct).toUpperCase()))draft.ct=glChuan(draft.ct)}}
 {const g=submitPhieu;submitPhieu=async function(){readHead();const d=draft;
- if(d.lnv==='XUAT_BAN'){if(d.khongPL){if(!String(d.gc||'').replace(KHONG_PL,'').trim())return toast('Xuất không theo phụ lục: ghi lý do vào ô Ghi chú (vd hàng mẫu gửi khách A).',true);
+ if(d.lnv==='XUAT_BAN'){if(d.khongPL&&!ME.admin)return toast('Chỉ quản trị viên được xuất bán không theo phụ lục. Hãy chọn phụ lục hoặc đơn bán.',true);if(d.khongPL){if(!String(d.gc||'').replace(KHONG_PL,'').trim())return toast('Xuất không theo phụ lục: ghi lý do vào ô Ghi chú (vd hàng mẫu gửi khách A).',true);
    d.ct='';if(!String(d.gc).startsWith(KHONG_PL)){d.gc=KHONG_PL+d.gc;const gi=$('pgc');if(gi)gi.value=d.gc}}
   else if(PL_XUAT_BAT_BUOC&&!String(d.ct||'').trim())return toast('Phiếu xuất bán phải ghi số phụ lục. Chọn trong danh sách hoặc gõ số phụ lục (vd PL09). Hàng mẫu, hàng tặng: tích ô "Xuất không theo phụ lục".',true)}
  return g.apply(this,arguments)}}

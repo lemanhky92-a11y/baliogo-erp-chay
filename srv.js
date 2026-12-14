@@ -1651,10 +1651,11 @@ function poDaNhap_(so, boQuaId){ // tổng đã nhập kho theo PO: dòng có SO
 function poNhom_(p){ var G = [], idx = {}; (p.lines || []).forEach(function(l){ var po = String(l.po || p.ct || '').trim(); if(!po) return; var k = po.toUpperCase(); if(!(k in idx)){ idx[k] = G.length; G.push({ct:po, lines:[]}); } G[idx[k]].lines.push(l); }); return G; }
 function poGiao_(so){ var tz = tz_(), g = read_('DON_MUA_GIAO', tz), h = g.h, up = String(so).toUpperCase(), n = {};
   g.v.forEach(function(r){ if(String(r[h.indexOf('SO_DON')]).toUpperCase() === up){ var m = r[h.indexOf('MA_HANG')]; n[m] = (n[m]||0) + (+r[h.indexOf('SL')]||0); } }); return n; }
-var PL_XUAT_BAT_BUOC = false; // 09/12: tạm bỏ bắt buộc phụ lục khi xuất bán; đổi true để bật lại
+var PL_XUAT_BAT_BUOC = true; // 14/12: anh Kỳ chốt bắt buộc lại: nhập mua phải có PO, xuất bán phải có phụ lục/đơn bán; ngoại lệ chỉ admin
 (function(){ var f = SRV.savePhieu; SRV.savePhieu = function(p){
   if(PL_XUAT_BAT_BUOC && p && p.loainv === 'NHAP_MUA'){
     var gc = String(p.ghichu || ''), G = poNhom_(p), khong = gc.indexOf(KHONG_PO) === 0 && !!gc.replace(KHONG_PO, '').trim();
+    if(gc.indexOf(KHONG_PO) === 0 && !can_('PHIEU', 'Sửa').admin) throw new Error('Chỉ quản trị viên được nhập hàng không có PO. Hãy chọn PO cho từng dòng, hoặc nhờ quản trị viên xử lý.');
     if(!G.length){ if(!khong) throw new Error('Phiếu nhập mua phải chọn đơn mua (PO) cho từng dòng, hoặc tích "Hàng không có PO" và ghi lý do.'); p.ct = ''; (p.lines || []).forEach(function(l){ l.po = ''; }); }
     else {
       var thieu = (p.lines || []).filter(function(l){ return !String(l.po || p.ct || '').trim(); });
@@ -3846,8 +3847,18 @@ SRV.napLuong = function(fileId, thu){
 // Kinh doanh chưa nhập đủ phụ lục lên ERP nên Kho phải ghi số phụ lục khi xuất bán, Sản xuất ghi số phụ lục khi lên lệnh.
 COT_THEM.LSX_TP = (COT_THEM.LSX_TP || []).concat(['SO_PL']);
 COT_THEM.DON_BAN = (COT_THEM.DON_BAN || []).concat(['PL_DINH_KEM']); // 10/12: đơn bán nhanh phải ghi số phụ lục đính kèm
+
+// 14/12: lập đơn bán (PO bán hàng) mới bắt buộc gắn số phụ lục
+(function(){ var f = SRV.luuNhom; SRV.luuNhom = function(table, so, objs){
+  if(table === 'DON_BAN' && objs && objs.length){
+    var T = read_('DON_BAN', tz_()), j = T.h.indexOf('SO_DON'), moi = !T.v.some(function(r){ return String(r[j]) === String(so); });
+    if(moi && !objs.some(function(o){ return String(o.SO_PL || o.PL_DINH_KEM || '').trim(); })) throw new Error('Đơn bán mới phải gắn số phụ lục (vd PL09). Nhập số phụ lục rồi lưu lại.');
+  }
+  return f(table, so, objs);
+}; })();
 SCHEMA = 41;
 (function(){ var f = SRV.savePhieu; SRV.savePhieu = function(p){
+  if(p && p.loainv === 'XUAT_BAN' && String(p.ghichu || '').indexOf('[Không theo phụ lục]') === 0 && !can_('PHIEU', 'Sửa').admin) throw new Error('Chỉ quản trị viên được xuất bán không theo phụ lục. Hãy chọn phụ lục hoặc đơn bán cho phiếu xuất.');
   if(p && p.loainv === 'XUAT_BAN' && !String(p.ct || '').trim() && String(p.ghichu || '').indexOf('[Không theo phụ lục]') !== 0)
     throw new Error('Phiếu xuất bán phải ghi số phụ lục. Chọn phụ lục trong danh sách hoặc gõ số phụ lục (vd PL09). Hàng mẫu, hàng tặng: tích ô "Xuất không theo phụ lục" và ghi lý do. Nếu không thấy ô này, bấm Ctrl+F5 để tải lại trang.');
   return f(p);
