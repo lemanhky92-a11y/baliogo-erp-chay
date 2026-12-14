@@ -4,6 +4,8 @@ module.exports=function(pool,R){
  const sql=`
  create table if not exists chat_phong(id serial primary key,loai text not null,ten text,khoa text unique,tao_boi text,luc timestamptz default now());
  create table if not exists chat_tv(phong_id int references chat_phong(id) on delete cascade,ma text,doc_den bigint default 0,primary key(phong_id,ma));
+ create table if not exists chat_ghim(phong_id int,tin_id bigint,boi text,luc timestamptz default now(),primary key(phong_id,tin_id));
+ create table if not exists chat_co(ma text,tin_id bigint,phong_id int,luc timestamptz default now(),primary key(ma,tin_id));
  create table if not exists chat_tep(id bigserial primary key,ten text,loai text,du_lieu bytea);
  alter table chat_tep add column if not exists luc timestamptz default now();
  create table if not exists chat_ava(ma text primary key,loai text,du_lieu bytea,v bigint);
@@ -96,6 +98,18 @@ module.exports=function(pool,R){
    for(const pid of ds){const r=await q('insert into chat_tin(phong_id,tu,tu_ten,noi_dung,tep_id,tep_ten,tep_loai,lk,lk_tieu,lk_loai,lk_tom) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id',[pid,me.ma,me.ten,nd,g.tep_id,g.tep_ten,g.tep_loai,g.lk,g.lk_tieu,g.lk_loai,g.lk_tom]);
     await pool.query('update chat_tv set doc_den=greatest(doc_den,$3) where phong_id=$1 and ma=$2',[pid,me.ma,r[0].id]);bao(pid,me,nd,g.tep_ten,null);}
    return{ok:true,n:ds.length};},
+  async ghim(me,b){const g=(await q('select phong_id,thu_hoi from chat_tin where id=$1',[b.id]))[0];if(!g)throw new Error('Không có tin.');await lamThanhVien(g.phong_id,me);
+   const c=await q('select 1 from chat_ghim where phong_id=$1 and tin_id=$2',[g.phong_id,b.id]);
+   if(c.length){await pool.query('delete from chat_ghim where phong_id=$1 and tin_id=$2',[g.phong_id,b.id]);return{ghim:false};}
+   if(g.thu_hoi)throw new Error('Tin đã thu hồi.');await pool.query('insert into chat_ghim(phong_id,tin_id,boi) values($1,$2,$3)',[g.phong_id,b.id,me.ma]);return{ghim:true};},
+  async 'ghim-ds'(me,b){await lamThanhVien(b.phong,me);return q(`select t.id,t.tu_ten,t.noi_dung,t.tep_ten,t.lk_tieu,t.luc from chat_ghim g join chat_tin t on t.id=g.tin_id where g.phong_id=$1 and not t.thu_hoi order by g.luc desc`,[b.phong]);},
+  async co(me,b){const g=(await q('select phong_id from chat_tin where id=$1',[b.id]))[0];if(!g)throw new Error('Không có tin.');await lamThanhVien(g.phong_id,me);
+   const c=await q('select 1 from chat_co where ma=$1 and tin_id=$2',[me.ma,b.id]);
+   if(c.length){await pool.query('delete from chat_co where ma=$1 and tin_id=$2',[me.ma,b.id]);return{co:false};}
+   await pool.query('insert into chat_co(ma,tin_id,phong_id) values($1,$2,$3)',[me.ma,b.id,g.phong_id]);return{co:true};},
+  async 'co-ds'(me){return q(`select c.tin_id as id,c.phong_id,p.loai,p.ten,t.tu_ten,t.noi_dung,t.tep_ten,t.lk_tieu,t.luc from chat_co c join chat_tin t on t.id=c.tin_id join chat_tv m on m.phong_id=c.phong_id and m.ma=c.ma join chat_phong p on p.id=c.phong_id where c.ma=$1 and not t.thu_hoi order by c.luc desc`,[me.ma]);},
+  async 'nv-giao'(me,b,tok){const o={TIEU_DE:String(b.tieu||'').slice(0,200),NOI_DUNG:String(b.nd||'').slice(0,2000),MA_NV_NHAN:String(b.nhan||''),HAN:String(b.han||''),MUC_DO:['Thường','Quan trọng','Gấp'].includes(b.muc)?b.muc:'Thường'};
+   await R.goi(tok,'giaoNhiemVu',[o],'');return{ok:true};},
   async gui(me,b){await lamThanhVien(b.phong,me);const text=String(b.text||'').slice(0,5000).trim(),ref=String(b.ref||'').slice(0,100).trim();let tid=null,tn=null,tl=null;
    if(b.tep&&b.tep.b64){const buf=Buffer.from(b.tep.b64,'base64');if(buf.length>10e6)throw new Error('File quá 10 MB.');tn=String(b.tep.ten||'tep').slice(0,200);tl=String(b.tep.loai||'application/octet-stream').slice(0,100);
     tid=(await q('insert into chat_tep(ten,loai,du_lieu) values($1,$2,$3) returning id',[tn,tl,buf]))[0].id;}
@@ -124,5 +138,5 @@ module.exports=function(pool,R){
    if(!r.length)throw new Error('Không có quyền xem file này.');return{ten:r[0].ten,loai:r[0].loai,b64:r[0].du_lieu.toString('base64')};}
  };
  let don=false;const doDon=()=>pool.query("update chat_tin set tep_id=null,tep_ten=coalesce(tep_ten,'')||' (file đã xoá do quá 6 tháng)' where tep_id in (select id from chat_tep where luc<now()-interval '180 days')").then(()=>pool.query("delete from chat_tep where luc<now()-interval '180 days'")).catch(e=>console.error('dọn chat',e.message));
- return async function(h,tok,b){await khoiTao();if(!don){don=true;setTimeout(doDon,60e3);setInterval(doDon,24*3600e3);}const f=H[h];if(!f)throw new Error('Không có lệnh này.');return f(await toi(tok),b||{});};
+ return async function(h,tok,b){await khoiTao();if(!don){don=true;setTimeout(doDon,60e3);setInterval(doDon,24*3600e3);}const f=H[h];if(!f)throw new Error('Không có lệnh này.');return f(await toi(tok),b||{},tok);};
 };
