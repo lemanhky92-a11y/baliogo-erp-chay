@@ -103,10 +103,10 @@ module.exports=function(pool,R){
   async 'push-khoa'(me){return{key:vapid.publicKey};},
   async 'push-dk'(me,b){const x=b.sub||{};if(!x.endpoint||!x.keys)throw new Error('Thiếu thông tin đăng ký.');await pool.query('insert into chat_push(endpoint,ma,p256dh,auth) values($1,$2,$3,$4) on conflict(endpoint) do update set ma=excluded.ma,p256dh=excluded.p256dh,auth=excluded.auth',[x.endpoint,me.ma,x.keys.p256dh,x.keys.auth]);return{ok:true};},
   async 'push-huy'(me,b){await pool.query('delete from chat_push where endpoint=$1 and ma=$2',[String(b.endpoint||''),me.ma]);return{ok:true};},
-  async tim(me,b){const k=String(b.q||'').trim();if(k.length<2)return{ds:[]};
+  async tim(me,b){const k=String(b.q||'').trim(),ph=Number(b.phong)||0,chiTep=!!b.tep;if(k.length<2&&!(ph&&chiTep))return{ds:[]};
    const rs=await q(`select t.id,t.phong_id,t.chuoi,t.tu_ten,t.noi_dung,t.tep_ten,t.lk_tieu,t.luc,p.loai,p.ten as ptc,(select string_agg(ma,',') from chat_tv where phong_id=p.id and ma<>$1) as khac
      from chat_tin t join chat_tv m on m.phong_id=t.phong_id and m.ma=$1 join chat_phong p on p.id=t.phong_id
-     where not t.thu_hoi and (t.noi_dung ilike $2 or t.tep_ten ilike $2 or t.lk_tieu ilike $2) order by t.id desc limit 60`,[me.ma,'%'+k.replace(/[%_\\]/g,'\\$&')+'%']);
+     where not t.thu_hoi and ($3=0 or t.phong_id=$3) and (not $4 or t.tep_id is not null) and ($5='' or t.noi_dung ilike $2 or t.tep_ten ilike $2 or t.lk_tieu ilike $2) order by t.id desc limit ${ph?200:60}`,[me.ma,'%'+k.replace(/[%_\\]/g,'\\$&')+'%',ph,chiTep,k]);
    const ten=Object.fromEntries(nv().map(x=>[x.ma,x.ten]));
    return{ds:rs.map(r=>({id:r.id,phong:r.phong_id,chuoi:r.chuoi,tu:r.tu_ten,tep:r.tep_ten||null,nd:r.noi_dung||(r.lk_tieu?'📄 '+r.lk_tieu:'[File] '+r.tep_ten),luc:r.luc,loai:r.loai,voi:r.loai==='dm'?r.khac:null,phong_ten:r.loai==='nhom'?r.ptc:(ten[r.khac]||r.khac)}))};},
   async tep(me,b){const r=await q('select t.ten,t.loai,t.du_lieu from chat_tep t join chat_tin g on g.tep_id=t.id join chat_tv m on m.phong_id=g.phong_id and m.ma=$2 where t.id=$1 limit 1',[b.id,me.ma]);
