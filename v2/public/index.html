@@ -1860,7 +1860,7 @@ function donRead(){if(!don||!$('dnso'))return;don.so=$('dnso').value.trim();don.
 function drawDon(focusLast){const ed=canEdit('DON_MUA'),nhan=donNhan()[don.so]||{},tong=don.lines.reduce((s,l)=>s+(+l.sl||0)*(+l.gia||0),0),dis=ed?'':'disabled';
  openSheet(`<div class="meta">Đơn mua hàng</div><h2>${don.isNew?'Tạo đơn mua':'Đơn '+esc(don.so)}</h2>
  <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))"><label>Số đơn${don.isNew?'<span class="hint"> · tự sinh</span>':''}<input id="dnso" value="${esc(don.so)}" ${don.isNew?'disabled placeholder="Chọn nhà máy + NCC"':'disabled'}></label>
- <label>Nhà máy<select id="dnnm" ${dis}>${[['NM1','Bali – Khoái Châu'],['NM2','Bawin (miền Nam)']].map(([k,t])=>`<option value="${k}" ${don.nm===k?'selected':''}>${t}</option>`).join('')}</select></label>
+ <label>Nhà máy<select id="dnnm" ${dis}>${[['NM1','Bali – Hưng Yên'],['NM2','Bawin – Long An']].map(([k,t])=>`<option value="${k}" ${don.nm===k?'selected':''}>${t}</option>`).join('')}</select></label>
  <label>Ngày đặt<input type="date" id="dnngay" value="${esc(don.ngay)}" ${dis}></label>
  <label style="grid-column:span 2">Nhà cung cấp<input id="dnncc" data-pick="dt" autocomplete="off" value="${esc(don.ncc)}" placeholder="Gõ mã hoặc tên NCC" ${dis}><span class="pt">${esc(M.DT[don.ncc]||'')}</span></label>
  <label>Ngày giao hẹn<input type="date" id="dngiao" value="${esc(don.giao)}" ${dis}></label><label>Trạng thái ${don.ttTd&&don.ttTd!==don.tt?`<span class="pill ok">${esc(don.ttTd)}</span>`:''}<select id="dntt" ${dis}>${['Đã đặt','Huỷ'].map(t=>`<option ${t===don.tt?'selected':''}>${t}</option>`).join('')}</select></label>
@@ -2473,7 +2473,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('#cygo');if
 // ===== MUA HÀNG theo thực tế phòng Mua: PO theo nhóm hàng (Can/Thùng/Tem/Hoá chất), 2 nhà máy, giao nhiều lần, dung sai =====
 // Nguồn số đã nhận của 1 dòng PO = lớn hơn của (phòng Mua ghi nhận giao) và (Kho nhập theo số PO). Đủ khi đạt SL đặt trừ dung sai.
 const NHOM_MUA={CA:'Can, chai, lọ, túi',TH:'Thùng, vách, hộp',TE:'Tem nhãn',HC:'Hoá chất'};
-const NM_TEN={NM1:'NM1 Khoái Châu',NM2:'NM2'};
+const NM_TEN={NM1:'Bali',NM2:'Bawin'};
 TABS.mua=[['tq','Tổng quan'],['don','Đơn mua (PO)'],['giao','Tiến độ giao'],['gia','Giá mua'],['ncc','Nhà cung cấp'],['dc','Đối chiếu Kho'],['pnm','Phiếu nhập mua']];
 if(!TABS.mua.some(t=>t[0]===st.tab.mua))st.tab.mua='tq';
 const nhomTuSo=s=>{const m=String(s||'').match(/PO\d{2}(CA|TH|TE|HC)/i);return m?m[1].toUpperCase():''};
@@ -2949,9 +2949,9 @@ const DS={
  kho_ton:{ten:'Tồn kho hiện tại',mod:'kho',cot:[['kho','Kho','d'],['nhom','Nhóm hàng','d'],['ten','Mặt hàng','d'],['tt','Tình trạng tồn','d'],['ton','Tồn','n'],['min','Tồn tối thiểu','n']],
   rows:()=>M.items.map(i=>({_so:i.ma,_mo:'hang:'+i.ma,kho:KN(i.kho),nhom:i.nhom||'(chưa nhóm)',ten:i.ten||i.ma,tt:+i.min&&i.ton<+i.min?'Dưới tối thiểu':i.ton<0?'Tồn âm':'Bình thường',ton:+i.ton||0,min:+i.min||0}))},
  mua_po:{ten:'Đơn mua (mỗi PO 1 dòng)',mod:'mua',ngay:1,cot:[['thang','Tháng','d'],['ncc','Nhà cung cấp','d'],['nm','Nhà máy','d'],['nhom','Nhóm hàng','d'],['tt','Trạng thái','d'],['tre','Đúng / trễ hẹn','d'],['so_po','Số PO','n'],['gia_tri','Giá trị','t','gm'],['lan','Số lần giao','n'],['lead','Ngày giao TB','n']],
-  rows:()=>typeof MU!=='function'?[]:MU().L.map(d=>({_so:d.so,_mo:'po:'+d.so,ngay:nGay(d.ngay),thang:thangOf(d.ngay),ncc:muNcc(d.ncc),nm:NM_TEN[d.nm]||d.nm||'NM1 Khoái Châu',nhom:NHOM_MUA[d.nhom]||d.nhom||'Khác',tt:d.tt,tre:d.tre?'Trễ hẹn':'Đúng hạn',so_po:1,gia_tri:+d.tien||0,lan:+d.lan||0,lead:+d.lead||0}))},
+  rows:()=>typeof MU!=='function'?[]:MU().L.map(d=>({_so:d.so,_mo:'po:'+d.so,ngay:nGay(d.ngay),thang:thangOf(d.ngay),ncc:muNcc(d.ncc),nm:NM_TEN[d.nm]||d.nm||'Bali',nhom:NHOM_MUA[d.nhom]||d.nhom||'Khác',tt:d.tt,tre:d.tre?'Trễ hẹn':'Đúng hạn',so_po:1,gia_tri:+d.tien||0,lan:+d.lan||0,lead:+d.lead||0}))},
  mua_dong:{ten:'Dòng hàng trong PO',mod:'mua',ngay:1,cot:[['thang','Tháng','d'],['ncc','Nhà cung cấp','d'],['nm','Nhà máy','d'],['nhom','Nhóm hàng','d'],['ten','Mặt hàng','d'],['giao','Đã giao đủ?','d'],['tt','Trạng thái PO','d'],['sl_dat','SL đặt','n'],['sl_nhan','SL đã nhận','n'],['con','SL còn thiếu','n'],['gia_tri','Giá trị','t','gm'],['don_gia','Đơn giá','t','gm']],
-  rows:()=>typeof MU!=='function'?[]:MU().L.flatMap(d=>(d.L||[]).map(l=>({_so:d.so,_mo:'po:'+d.so,ngay:nGay(d.ngay),thang:thangOf(d.ngay),ncc:muNcc(d.ncc),nm:NM_TEN[d.nm]||d.nm||'NM1 Khoái Châu',nhom:NHOM_MUA[d.nhom]||d.nhom||'Khác',ten:muHang(l.ma)||l.ma,giao:l.du?'Đã giao đủ':'Chưa đủ',tt:d.tt,sl_dat:+l.dat||0,sl_nhan:+l.nhan||0,con:Math.max(+l.con||0,0),gia_tri:+l.tien||0,don_gia:+l.gia||0})))},
+  rows:()=>typeof MU!=='function'?[]:MU().L.flatMap(d=>(d.L||[]).map(l=>({_so:d.so,_mo:'po:'+d.so,ngay:nGay(d.ngay),thang:thangOf(d.ngay),ncc:muNcc(d.ncc),nm:NM_TEN[d.nm]||d.nm||'Bali',nhom:NHOM_MUA[d.nhom]||d.nhom||'Khác',ten:muHang(l.ma)||l.ma,giao:l.du?'Đã giao đủ':'Chưa đủ',tt:d.tt,sl_dat:+l.dat||0,sl_nhan:+l.nhan||0,con:Math.max(+l.con||0,0),gia_tri:+l.tien||0,don_gia:+l.gia||0})))},
  kd_don:{ten:'Đơn bán (mỗi đơn 1 dòng)',mod:'kd',ngay:1,cot:[['thang','Tháng','d'],['kh','Khách hàng','d'],['kenh','Kênh','d'],['nv','Nhân viên KD','d'],['tt','Trạng thái','d'],['tre','Đúng / trễ hẹn','d'],['so_don','Số đơn','n'],['sl','Sản lượng','n'],['doanh_thu','Doanh thu','t','gb']],
   rows:()=>typeof banList!=='function'?[]:banList().map(o=>({_so:o.so,_mo:'db:'+o.so,ngay:nGay(o.ngay),thang:thangOf(o.ngay),kh:M.DT[o.kh]||o.kh||'(trống)',kenh:o.kenhTen||o.kenh||'Chưa phân kênh',nv:o.nv||'(trống)',tt:o.tt,tre:o.tre?'Trễ hẹn':'Đúng hạn',so_don:1,sl:+o.sl||0,doanh_thu:+o.tien||0}))},
  kd_dong:{ten:'Dòng hàng trong đơn bán',mod:'kd',ngay:1,cot:[['thang','Tháng','d'],['kh','Khách hàng','d'],['kenh','Kênh','d'],['ten','Sản phẩm','d'],['tt','Trạng thái','d'],['sl','Sản lượng','n'],['da_xuat','Đã xuất','n'],['doanh_thu','Doanh thu','t','gb']],
@@ -4616,7 +4616,7 @@ function sxNhan(r){if(r&&r.t)Object.entries(r.t).forEach(([n,T])=>{DB.t[n]=T});_
 // ---------- bộ lọc chung: nhà máy + tháng ----------
 function sxKy(){return st.sxky||(st.sxky=NOW.slice(0,7))}
 function sxLoc(coThang){const A=SX(),ky=sxKy(),ks=[...new Set(A.B.map(b=>b.ky).filter(Boolean))].sort().reverse();if(!ks.includes(ky))ks.unshift(ky);
- return `<div class="seg" style="margin-right:8px">${[['','Cả hai'],['Bali','Bali – Hưng Yên'],['Bawin','Bawin – Tây Ninh']].map(([k,t])=>`<button data-sxnm="${k}" class="${(st.sxnm||'')===k?'lv2':''}">${t}</button>`).join('')}</div>${coThang===false?'':`<select id="sxkysel" aria-label="Tháng">${ks.map(k=>`<option value="${k}" ${k===ky?'selected':''}>Tháng ${k.slice(5)}/${k.slice(0,4)}</option>`).join('')}</select>`}`}
+ return `<div class="seg" style="margin-right:8px">${[['','Cả hai'],['Bali','Bali – Hưng Yên'],['Bawin','Bawin – Long An']].map(([k,t])=>`<button data-sxnm="${k}" class="${(st.sxnm||'')===k?'lv2':''}">${t}</button>`).join('')}</div>${coThang===false?'':`<select id="sxkysel" aria-label="Tháng">${ks.map(k=>`<option value="${k}" ${k===ky?'selected':''}>Tháng ${k.slice(5)}/${k.slice(0,4)}</option>`).join('')}</select>`}`}
 const sxNm=b=>!st.sxnm||b.nm===st.sxnm;
 // ---- Kỳ xem của Tổng quan: ngày, tuần, tháng, khoảng tuỳ chọn ----
 const sxCong=(s,n)=>{const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);return sxIso(d)};
@@ -4701,7 +4701,7 @@ function sxKhTinh(b){const bt=SX().btp.find(x=>x.MA_BTP===b.btp);if(bt)b.tenBtp=
 let _sxLH=null,_sxLHk=null;function sxLitLichSu(tp){const k=(DB.t.LSX_TP||{}).v;if(!_sxLH||_sxLHk!==k){_sxLHk=k;const m={};rows('LSX_TP').forEach(r=>{const l=sxN(r.LIT_CAN);if(l>0){const o=m[r.MA_HANG_TP]=m[r.MA_HANG_TP]||{};o[l]=(o[l]||0)+1}});_sxLH={};Object.keys(m).forEach(t=>{_sxLH[t]=+Object.entries(m[t]).sort((a,b)=>b[1]-a[1])[0][0]})}return _sxLH[tp]||0}
 function sxKhVe(){const k=sxkh,ed=sxCan(),tb=rows('DM_THIET_BI').filter(x=>x.LOAI==='Bồn pha');k.bons.forEach(sxKhTinh);
  openSheet(`<h2>${k.moi?'Lập kế hoạch sản xuất':'Sửa '+esc(k.soKH||'kế hoạch')}</h2><div class="meta">Mỗi bồn là một mẻ pha chế. Một bồn có thể chiết ra nhiều thành phẩm. Nhập số thùng, số can tự tính theo quy cách.</div>
- <div class="form" id="sxkhf" style="margin-top:10px"><label>Nhà máy<select id="sxk_nm" ${k.moi?'':'disabled'}><option ${k.nm==='Bali'?'selected':''} value="Bali">Bali – Hưng Yên</option><option ${k.nm==='Bawin'?'selected':''} value="Bawin">Bawin – Tây Ninh</option></select></label>
+ <div class="form" id="sxkhf" style="margin-top:10px"><label>Nhà máy<select id="sxk_nm" ${k.moi?'':'disabled'}><option ${k.nm==='Bali'?'selected':''} value="Bali">Bali – Hưng Yên</option><option ${k.nm==='Bawin'?'selected':''} value="Bawin">Bawin – Long An</option></select></label>
  <label>Ngày ra kế hoạch<input type="date" id="sxk_ngay" value="${esc(k.ngay)}"></label><label>Kế hoạch số<input id="sxk_so" value="${esc(k.soKH)}" placeholder="KHSX 14"></label></div>
  ${typeof glPlDL==='function'?glPlDL():''}<datalist id="sxbonl">${tb.map(x=>`<option value="${esc(x.MA_TB)}">${esc(x.CONG_SUAT||'')} m³</option>`).join('')}</datalist>
  ${k.bons.map((b,i)=>`<div class="panel bonkh${k.act==='new'&&i===0?' bonkh-act':''}" data-kb="${i}" style="margin-top:10px;padding:10px">${b.moi&&(!b.btp||!b.tps.some(t=>t.tp))?'<div class="bonkh-do">Bồn đang nhập dở</div>':''}<div class="form" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;align-items:end">
@@ -4821,7 +4821,7 @@ function sxYcCT(k){const o=sxYC().find(x=>x.k===k);if(!o)return;openSheet(`<div 
  <table class="bct" style="margin-top:10px"><thead><tr><th>Ngày</th><th>Số phiếu / phụ lục</th><th>Khách</th><th class="n">Thùng</th><th>Giao</th><th></th></tr></thead><tbody>${o.L.map(y=>`<tr><td>${dmy(y.NGAY)}</td><td>${esc(y.SO_YC||'')}</td><td>${esc(y.KHACH||'')}</td><td class="n">${sxF(y.SL_THUNG)}</td><td>${y.NGAY_GIAO?dmy(y.NGAY_GIAO):''}</td><td>${sxCan()?`<button class="lnk" data-sxycdoi="${esc(y.ID)}">Đổi mã</button> <button class="lnk" data-sxycxong="${esc(y.ID)}">Đóng</button>`:''}</td></tr>`).join('')}</tbody></table>
  ${sxCan()?`<div style="margin-top:10px"><button class="btn sm" data-sxycbs="${esc(o.k)}">+ Bổ sung đơn cùng mã thành phẩm này</button></div>`:''}<div class="meta" style="margin-top:8px">“Đóng” khi yêu cầu đã giao đủ hoặc khách huỷ, dòng sẽ không còn tính vào số phải sản xuất.</div>`)}
 function sxYcMoi(){openSheet(`<h2>Yêu cầu sản xuất mới</h2><div class="meta">Nhập theo phiếu yêu cầu sản xuất hoặc phụ lục hợp đồng của khách.</div><div class="form" id="sxycf" style="margin-top:10px">
- <label>Nhà máy<select id="yc_nm"><option value="Bali">Bali – Hưng Yên</option><option value="Bawin" ${st.sxnm==='Bawin'?'selected':''}>Bawin – Tây Ninh</option></select></label><label>Ngày nhận<input type="date" id="yc_ngay" value="${NOW}"></label>
+ <label>Nhà máy<select id="yc_nm"><option value="Bali">Bali – Hưng Yên</option><option value="Bawin" ${st.sxnm==='Bawin'?'selected':''}>Bawin – Long An</option></select></label><label>Ngày nhận<input type="date" id="yc_ngay" value="${NOW}"></label>
  <label>Số phiếu / phụ lục<input id="yc_so" placeholder="PYCSX 261109 · PL10"></label><label>Khách / nhãn hàng<input id="yc_kh"></label>
  <label style="grid-column:1/-1">Thành phẩm<input id="yc_tp" data-pick="hangtp" autocomplete="off" placeholder="Gõ mã hoặc tên"></label>
  <label>Số thùng<input id="yc_th" type="number" min="0" step="any"></label><label>Ngày giao<input type="date" id="yc_giao"></label><label style="grid-column:1/-1">Ghi chú<input id="yc_gc"></label></div>
@@ -4849,7 +4849,7 @@ PICK.hanghc=()=>M.items.filter(i=>i.kho==='HC'||/^(HC|PL)/.test(i.ma));
 // ---------- in phiếu ----------
 IN.khsx=function(k){const [nm,so,ng]=k.split('|'),L=SX().B.filter(b=>b.nm===nm&&(b.SO_KHSX||'(chưa có số)')===so&&b.ngay===ng).sort((a,b)=>sxSo(a).localeCompare(sxSo(b))),R=[];let n=0;
  L.forEach(b=>(b.tps.length?b.tps:[{}]).forEach((t,i)=>R.push(i?['','','','','','',t.MA_HANG_TP,t.TEN_TP||'',t.QUY_CACH||'',sxF(t.thung),sxF(t.can),t.GIAO_TP||'']:[++n,sxSo(b),b.BON||'',b.MA_BTP||'',b.TEN_BTP||'',sxF(b.m3),t.MA_HANG_TP||'',t.TEN_TP||'',t.QUY_CACH||'',sxF(t.thung),sxF(t.can),t.GIAO_TP||''])));
- inTrang({tieuDe:'KẾ HOẠCH SẢN XUẤT',so:so,ngay:ng,info:[['Nhà máy',nm==='Bawin'?'Bawin – Tây Ninh':'Bali – Hưng Yên'],['Biểu mẫu','BM:05.01'],['Số bồn',L.length],['Tổng pha chế',sxF(L.reduce((a,b)=>a+b.m3,0))+' m³']],
+ inTrang({tieuDe:'KẾ HOẠCH SẢN XUẤT',so:so,ngay:ng,info:[['Nhà máy',nm==='Bawin'?'Bawin – Long An':'Bali – Hưng Yên'],['Biểu mẫu','BM:05.01'],['Số bồn',L.length],['Tổng pha chế',sxF(L.reduce((a,b)=>a+b.m3,0))+' m³']],
   cols:[['STT','center'],['Số bồn'],['Bồn'],['Mã BTP'],['Dung dịch – BTP'],['m³','right'],['Mã TP'],['Thành phẩm'],['Quy cách'],['Thùng','right'],['Can','right'],['Giao TP','center']],rows:R,ky:[['P.KHSX',''],['Quản đốc sản xuất',''],['Ban giám đốc','']]})};
 IN.pha=function(ma){const b=SX().by[ma];if(!b)return;const P=sxPha(b);inTrang({tieuDe:'PHIẾU YÊU CẦU VẬT TƯ SẢN XUẤT – PHA CHẾ',so:sxSo(b),ngay:b.ngay,info:[['Tên bồn',b.BON||''],['Hàng SX: BTP',(b.MA_BTP||'')+' · '+(b.TEN_BTP||'')],['Thể tích bồn',sxF(b.m3)+' m³'],['KHSX',b.SO_KHSX||''],['Màu dung dịch',sxMau(b)],['Biểu mẫu','BM:05.01-A']],html:sxMau(b)?`<div class="pgc" style="font-size:14px">Màu dung dịch: <b>${esc(sxMau(b))}</b></div>`:'',
  cols:[['STT','center'],['Mã vật tư'],['Tên, quy cách vật tư'],['Ký hiệu'],['ĐVT','center'],['Tỷ lệ %','right'],['Yêu cầu','right'],['Thực xuất','right'],['Ghi chú']],rows:P.map((p,i)=>[i+1,p.ma,p.ten,p.goi,'Kg',p.tl,sxF(p.yc,3),'',p.gc]).concat([['','','Nước','','Kg',sxF(100-P.reduce((a,p)=>a+p.tl,0),4),sxF(b.m3*1000-P.reduce((a,p)=>a+p.yc,0),2),'','']]),tong:['','','CỘNG','','','',sxF(b.m3*1000),'',''],ky:[['P.KHSX',''],['KT kho',''],['BP. Pha chế','']]})};
@@ -5328,7 +5328,7 @@ const plQc=it=>(it&&it.qc>0?it.qc:1);
 const plQcText=ma=>{const it=M.byMa[ma]||{},q=plQc(it);return it.ten?`${fmt(q)} ${/^thùng$/i.test(String(it.dvt||''))?'sp':String(it.dvt||'đơn vị').toLowerCase()}/thùng`:''};
 const plLitHang=ma=>plNum(((M.byMa[ma]||{}).raw||{}).DUNG_TICH_L);
 const plDong=l=>{const qc=plQc(M.byMa[l.ma]),ch=l.dvt==='Chai';return {dv:ch?'Chai':'',th:ch?l.sl:(l.th||(l.sl/qc)),gia:ch?(l.gia||''):(l.gdv||(l.gia*qc)||'')}};
-const plNmTen={NM1:'Bali – Khoái Châu',NM2:'Bawin'},plNmOf=o=>plPJ(o).nm==='NM2'?'NM2':'NM1';
+const plNmTen={NM1:'Bali – Hưng Yên',NM2:'Bawin – Long An'},plNmOf=o=>plPJ(o).nm==='NM2'?'NM2':'NM1';
 function plSoMoi(){return soDonBan()}
 function plPJ(o){try{return JSON.parse(o&&o.plj||'{}')||{}}catch(e){return {}}}
 function plMacDinh(mau){const m=PL_MAU[mau]||PL_MAU.gc;return {mau,tt1:50,tt1txt:PL_TT1,tt2txt:m.tt2,vat:8,giao:m.giao,dd:'Theo hợp đồng',ptt:'Thanh toán bằng tiền mặt hoặc chuyển khoản',luuY:'',vtTd:m.vtTd,hdNgay:''}}
@@ -5397,7 +5397,7 @@ function plVe(){const old=document.querySelector('#sheetHost .sheet'),top=old?ol
  <label style="grid-column:span 2">Bên mua (khách hàng)<input id="plx_kh" data-pick="dt" autocomplete="off" value="${esc(d.kh)}" placeholder="Gõ mã hoặc tên khách" ${dis}><span class="pt">${esc(M.DT[d.kh]||'')}</span></label>
  <label>Ngày ký phụ lục<input type="date" id="plx_ngay" value="${esc(d.ngay)}" ${dis}></label><label>Ngày cần giao<input type="date" id="plx_hen" value="${esc(d.hen)}" ${dis}></label>
  <label>Kênh bán<select id="plx_kenh" ${dis}><option value="">${d.kh&&kenhKH()[d.kh]?'Theo khách: '+esc(kenhKH()[d.kh]):'Chưa phân kênh'}</option>${kenhList().map(k=>`<option ${k===d.kenh?'selected':''}>${esc(k)}</option>`).join('')}</select></label>
- <label>Nhà máy sản xuất<select id="plx_nm" ${dis}>${[['NM1','Bali – Khoái Châu'],['NM2','Bawin (miền Nam)']].map(([k,t])=>`<option value="${k}" ${(d.nm||'NM1')===k?'selected':''}>${t}</option>`).join('')}</select></label>
+ <label>Nhà máy sản xuất<select id="plx_nm" ${dis}>${[['NM1','Bali – Hưng Yên'],['NM2','Bawin – Long An']].map(([k,t])=>`<option value="${k}" ${(d.nm||'NM1')===k?'selected':''}>${t}</option>`).join('')}</select></label>
  <label>NV kinh doanh<input id="plx_nv" value="${esc(d.nv)}" ${dis}></label><label>Trạng thái KD<select id="plx_tt" ${dis}>${['Mới','Chuẩn bị hàng','Đã giao','Huỷ'].map(t=>`<option ${t===d.tt?'selected':''}>${t}</option>`).join('')}</select></label>
  <label style="grid-column:1/-1">Địa chỉ bên mua<input id="plx_dc" value="${esc(d.dc)}" ${dis}></label></div>
  <h3 style="margin-top:14px">1.1 Sản phẩm, số lượng, đơn giá</h3>
@@ -6178,8 +6178,8 @@ function khsxTomTat(k){return `<div class="kv" style="margin-top:8px"><div><span
 {const g=vHtAn;vHtAn=function(){const h=g();if(!ME.admin)return h;
  return h+`<div class="panel" style="margin-top:14px"><h3>Nạp Báo cáo KHSX Hưng Yên (file 02/12/2026)</h3><div class="meta">Cập nhật tồn đơn còn phải sản xuất, số KH và TH từng ngày từ 01/11, mã BTP của từng mã thành phẩm vào Sản xuất › Theo dõi KH. Chỉ thay phần có nguồn Excel, số anh nhập trong app được giữ nguyên.</div>
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn ghost sm" id="khsxthu">Xem trước</button><button class="btn sm" id="khsxnap">Nạp Báo cáo KHSX</button></div><div id="khsxkq">${_khsxKq?khsxTomTat(_khsxKq)+(_khsxKq.thu?'':'<div class="note" style="margin-top:8px">Đã nạp xong.</div>'):''}</div></div>
- <div class="panel" style="margin-top:14px"><h3>Nạp Báo cáo KHSX Tây Ninh (nhà máy Bawin, file 03/12/2026)</h3><div class="meta">Cập nhật tồn đơn còn phải sản xuất, số KH và TH từng ngày từ 01/11, mã BTP của từng mã thành phẩm của nhà máy Bawin vào Sản xuất › Theo dõi KH. Chỉ thay phần Excel của Bawin; số liệu Hưng Yên và số anh nhập trong app được giữ nguyên.</div>
- <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn ghost sm" id="khsxthutn">Xem trước</button><button class="btn sm" id="khsxnaptn">Nạp Báo cáo KHSX Tây Ninh</button></div><div id="khsxkqtn">${_khsxKqTn?khsxTomTat(_khsxKqTn)+(_khsxKqTn.thu?'':'<div class="note" style="margin-top:8px">Đã nạp xong.</div>'):''}</div></div>`}}
+ <div class="panel" style="margin-top:14px"><h3>Nạp Báo cáo KHSX Bawin (Long An, file 03/12/2026)</h3><div class="meta">Cập nhật tồn đơn còn phải sản xuất, số KH và TH từng ngày từ 01/11, mã BTP của từng mã thành phẩm của nhà máy Bawin vào Sản xuất › Theo dõi KH. Chỉ thay phần Excel của Bawin; số liệu Hưng Yên và số anh nhập trong app được giữ nguyên.</div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn ghost sm" id="khsxthutn">Xem trước</button><button class="btn sm" id="khsxnaptn">Nạp Báo cáo KHSX Bawin</button></div><div id="khsxkqtn">${_khsxKqTn?khsxTomTat(_khsxKqTn)+(_khsxKqTn.thu?'':'<div class="note" style="margin-top:8px">Đã nạp xong.</div>'):''}</div></div>`}}
 document.addEventListener('click',e=>{const t=e.target.closest('#khsxthu,#khsxnap,#khsxthutn,#khsxnaptn');if(!t)return;e.preventDefault();e.stopPropagation();const tn=/tn$/.test(t.id),thu=/thu/.test(t.id),goc=t.textContent;
  if(!thu&&t.dataset.ok!=='1'){t.dataset.ok='1';t.textContent='Bấm lần nữa để nạp';setTimeout(()=>{if(t.isConnected){t.dataset.ok='';t.textContent=goc}},4000);return}
  const cu=t.textContent;t.disabled=true;t.textContent=thu?'Đang xem…':'Đang nạp, chờ khoảng 1 phút…';
@@ -6851,7 +6851,7 @@ function vhCV(ky){const ai=String(ME.manv||'');let R=rows('NHIEM_VU').filter(r=>
  return {R,den,dung,qh,kpi20:vhPct(dung.length,den.length),nguoi:Object.values(P).sort((a,b)=>b.qh-a.qh||b.den-a.den),cho,tbDuyet:gio.length?gio.reduce((a,b)=>a+b,0)/gio.length:null,nDuyet:gio.length,khongHan:R.filter(r=>!xong(r)&&!h(r)).length}}
 // ============ MÀN HÌNH ============
 function vhLoc(sx){return `<div class="vhbar"><div class="seg">${VH_KY.map(([k,t])=>`<button data-vhk="${k}" class="${vhK()===k?'lv2':''}">${t}</button>`).join('')}</div>
- ${sx?`<div class="seg">${[['','Cả hai nhà máy'],['Bali','Bali – Hưng Yên'],['Bawin','Bawin – Tây Ninh']].map(([k,t])=>`<button data-vhnm="${k}" class="${(st.vhnm||'')===k?'lv2':''}">${t}</button>`).join('')}</div>`:''}
+ ${sx?`<div class="seg">${[['','Cả hai nhà máy'],['Bali','Bali – Hưng Yên'],['Bawin','Bawin – Long An']].map(([k,t])=>`<button data-vhnm="${k}" class="${(st.vhnm||'')===k?'lv2':''}">${t}</button>`).join('')}</div>`:''}
  <span class="meta">${esc(vhNhanKy())}</span></div>`}
 function vhKPI(){const ky=vhKhoang(vhK()),a=[],loi=[];const thu=(f,ten)=>{try{f()}catch(e){console.error(e);loi.push(ten)}};
  if(canSee('sx'))thu(()=>{const S=vhSX(ky);a.push(['% hoàn thành kế hoạch bồn',vhPctS(S.kpi1),`${S.xong.length} bồn hoàn thành trong kỳ · SX01`,S.kpi1!=null&&S.kpi1<95?'warn':S.kpi1==null?'na':'','sx'],

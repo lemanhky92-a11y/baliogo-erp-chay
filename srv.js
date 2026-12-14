@@ -3337,7 +3337,7 @@ SRV.napKhsx = function(fileId, thu){
   try{
     var H = sxDoc_('DM_HANG'), co = {}; H.v.forEach(function(r){ co[String(r[0]).trim().toUpperCase()] = 1; });
     var ok = function(m){ return !!co[String(m).trim().toUpperCase()]; };
-    var nm = d.nm === 'Bawin' ? 'Bawin' : 'Bali', pre = nm === 'Bawin' ? 'BW' : 'BL', tenNM = nm === 'Bawin' ? 'Tây Ninh' : 'Hưng Yên'; kq.nm = nm;
+    var nm = d.nm === 'Bawin' ? 'Bawin' : 'Bali', pre = nm === 'Bawin' ? 'BW' : 'BL', tenNM = nm === 'Bawin' ? 'Bawin Long An' : 'Bali Hưng Yên'; kq.nm = nm;
     // File Tây Ninh (3/12/2026): mã TP để nguyên như file, quy về mã kho tại đây (TP4/TP3, hậu tố quy cách); mã không khớp thì thêm vào danh mục
     if(nm === 'Bawin'){
       var maH = {}; H.v.forEach(function(r){ maH[String(r[0]).trim().toUpperCase()] = String(r[0]).trim(); });
