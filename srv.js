@@ -118,6 +118,7 @@ SRV.dangNhap = function(maNV, pin){
   if(sai >= 5) throw new Error('Sai PIN quá 5 lần. Thử lại sau 15 phút hoặc nhờ HCNS cấp PIN mới.');
   var tk = taiKhoan_().getDataRange().getValues().filter(function(r){ return String(r[0]).toUpperCase() === maNV.toUpperCase(); })[0];
   if(!tk || tk[4] === 'Khoá' || !hEq_(tk[1], hash_(String(tk[0]) + '|' + pin))){ c.put(k, String(sai + 1), 900); throw new Error('Mã nhân viên hoặc mã PIN không đúng.'); }
+  c.remove(k);
   var pay = String(tk[0]) + '|' + Date.now() + '|' + (Date.now() + 30*24*3600*1000);
   return {tok: pay + '|' + sig_(pay)};
 };
@@ -131,6 +132,7 @@ SRV.capPin = function(maNV){
   maNV = String(maNV || '').trim(); if(!maNV) throw new Error('Thiếu mã nhân viên.');
   var pin = String(Math.floor(100000 + Math.random() * 900000));
   var lock = lock_(); try{ datPin_(maNV, pin, me.ten); } finally { lock.releaseLock(); }
+  try{ cache_().remove('sai_' + maNV.toUpperCase()); }catch(e){}
   return {ok:true, ma:maNV, pin:pin};
 };
 SRV.khoaPin = function(maNV){

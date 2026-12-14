@@ -106,8 +106,10 @@ function taoRuntime(pool,srvFiles,opt){
   base64Encode:b=>Buffer.from(b).toString('base64'),base64Decode:s=>Buffer.from(s,'base64'),base64EncodeWebSafe:b=>Buffer.from(b).toString('base64url'),
   computeDigest:(a,s)=>crypto.createHash('sha256').update(s).digest(),computeHmacSha256Signature:(p,k)=>crypto.createHmac('sha256',k).update(p).digest(),
   DigestAlgorithm:{SHA_256:1},Charset:{UTF_8:1}};
- const store=new Map();
- G.CacheService={getScriptCache:()=>({get:k=>store.has(k)?store.get(k):null,put:(k,v)=>{store.set(k,String(v))},remove:k=>{store.delete(k)},removeAll:ks=>ks.forEach(k=>store.delete(k)),getAll:ks=>Object.fromEntries(ks.filter(k=>store.has(k)).map(k=>[k,store.get(k)])),putAll:o=>Object.entries(o).forEach(([k,v])=>store.set(k,String(v)))})};
+ const store=new Map(),han=new Map();
+ const hetHan=k=>{const h=han.get(k);if(h!==undefined&&h<=Date.now()){store.delete(k);han.delete(k);return true}return false};
+ const dat=(k,v,sec)=>{store.set(k,String(v));han.set(k,Date.now()+Math.min(Math.max(Number(sec)||600,1),21600)*1000)};
+ G.CacheService={getScriptCache:()=>({get:k=>{hetHan(k);return store.has(k)?store.get(k):null},put:(k,v,sec)=>{dat(k,v,sec)},remove:k=>{store.delete(k);han.delete(k)},removeAll:ks=>ks.forEach(k=>{store.delete(k);han.delete(k)}),getAll:ks=>Object.fromEntries(ks.filter(k=>{hetHan(k);return store.has(k)}).map(k=>[k,store.get(k)])),putAll:(o,sec)=>Object.entries(o).forEach(([k,v])=>dat(k,v,sec))})};
  const props=new Map();
  G.PropertiesService={getScriptProperties:()=>({getProperty:k=>props.has(k)?props.get(k):null,setProperty:(k,v)=>{props.set(k,String(v))},deleteProperty:k=>{props.delete(k)}})};
  G.LockService={getScriptLock:()=>({waitLock(){},tryLock:()=>true,releaseLock(){}})};
