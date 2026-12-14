@@ -85,6 +85,15 @@ module.exports=function(pool,R){
   async 'phan-ung'(me,b){const r=await q('select phong_id from chat_tin where id=$1',[b.id]);if(!r.length)throw new Error('Không có tin.');await lamThanhVien(r[0].phong_id,me);
    const bt=String(b.bt||'').slice(0,8);const d=await pool.query('delete from chat_pu where tin_id=$1 and ma=$2 and bt=$3',[b.id,me.ma,bt]);
    if(!d.rowCount)await pool.query('insert into chat_pu(tin_id,ma,bt) values($1,$2,$3) on conflict do nothing',[b.id,me.ma,bt]);return{ok:true};},
+  async 'chuyen-tiep'(me,b){const g=(await q('select * from chat_tin where id=$1',[b.id]))[0];if(!g)throw new Error('Không có tin.');await lamThanhVien(g.phong_id,me);if(g.thu_hoi)throw new Error('Tin đã thu hồi.');
+   const gp=(await q('select loai,ten from chat_phong where id=$1',[g.phong_id]))[0]||{};const nguon=gp.loai==='nhom'?gp.ten:'trò chuyện riêng';
+   const den=[];for(const i of (b.phong||[]).slice(0,20)){await lamThanhVien(Number(i),me);den.push(Number(i));}
+   for(const m of (b.den_ma||[]).slice(0,20)){const voi=String(m);if(voi===me.ma)continue;const dm=await H['mo-dm'](me,{voi});den.push(dm.id);}
+   const ds=[...new Set(den)];if(!ds.length)throw new Error('Chọn nơi cần chuyển.');
+   const nd=('↪ Chuyển tiếp từ '+(g.tu_ten||g.tu)+' ('+nguon+')'+(g.noi_dung?'\n'+g.noi_dung:'')).slice(0,5000);
+   for(const pid of ds){const r=await q('insert into chat_tin(phong_id,tu,tu_ten,noi_dung,tep_id,tep_ten,tep_loai,lk,lk_tieu,lk_loai,lk_tom) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id',[pid,me.ma,me.ten,nd,g.tep_id,g.tep_ten,g.tep_loai,g.lk,g.lk_tieu,g.lk_loai,g.lk_tom]);
+    await pool.query('update chat_tv set doc_den=greatest(doc_den,$3) where phong_id=$1 and ma=$2',[pid,me.ma,r[0].id]);bao(pid,me,nd,g.tep_ten,null);}
+   return{ok:true,n:ds.length};},
   async gui(me,b){await lamThanhVien(b.phong,me);const text=String(b.text||'').slice(0,5000).trim(),ref=String(b.ref||'').slice(0,100).trim();let tid=null,tn=null,tl=null;
    if(b.tep&&b.tep.b64){const buf=Buffer.from(b.tep.b64,'base64');if(buf.length>10e6)throw new Error('File quá 10 MB.');tn=String(b.tep.ten||'tep').slice(0,200);tl=String(b.tep.loai||'application/octet-stream').slice(0,100);
     tid=(await q('insert into chat_tep(ten,loai,du_lieu) values($1,$2,$3) returning id',[tn,tl,buf]))[0].id;}
