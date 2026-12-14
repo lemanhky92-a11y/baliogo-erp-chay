@@ -3866,8 +3866,54 @@ SCHEMA = 41;
   if(p && p.loainv === 'XUAT_BAN' && String(p.ghichu || '').indexOf('[Không theo phụ lục]') === 0 && !can_('PHIEU', 'Sửa').admin) throw new Error('Chỉ quản trị viên được xuất bán không theo phụ lục. Hãy chọn phụ lục hoặc đơn bán cho phiếu xuất.');
   if(p && p.loainv === 'XUAT_BAN' && !String(p.ct || '').trim() && String(p.ghichu || '').indexOf('[Không theo phụ lục]') !== 0)
     throw new Error('Phiếu xuất bán phải ghi số phụ lục. Chọn phụ lục trong danh sách hoặc gõ số phụ lục (vd PL09). Hàng mẫu, hàng tặng: tích ô "Xuất không theo phụ lục" và ghi lý do. Nếu không thấy ô này, bấm Ctrl+F5 để tải lại trang.');
-  return f(p);
+  var ps = (p && p.loainv === 'XUAT_BAN') ? psTinh_(p) : [];
+  if(ps.length && !String(p.psly || '').trim()) throw new Error('Phiếu có hàng xuất vượt phụ lục ' + p.ct + ' (' + ps.map(function(x){ return x.ma + ' +' + x.sl; }).join(', ') + '). Ghi lý do phát sinh (vd đủ tải xe cont) rồi lưu lại.');
+  var r = f(p);
+  if(ps.length){ try{ psGhi_(p, ps, r); }catch(e){ r.psLoi = String(e.message || e); } }
+  return r;
 }; })();
+// ================= HÀNG PHÁT SINH KHI XUẤT BÁN (14/12/2026): xuất vượt phụ lục/đơn bán thì ghi nhận thành dòng phát sinh gắn đơn gốc, Kinh doanh xác nhận giá sau =================
+Object.assign(BANG_MOI, {
+  PS_XUAT: ['ID','SO_DON','MA_HANG','SL_PS','LY_DO','SO_PHIEU','NGAY','NGUOI_TAO','TRANG_THAI','DON_GIA','NGUOI_XN','NGAY_XN','GHI_CHU_KD']
+});
+MOD_OF.PS_XUAT = 'admin'; if(TABLES.indexOf('PS_XUAT') < 0) TABLES.push('PS_XUAT'); if(LUON_GUI.indexOf('PS_XUAT') < 0) LUON_GUI.push('PS_XUAT');
+COT_GIA.ban.PS_XUAT = ['DON_GIA'];
+SCHEMA = 42;
+function psTinh_(p){
+  var ct = String(p.ct || '').trim().toUpperCase(); if(!ct) return [];
+  var tz = tz_(), db = read_('DON_BAN', tz), D = db.h, iS = D.indexOf('SO_DON'), iM = D.indexOf('MA_HANG'), iL = D.indexOf('SL'), iV = D.indexOf('NHOM_DONG'), co = false, don = {};
+  db.v.forEach(function(r){ if(String(r[iS]).toUpperCase() !== ct || (iV >= 0 && r[iV] === 'VT')) return; co = true; var m = String(r[iM]); don[m] = (don[m] || 0) + (Number(r[iL]) || 0); });
+  if(!co) return [];
+  var ph = read_('PHIEU', tz), dp = read_('DONG_PHIEU', tz), id = {};
+  ph.v.forEach(function(r){ if(r[ph.h.indexOf('MA_LOAI_NV')] === 'XUAT_BAN' && String(r[ph.h.indexOf('MA_CT_GOC')]).toUpperCase() === ct && r[ph.h.indexOf('TRANG_THAI')] !== 'Huỷ') id[r[ph.h.indexOf('ID_PHIEU')]] = 1; });
+  var da = {}; dp.v.forEach(function(r){ if(id[r[dp.h.indexOf('ID_PHIEU')]]) { var m = String(r[dp.h.indexOf('MA_HANG')]); da[m] = (da[m] || 0) + (Number(r[dp.h.indexOf('SL_XUAT')]) || 0); } });
+  var nay = {}; (p.lines || []).forEach(function(l){ var m = String(l.ma); nay[m] = (nay[m] || 0) + (Number(l.sl) || 0); });
+  var out = []; Object.keys(nay).forEach(function(m){ var con = Math.max(0, (don[m] || 0) - (da[m] || 0)), v = Math.round((nay[m] - con) * 1e6) / 1e6; if(v > 1e-9) out.push({ma:m, sl:v}); });
+  return out;
+}
+function psGhi_(p, ps, r){
+  var tz = tz_(), me = meNow_(), lock = lock_();
+  try{
+    var S = daSheet_('PS_XUAT'), h = S.h, ct = String(p.ct).trim();
+    ps.forEach(function(x, i){
+      var o = {ID:'PS-' + String(r.so || '').replace(/\W/g, '') + '-' + (i + 1) + '-' + Utilities.getUuid().slice(0, 4), SO_DON:ct, MA_HANG:x.ma, SL_PS:x.sl, LY_DO:String(p.psly).trim(), SO_PHIEU:r.so || '', NGAY:String(p.ngay || '').slice(0, 10), NGUOI_TAO:me.ten || me.email || '', TRANG_THAI:'Chờ Kinh doanh xác nhận', DON_GIA:'', NGUOI_XN:'', NGAY_XN:'', GHI_CHU_KD:''};
+      S.sh.appendRow(rowOut_(h, o, null));
+    });
+    bust_();
+  } finally { lock.releaseLock(); }
+}
+SRV.psXacNhan = function(id, donGia, ghiChu, tuChoi){
+  var me = can_('DON_BAN', 'Sửa'), tz = tz_(), lock = lock_();
+  try{
+    var S = daSheet_('PS_XUAT'), h = S.h, i = -1; S.v.forEach(function(r, k){ if(String(r[0]) === String(id)) i = k; });
+    if(i < 0) throw new Error('Không thấy dòng phát sinh ' + id + '.');
+    var g = Number(donGia); if(!tuChoi && !(g > 0)) throw new Error('Nhập đơn giá của hàng phát sinh (lớn hơn 0).');
+    var cur = S.v[i].slice(); cur[h.indexOf('TRANG_THAI')] = tuChoi ? 'Kinh doanh ghi nhận không tính tiền' : 'Đã xác nhận giá'; cur[h.indexOf('DON_GIA')] = tuChoi ? 0 : g;
+    cur[h.indexOf('NGUOI_XN')] = me.ten || me.email || ''; cur[h.indexOf('NGAY_XN')] = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm'); cur[h.indexOf('GHI_CHU_KD')] = String(ghiChu || '');
+    S.sh.getRange(i + 1, 1, 1, h.length).setValues([cur]); bust_();
+    return {ok:true, t:{PS_XUAT: read_('PS_XUAT', tz)}};
+  } finally { lock.releaseLock(); }
+};
 // CHƯA ĐƯA VÀO BẢN CHẠY. Dùng đúng đêm chuyển (hoặc diễn tập): đẩy mọi bảng của Google Sheet sang máy chủ mới qua POST /nap.
 // Chỉ quản trị dùng được. Nối vào cuối ERP_KhoaiChau_may_chu.txt khi deploy bản chuyển.
 function chuyenAdmin_(){ var me = meNow_(); if(!me.admin) throw new Error('Chỉ quản trị hệ thống được chuyển dữ liệu.'); return me; }

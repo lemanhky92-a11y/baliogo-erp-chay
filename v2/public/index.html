@@ -731,7 +731,7 @@ async function submitPhieu(){readHead();const d=draft,L=M.LOAI[d.lnv]||{};
  if(!d.lines.length)return toast('Phiếu chưa có dòng hàng.',true);
  if(L.BAT_BUOC_LSX==='Có'&&!d.lines.every(l=>l.lsx||d.lsx))return toast('Loại phiếu này phải gắn số bồn (lệnh sản xuất): chọn ở đầu phiếu hoặc từng dòng.',true);
  const b=$('savePh');b.disabled=true;b.textContent='Đang lưu…';
- try{const r=await RUN('savePhieu',{kho:d.kho,loainv:d.lnv,ngay:d.ngay,dt:d.dt,lsx:d.lsx,ct:d.ct||'',ghichu:d.gc,bophan:d.bp||'',lines:d.lines});
+ try{const r=await RUN('savePhieu',{kho:d.kho,loainv:d.lnv,ngay:d.ngay,dt:d.dt,lsx:d.lsx,ct:d.ct||'',ghichu:d.gc,bophan:d.bp||'',psly:d.psly||'',lines:d.lines});
   toast(`Đã lưu phiếu ${r.so}. Tồn đã cập nhật.`);draft={lines:[],kho:d.kho,lnv:d.lnv,bp:d.bp};if(r.phieu){DB.t.PHIEU.v.push(r.phieu);DB.t.DONG_PHIEU.v.push(...r.dong);model();render()}else await reload()}
  catch(e){toast(e.message,true);b.disabled=false;b.textContent='Lưu phiếu'}}
 
@@ -6984,4 +6984,40 @@ function glPlDL(){return `<datalist id="sxpll">${glMo().slice(0,400).map(o=>`<op
   else if(PL_XUAT_BAT_BUOC&&!String(d.ct||'').trim())return toast('Phiếu xuất bán phải ghi số phụ lục. Chọn trong danh sách hoặc gõ số phụ lục (vd PL09). Hàng mẫu, hàng tặng: tích ô "Xuất không theo phụ lục".',true)}
  return g.apply(this,arguments)}}
 document.addEventListener('change',e=>{if(e.target.id==='pkpl'){readHead();if(draft.khongPL)draft.ct='';render()}});
+
+// ================= HÀNG PHÁT SINH KHI XUẤT BÁN (14/12/2026) =================
+// Kho xuất vượt phụ lục/đơn bán (vd bổ sung cho đủ tải xe cont): không sửa đơn gốc, ghi thành dòng phát sinh gắn đơn gốc, Kinh doanh xác nhận giá sau.
+function psCl(d){if(!d||d.lnv!=='XUAT_BAN'||!d.ct||d.khongPL||!d.lines)return[];const o=banList().find(x=>x.so.toUpperCase()===String(d.ct).toUpperCase());if(!o)return[];const nay={};d.lines.forEach(l=>{nay[l.ma]=(nay[l.ma]||0)+(+l.sl||0)});
+ return Object.keys(nay).map(ma=>{const con=o.lines.filter(x=>x.ma===ma).reduce((s,x)=>s+Math.max(0,x.sl-(x.xuat||0)),0);return{ma,sl:Math.round((nay[ma]-con)*1e6)/1e6,con}}).filter(x=>x.sl>1e-9)}
+function psForm(){const d=typeof draft==='object'&&draft;if(!d||d.lnv!=='XUAT_BAN'||!d.lines||!d.lines.length)return;const msg=$('lmsg');if(!msg||$('psbox'))return;const L=psCl(d);if(!L.length)return;const tb=msg.nextElementSibling;if(!tb||!tb.parentNode)return;
+ const div=document.createElement('div');div.id='psbox';div.className='note warn';
+ div.innerHTML=`<b>Hàng phát sinh so với phụ lục ${esc(d.ct)}</b>: ${L.map(x=>`<span class="code">${esc(x.ma)}</span> +${fmt(x.sl)} (phụ lục còn ${fmt(x.con)})`).join(', ')}<label style="display:block;margin-top:8px">Lý do phát sinh <span class="pill bad">bắt buộc</span><input id="psly" value="${esc(d.psly||'')}" placeholder="vd: bổ sung cho đủ tải xe cont đi Nghệ An" autocomplete="off"></label><div class="meta">Kho vẫn xuất được ngay. Phụ lục gốc không bị sửa; Kinh doanh sẽ xác nhận đơn giá hàng phát sinh ở tab Hàng phát sinh.</div>`;
+ tb.parentNode.insertBefore(div,tb)}
+{const g=render;render=function(){const r=g.apply(this,arguments);try{psForm()}catch(e){console.error(e)}return r}}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='psly'&&typeof draft==='object')draft.psly=e.target.value});
+{const g=submitPhieu;submitPhieu=async function(){readHead();const L=psCl(draft);if(L.length&&!String(draft.psly||'').trim()){toast('Phiếu có hàng vượt phụ lục: ghi lý do phát sinh trước khi lưu.',true);const i=$('psly');if(i)i.focus();return}
+ const r=await g.apply(this,arguments);if(L.length)setTimeout(()=>{try{reload()}catch(e){}},700);return r}}
+{['kd','kho'].forEach(m=>{if(TABS[m]&&!TABS[m].some(t=>t[0]==='ps')){const i=TABS[m].findIndex(t=>t[0]==='giao'||t[0]==='vtl');TABS[m].splice(i<0?TABS[m].length:i,0,['ps','Hàng phát sinh'])}});if(typeof TI_LOAI!=='undefined')TI_LOAI.bc.push('kd.ps','kho.ps')}
+function psVe(){const f=st.psf||'cho',q=(st.psq||'').trim().toLowerCase(),all=rows('PS_XUAT').slice().reverse(),choN=all.filter(r=>/^Chờ/.test(r.TRANG_THAI)).length,sua=canEdit('DON_BAN');
+ let L=f==='cho'?all.filter(r=>/^Chờ/.test(r.TRANG_THAI)):all;if(q)L=L.filter(r=>(r.SO_DON+' '+r.MA_HANG+' '+r.SO_PHIEU+' '+r.LY_DO).toLowerCase().includes(q));
+ const by={};all.forEach(r=>{by[r.SO_DON]=(by[r.SO_DON]||0)+(+r.SL_PS||0)});
+ const dd=banList().filter(o=>by[o.so]).map(o=>{const c=ctOf(o.so),tx=Object.values(c.x||{}).reduce((s,v)=>s+(+v||0),0);return`<tr><td><b>${esc(o.so)}</b></td><td>${esc(M.DT[o.kh]||o.kh||'')}</td><td class="n">${fmt(o.sl)}</td><td class="n">${fmt(tx)}</td><td class="n"><b>+${fmt(by[o.so])}</b></td></tr>`}).join('');
+ const hd=`<div class="hbar"><h2>Hàng phát sinh khi xuất bán</h2><span class="hint">xuất vượt phụ lục/đơn bán, gắn vào đơn gốc</span></div>`;
+ const ch=`<div class="zact" style="margin:8px 0"><button class="btn ${f==='cho'?'':'ghost'} sm" data-psf="cho">Chờ xác nhận (${choN})</button><button class="btn ${f==='all'?'':'ghost'} sm" data-psf="all">Tất cả (${all.length})</button><input id="psq" placeholder="Tìm đơn, mã hàng, phiếu, lý do" value="${esc(st.psq||'')}" style="max-width:260px"></div>`;
+ const tb=L.map(r=>{const it=M.byMa[r.MA_HANG]||{},cho=/^Chờ/.test(r.TRANG_THAI);return`<tr><td>${esc(String(r.NGAY||'').slice(0,10))}</td><td><b>${esc(r.SO_DON)}</b></td><td>${esc(r.SO_PHIEU)}</td><td><span class="code">${esc(r.MA_HANG)}</span> ${esc(it.ten||'')}</td><td class="n"><b>+${fmt(+r.SL_PS||0)}</b></td><td>${esc(r.LY_DO)}<div class="meta">${esc(r.NGUOI_TAO)}</div></td><td>${cho?'<span class="pill warn">Chờ Kinh doanh</span>':`<span class="pill ok">${esc(r.TRANG_THAI)}</span><div class="meta">${esc(r.NGUOI_XN)} · ${esc(String(r.NGAY_XN||'').slice(0,10))}</div>`}</td>${sua?`<td class="n">${+r.DON_GIA?fmt(+r.DON_GIA):''}${cho?`<div><button class="btn sm" data-psxn="${esc(r.ID)}">Xác nhận giá</button></div>`:''}</td>`:''}</tr>`}).join('');
+ return hd+(dd?`<div class="panel"><b>Đơn có hàng phát sinh</b><div style="overflow-x:auto;margin-top:6px"><table class="bct"><thead><tr><th>Phụ lục / đơn</th><th>Khách</th><th class="n">Theo đơn gốc</th><th class="n">Thực xuất</th><th class="n">Phát sinh</th></tr></thead><tbody>${dd}</tbody></table></div></div>`:'')+ch+
+ `<div style="overflow-x:auto"><table class="bct"><thead><tr><th>Ngày</th><th>Phụ lục / đơn</th><th>Phiếu xuất</th><th>Hàng</th><th class="n">SL phát sinh</th><th>Lý do</th><th>Trạng thái</th>${sua?'<th class="n">Đơn giá</th>':''}</tr></thead><tbody>${tb||`<tr><td colspan="${sua?8:7}" class="empty">Chưa có hàng phát sinh.</td></tr>`}</tbody></table></div>`}
+{const g=render;render=function(){
+ if(DB&&M&&(st.mod==='kd'||st.mod==='kho')&&st.tab[st.mod]==='ps'){chips();mods();tabs();let h;try{h=psVe()}catch(er){console.error(er);h=`<div class="note">Lỗi hiển thị: ${esc(er.message)}</div>`}
+  const a=document.activeElement,id=a&&a.id,pos=a&&a.selectionStart;$('view').innerHTML=h;if(id==='psq'&&$(id)){$(id).focus();try{$(id).setSelectionRange(pos,pos)}catch(e){}}
+  save();if(typeof sideSync==='function')sideSync();return}
+ return g.apply(this,arguments)}}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='psq'){st.psq=e.target.value;render()}});
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-psf],[data-psxn],[data-psok],[data-psno]');if(!t||!M)return;
+ if(t.dataset.psf){st.psf=t.dataset.psf;render();return}
+ if(t.dataset.psxn){const r=rows('PS_XUAT').find(x=>String(x.ID)===t.dataset.psxn);if(!r)return;const it=M.byMa[r.MA_HANG]||{};
+  openSheet(`<h3>Xác nhận giá hàng phát sinh</h3><div class="kv"><div><span>Phụ lục / đơn</span><b>${esc(r.SO_DON)}</b></div><div><span>Phiếu xuất</span><b>${esc(r.SO_PHIEU)}</b></div><div><span>Hàng</span><b>${esc(r.MA_HANG)} ${esc(it.ten||'')}</b></div><div><span>Số lượng phát sinh</span><b>${fmt(+r.SL_PS||0)} ${esc(it.dvt||'')}</b></div></div><div class="meta">Lý do Kho ghi: ${esc(r.LY_DO)}</div><label>Đơn giá bán<input id="psg" type="number" min="0" step="any" placeholder="đồng / đơn vị"></label><label>Ghi chú<input id="psgc" placeholder="tuỳ chọn" autocomplete="off"></label><div class="zact" style="margin-top:12px"><button class="btn" data-psok="${esc(r.ID)}">Xác nhận giá</button><button class="btn ghost" data-psno="${esc(r.ID)}">Ghi nhận, không tính tiền</button></div>`);return}
+ const id=t.dataset.psok||t.dataset.psno,no=!!t.dataset.psno;if(!id||t.dataset.busy)return;t.dataset.busy='1';
+ RUN('psXacNhan',id,$('psg')?$('psg').value:'',$('psgc')?$('psgc').value:'',no).then(r=>{if(r&&r.t&&r.t.PS_XUAT)DB.t.PS_XUAT=r.t.PS_XUAT;closeSheet();render();toast(no?'Đã ghi nhận, không tính tiền.':'Đã xác nhận giá hàng phát sinh.')}).catch(er=>{toast(er.message,true);t.dataset.busy=''})});
+
 </script></body></html>
