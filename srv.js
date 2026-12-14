@@ -164,7 +164,7 @@ function me_(t){
     if(!r) return finish_({email:nvEmail, manv:manv, ten:nvTen, vaitro:'Nhân viên', kho:'Tất cả'}, pq);
     email = String(r[iE]||'').toLowerCase();
   } else if(iM >= 0) manv = String(r[iM]||'');
-  return finish_({email:email, manv:manv, chu:chu, ten:r[col_(nd,'HO_TEN')], vaitro:r[col_(nd,'VAI_TRO')] || 'Nhân viên', kho:r[col_(nd,'KHO')] || 'Tất cả'}, pq);
+  return finish_({email:email, manv:manv, chu:chu, ten:r[col_(nd,'HO_TEN')], vaitro:r[col_(nd,'VAI_TRO')] || 'Nhân viên', kho:r[col_(nd,'KHO')] || 'Tất cả', nm:String(r[col_(nd,'NHA_MAY')]||'').trim()}, pq);
 }
 function finish_(me, pq){
   var q = {}, md = MAC_DINH[me.vaitro] || MAC_DINH['Nhân viên'];
@@ -3881,7 +3881,9 @@ MOD_OF.PS_XUAT = 'admin'; if(TABLES.indexOf('PS_XUAT') < 0) TABLES.push('PS_XUAT
 COT_GIA.ban.PS_XUAT = ['DON_GIA'];
 COT_THEM.PHIEU = (COT_THEM.PHIEU || []).concat(['NHA_MAY']); COT_THEM.TON_DAU = (COT_THEM.TON_DAU || []).concat(['NHA_MAY']); // 14/12: tồn theo từng nhà máy (trống = Bali)
 COT_THEM.NHAN_VIEN = (COT_THEM.NHAN_VIEN || []).concat(['NHA_MAY']); // 14/12: nhân viên thuộc nhà máy Bali hoặc Bawin (trống = Bali)
-SCHEMA = 44;
+COT_THEM.NGUOI_DUNG = (COT_THEM.NGUOI_DUNG || []).concat(['NHA_MAY']); // 14/12: người dùng chỉ thuộc 1 nhà máy (trống = cả hai)
+(function(){ var f = SRV.savePhieu; SRV.savePhieu = function(p){ var me = meNow_(); if(me && me.nm && p){ if(p.nm && p.nm !== me.nm) throw new Error('Tài khoản này chỉ được lập phiếu cho nhà máy ' + me.nm + '.'); p.nm = me.nm; } return f.apply(this, arguments); }; })();
+SCHEMA = 45;
 function psTinh_(p){
   var ct = String(p.ct || '').trim().toUpperCase(); if(!ct) return [];
   var tz = tz_(), db = read_('DON_BAN', tz), D = db.h, iS = D.indexOf('SO_DON'), iM = D.indexOf('MA_HANG'), iL = D.indexOf('SL'), iV = D.indexOf('NHOM_DONG'), co = false, don = {};
