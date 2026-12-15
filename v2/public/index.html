@@ -7097,6 +7097,7 @@ function nmGlobDraw(){if(!ME)return;let d=$('nmglob');if(!d){d=document.createEl
  const L=kh?[[ME.nm,ME.nm==='Bali'?'Bali – Hưng Yên':'Bawin – Long An']]:[['ALL','Cả hai nhà máy'],['Bali','Bali – Hưng Yên'],['Bawin','Bawin – Long An']];
  d.innerHTML=`<span class="chip" style="pointer-events:none;border:0;opacity:.8">Nhà máy:</span>`+L.map(([k,t])=>`<button class="chip" aria-pressed="${cur===k}" data-nmk="${k}" ${kh?'style="pointer-events:none"':''}>${t}</button>`).join('')}
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-nmk]');if(!t||!M||!ME)return;if(ME.nm==='Bali'||ME.nm==='Bawin'){return}nmApply(t.dataset.nmk);render()},true);
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-sxnm]');if(!t||!M||!ME||ME.nm==='Bali'||ME.nm==='Bawin')return;const k=t.dataset.sxnm||'ALL';st.nm=k;st.mnm=(NM_MAP[k]||NM_MAP.ALL).mnm;_ns=null;try{model()}catch(er){}},true);
 {const g=render;render=function(){if(ME&&(ME.nm==='Bali'||ME.nm==='Bawin')&&st.nm!==ME.nm&&M){nmApply(ME.nm);_ns=null;model()}
  const r=g.apply(this,arguments);try{nmGlobDraw()}catch(e){console.error(e)}return r}}
 if(CFG.NGUOI_DUNG&&!CFG.NGUOI_DUNG.cols.some(c=>c[0]==='NHA_MAY'))CFG.NGUOI_DUNG.cols.push(['NHA_MAY','Nhà máy phụ trách (trống = cả hai)',['Bali','Bawin']]);
