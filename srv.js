@@ -3862,9 +3862,11 @@ COT_THEM.DON_BAN = (COT_THEM.DON_BAN || []).concat(['PL_DINH_KEM']); // 10/12: �
   }
   return f(table, so, objs);
 }; })();
+var XUAT_BAN_CHI_KHO_ = true;
 SCHEMA = 41;
 (function(){ var f = SRV.savePhieu; SRV.savePhieu = function(p){
-  if(p && p.loainv === 'XUAT_BAN' && String(p.ghichu || '').indexOf('[Không theo phụ lục]') === 0 && !can_('PHIEU', 'Sửa').admin) throw new Error('Chỉ quản trị viên được xuất bán không theo phụ lục. Hãy chọn phụ lục hoặc đơn bán cho phiếu xuất.');
+  if(XUAT_BAN_CHI_KHO_ && p && p.loainv === 'XUAT_BAN'){ var m1_ = meNow_(); if(!(m1_.admin || m1_.vaitro === 'Thủ kho')) throw new Error('Phiếu xuất bán do Kho lập. Kinh doanh chỉ lên đơn bán, Thủ kho sẽ lập phiếu xuất khi giao hàng.'); }
+  if(p && p.loainv === 'XUAT_BAN' && String(p.ghichu || '').indexOf('[Không theo phụ lục]') === 0 && !(can_('PHIEU', 'Sửa').admin || meNow_().vaitro === 'Thủ kho')) throw new Error('Chỉ quản trị viên và thủ kho được xuất bán không theo phụ lục. Hãy chọn phụ lục hoặc đơn bán cho phiếu xuất.');
   if(p && p.loainv === 'XUAT_BAN' && !String(p.ct || '').trim() && String(p.ghichu || '').indexOf('[Không theo phụ lục]') !== 0)
     throw new Error('Phiếu xuất bán phải ghi số phụ lục. Chọn phụ lục trong danh sách hoặc gõ số phụ lục (vd PL09). Hàng mẫu, hàng tặng: tích ô "Xuất không theo phụ lục" và ghi lý do. Nếu không thấy ô này, bấm Ctrl+F5 để tải lại trang.');
   var ps = (p && p.loainv === 'XUAT_BAN') ? psTinh_(p) : [];
