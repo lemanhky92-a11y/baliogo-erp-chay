@@ -6298,7 +6298,7 @@ function vtlTinh(){const A=SX(),out=[];
 function vtlVe(){const q=(st.vtq||'').trim().toLowerCase(),f=st.vtf||'con';
  if(!(ME.admin||canSee('sx')))return '<div class="note">Báo cáo này dựa trên công thức và định mức của Sản xuất, cần quyền xem Sản xuất.</div>';
  const T=vtlTinh(),mo=T.length,chuaYc=T.filter(x=>!x.coYc).length,coCon=T.filter(x=>x.can.length),coThieu=T.filter(x=>x.thieu);
- let L=f==='thieu'?coThieu:f==='all'?T:coCon;
+ let L=f==='thieu'?coThieu:f==='all'?T:f==='mp'?T.filter(x=>x.thieu&&x.can.some(o=>Math.min(o.con,o.ton)>0.5)):coCon;
  if(q)L=L.filter(x=>(x.b.MA_LSX+' '+(x.b.SO_BON||'')+' '+(x.b.TEN_BTP||'')+' '+x.b.tps.map(t=>t.MA_HANG_TP+' '+t.TEN_TP).join(' ')+' '+x.L.map(o=>o.ma+' '+o.ten).join(' ')).toLowerCase().includes(q));
  L=L.slice().sort((a,c)=>(c.b.tt==='Đang chạy')-(a.b.tt==='Đang chạy')||String(a.b.ngay||'9999').localeCompare(String(c.b.ngay||'9999'))||String(a.b.MA_LSX).localeCompare(c.b.MA_LSX));
  const chip=(k,t,n)=>`<button class="chip" aria-pressed="${f===k}" data-vtlf="${k}">${t} <b>${n}</b></button>`;
@@ -6309,11 +6309,11 @@ function vtlVe(){const q=(st.vtq||'').trim().toLowerCase(),f=st.vtf||'con';
  const tt=b=>`<span class="pill ${b.tt==='Đang chạy'?'warn':'k'}">${esc(b.tt)}</span>`;
  const ds=L.slice(0,150).map(x=>{const b=x.b,rows_=(f==='all'?x.L:x.can).slice().sort((a,c)=>c.thieu-a.thieu||c.con-a.con);
   return `<details class="row" style="display:block;cursor:auto"><summary style="display:grid;grid-template-columns:1fr auto;gap:4px 12px;cursor:pointer;list-style:none"><div><div class="name"><span class="code">${esc(b.SO_BON||b.MA_LSX)}</span> ${esc(b.tps.length?b.tps.map(t=>t.TEN_TP||t.MA_HANG_TP).slice(0,2).join(' · '):(b.TEN_BTP||''))}</div><div class="meta">${tt(b)}<span>${esc(b.nm)}</span>${b.ngay?`<span>${dmy(b.ngay)}</span>`:''}${b.SO_KHSX?`<span>${esc(b.SO_KHSX)}</span>`:''}${b.m3?`<span>${sxF(b.m3)} m³</span>`:''}</div></div>
-   <div class="sub">${x.coYc?`${x.can.length} vật tư còn phải xuất${x.thieu?` · <b style="color:var(--bad)">${x.thieu} thiếu tồn</b>`:''}`:'<span class="meta">chưa có công thức / định mức</span>'}</div></summary>
-   ${x.coYc?`<div class="lines" style="overflow-x:auto"><table class="bct"><thead><tr><th>Vật tư</th><th>Loại</th><th class="n">Yêu cầu</th><th class="n">Đã xuất</th><th class="n">Còn phải xuất</th><th class="n">Tồn kho</th><th class="n">Thiếu tồn</th></tr></thead><tbody>${rows_.map(row).join('')||'<tr><td colspan="7" class="empty">Đã xuất đủ.</td></tr>'}</tbody></table></div>`:''}</details>`}).join('');
+   <div class="sub">${x.coYc?vtlSub(x):'<span class="meta">chưa có công thức / định mức</span>'}</div></summary>
+   ${x.coYc?`${vtlAct(x)}<div class="lines" style="overflow-x:auto"><table class="bct"><thead><tr><th>Vật tư</th><th>Loại</th><th class="n">Yêu cầu</th><th class="n">Đã xuất</th><th class="n">Còn phải xuất</th><th class="n">Tồn kho</th><th class="n">Thiếu tồn</th></tr></thead><tbody>${rows_.map(row).join('')||'<tr><td colspan="7" class="empty">Đã xuất đủ.</td></tr>'}</tbody></table></div>`:''}</details>`}).join('');
  return `<div class="hbar"><h2>Vật tư theo lệnh sản xuất <span class="hint">· ${L.length} lệnh</span></h2><div>${typeof sxLoc==='function'?'':''}</div></div>
  <div class="note" style="margin-bottom:10px">Mỗi dòng là một bồn (lệnh sản xuất) chưa hoàn thành. <b>Yêu cầu</b> tính từ công thức pha chế và định mức bao bì của thành phẩm trong bồn, <b>Đã xuất</b> là phiếu Xuất SX trừ Hoàn nhập gắn đúng lệnh, <b>Còn phải xuất</b> = Yêu cầu − Đã xuất, <b>Thiếu tồn</b> = phần còn phải xuất mà kho hiện không đủ. Bồn chưa có công thức hoặc định mức thì chưa tính được (${chuaYc} bồn).</div>
- <div class="chips" style="margin-bottom:10px">${chip('con','Còn vật tư chưa xuất',coCon.length)}${chip('thieu','Có vật tư thiếu tồn',coThieu.length)}${chip('all','Tất cả lệnh đang mở',mo)}</div>
+ <div class="chips" style="margin-bottom:10px">${chip('con','Còn vật tư chưa xuất',coCon.length)}${chip('thieu','Có vật tư thiếu tồn',coThieu.length)}${chip('mp','Xuất được một phần',T.filter(x=>x.thieu&&x.can.some(o=>Math.min(o.con,o.ton)>0.5)).length)}${chip('all','Tất cả lệnh đang mở',mo)}</div>
  <div class="tools" style="margin-bottom:10px"><input id="vtlq" type="search" value="${esc(st.vtq||'')}" placeholder="Tìm số bồn, mã thành phẩm, mã hoặc tên vật tư" style="width:100%"></div>
  <div class="list">${ds||'<div class="empty">Không có lệnh nào khớp.</div>'}</div>${L.length>150?`<div class="meta" style="margin-top:8px">Chỉ hiện 150 lệnh đầu, dùng ô tìm để lọc.</div>`:''}
  ${SV.length?`<details class="panel" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Tổng hợp theo vật tư trên mọi lệnh đang mở <span class="hint">· ${SV.length} vật tư, ${SV.filter(s=>s.thieu>0.5).length} không đủ tồn</span></summary><div style="overflow-x:auto;margin-top:8px"><table class="bct"><thead><tr><th>Vật tư</th><th>Loại</th><th class="n">Số lệnh</th><th class="n">Còn phải xuất</th><th class="n">Tồn kho</th><th class="n">Thiếu tồn</th></tr></thead><tbody>${SV.slice(0,200).map(s=>`<tr><td><span class="code">${esc(s.ma)}</span> ${esc(s.ten)}</td><td>${esc(s.loai)}</td><td class="n">${s.n}</td><td class="n"><b>${sxF(s.con)}</b> ${esc(s.dvt||'')}</td><td class="n">${sxF(s.ton)}</td><td class="n" style="${s.thieu>0.5?'color:var(--bad);font-weight:700':''}">${s.thieu>0.5?sxF(s.thieu):''}</td></tr>`).join('')}</tbody></table></div></details>`:''}`}
@@ -7126,6 +7126,56 @@ function vHnm(){const ky=NOW.slice(0,7),A=SX(),N=NS(),U=MU(),gia=typeof giaXem==
  <div class="meta" style="margin-top:8px">Bawin chưa có tồn đầu kỳ và nhân sự nên các số của Bawin đang thấp. Sẽ đầy đủ sau khi nạp dữ liệu từ file của Bawin.</div>`}
 {const g=render;render=function(){if(DB&&M&&st.mod==='sx'&&st.tab.sx==='hnm'){$('khoChips').style.display='none';mods();tabs();let h;
   try{h=!(ME.admin||canSee('sx'))?'<div class="note">Anh/chị chưa có quyền xem Sản xuất.</div>':vHnm()}catch(er){console.error(er);h=`<div class="note">Lỗi hiển thị: ${esc(er.message)}</div>`}
+  $('view').innerHTML=h;save();if(typeof sideSync==='function')sideSync();try{nmGlobDraw()}catch(e){}return}
+ return g.apply(this,arguments)}}
+
+// ===== XUẤT MỘT PHẦN (15/12/2026): bồn thiếu ít vật tư vẫn xuất trước phần có sẵn, thấy ngay phần thiếu và ngày hàng về =====
+let _vtlE=null,_vtlEk=null;
+function vtlEta(){const k=((DB.t.DON_MUA||{}).v||[]).length+':'+((DB.t.DON_MUA_GIAO||{}).v||[]).length;if(_vtlE&&_vtlEk===k)return _vtlE;_vtlEk=k;const m={};
+ MU().L.forEach(d=>{if(d.tt==='Huỷ'||d.tt==='Đã nhập kho đủ')return;d.L.forEach(l=>{if(!(l.con>0))return;const o=m[l.ma]=m[l.ma]||{so:d.so,giao:d.giao||'',con:0};o.con+=l.con;if(d.giao&&(!o.giao||d.giao<o.giao)){o.giao=d.giao;o.so=d.so}})});return _vtlE=m}
+function vtlEtaTxt(ma){const o=vtlEta()[ma];if(!o)return ' · chưa có PO mở';return o.giao?` · hàng về ${dmy(o.giao)} (${o.so})`:` · PO ${o.so} chưa có ngày hẹn`}
+function vtlSub(x){const san=x.can.filter(o=>Math.min(o.con,o.ton)>0.5),th=x.can.filter(o=>o.thieu>0.5),dax=x.L.some(o=>o.xuat>0.5);
+ const it=th.length&&th.every(o=>o.yc>0&&o.thieu/o.yc<=0.05);
+ let h=`${x.can.length} vật tư còn phải xuất`;
+ if(dax&&x.can.length)h+=` <span class="pill warn">Xuất một phần</span>`;
+ if(th.length){h+=` · <b style="color:var(--bad)">${th.length} thiếu tồn</b>`;if(san.length)h+=` · xuất ngay được ${san.length}/${x.can.length} vật tư`;
+  if(it)h+=` <span class="pill ok">Thiếu ít, nên xuất trước để sản xuất chạy</span>`;
+  h+=`<div class="meta" style="margin-top:3px">Thiếu: ${th.slice(0,3).map(o=>`${esc(o.ten)} ${sxF(o.thieu)} ${esc(o.dvt)}${vtlEtaTxt(o.ma)}`).join('; ')}${th.length>3?` và ${th.length-3} vật tư khác`:''}</div>`}
+ return h}
+function vtlAct(x){if(!x.can.length||typeof sxKhoOk!=='function'||!sxKhoOk())return '';const g={};x.can.forEach(o=>{const q=Math.min(o.con,o.ton);if(q>0.5&&o.kho)(g[o.kho]=g[o.kho]||[]).push(o)});
+ const ks=Object.keys(g);if(!ks.length)return '';
+ return `<div class="zact" style="margin:8px 0">${ks.map(k=>`<button class="btn sm" data-vtlx="${esc(x.b.MA_LSX)}" data-k="${esc(k)}">Lập phiếu xuất phần có sẵn${ks.length>1?' ('+esc(M.KHO[k]||k)+')':''} · ${g[k].length} vật tư</button>`).join('')}<span class="meta">Mở sẵn phiếu xuất với số lượng bằng mức xuất được ngay (không quá tồn), phần thiếu xuất bổ sung sau.</span></div>`}
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-vtlx]');if(!t||!M)return;e.preventDefault();e.stopPropagation();
+ const x=vtlTinh().find(z=>z.b.MA_LSX===t.dataset.vtlx);if(!x)return;const k=t.dataset.k;
+ const lines=x.can.filter(o=>o.kho===k&&Math.min(o.con,o.ton)>0.5).map(o=>({ma:o.ma,sl:Math.floor(Math.min(o.con,o.ton)*1000)/1000,gia:'',hsd:'',lsx:x.b.MA_LSX}));
+ if(!lines.length)return toast('Không có vật tư nào xuất được ngay ở kho này.',true);
+ st.mod='kho';st.tab.kho='lap';draft={lines,kho:k,lnv:'XUAT_SX',lsx:x.b.MA_LSX,ct:''};render();scrollTo(0,0);toast('Đã mở phiếu xuất '+lines.length+' vật tư có sẵn cho bồn '+(x.b.SO_BON||x.b.MA_LSX)+'. Kiểm tra số "Thực xuất" rồi bấm Lưu.')},true);
+
+// ===== KHỐI LƯỢNG TỔ TEM (15/12/2026): can cần dán theo ngày, ngày quá tải, mã dán tay =====
+{const i=TABS.sx.findIndex(x=>x[0]==='hnm');TABS.sx.splice(i>=0?i+1:TABS.sx.length,0,['tem','Khối lượng tổ tem'])}
+const TEM_TAY=/matic/i;
+function temTinh(){const A=SX(),today=NOW,tu=new Date(new Date(today).getTime()-30*864e5).toISOString().slice(0,10);
+ const ngayDan={};A.SL.forEach(x=>{if(x.chiet||x.ngay<tu||x.ngay>today)return;ngayDan[x.ngay]=(ngayDan[x.ngay]||0)+x.can});
+ const nd=Object.keys(ngayDan).length,tb=nd?Object.values(ngayDan).reduce((a,b)=>a+b,0)/nd:0;
+ const D={};
+ A.B.filter(b=>b.mo&&b.tt!=='Huỷ'&&b.tt!=='Hoàn thành'&&sxNm(b)).forEach(b=>{const dan={};b.sl.forEach(x=>{if(!x.chiet)dan[x.MA_LSX]=(dan[x.MA_LSX]||0)+x.can});
+  const daDan=Object.values(dan).reduce((a,c)=>a+c,0);let phai=0,tay=0;const tp=[];
+  b.tps.forEach(t=>{const can=t.can||0;phai+=can;const ten=(t.TEN_TP||'')+' '+((M.byMa[t.MA_HANG_TP]||{}).ten||'');if(TEM_TAY.test(ten))tay+=can;tp.push(t.MA_HANG_TP)});
+  const con=Math.max(0,phai-daDan);if(con<=0)return;const tayCon=phai?Math.round(tay*con/phai):0;
+  const k=!b.ngay?'(chưa có ngày)':b.ngay<today?'Quá hạn':b.ngay;const o=D[k]=D[k]||{k,can:0,tay:0,bon:[]};o.can+=con;o.tay+=tayCon;o.bon.push({b,con,tayCon})});
+ return {D,tb,nd}}
+function vTem(){const {D,tb,nd}=temTinh();const ks=Object.keys(D).sort((a,c)=>{const r=k=>k==='Quá hạn'?'0':k.startsWith('(')?'z':k;return r(a).localeCompare(r(c))});
+ const tot=ks.reduce((a,k)=>a+D[k].can,0),qt=ks.filter(k=>tb&&D[k].can>tb*1.3&&k!=='Quá hạn'&&!k.startsWith('(')).length;
+ const rows=ks.map(k=>{const o=D[k],r=tb?o.can/tb:0,bad=tb&&r>1.3&&k!=='Quá hạn'&&!k.startsWith('(');
+  const lab=k==='Quá hạn'||k.startsWith('(')?k:dmy(k)+' ('+['CN','T2','T3','T4','T5','T6','T7'][new Date(k).getDay()]+')';
+  return `<details class="panel" style="margin-bottom:8px"><summary style="cursor:pointer;display:flex;gap:12px;flex-wrap:wrap;align-items:center"><b style="min-width:110px">${lab}</b><span>${o.bon.length} bồn</span><span><b>${fmt(Math.round(o.can))}</b> can cần dán</span>${o.tay?`<span class="pill warn">dán tay ${fmt(o.tay)} can</span>`:''}${tb&&k!=='Quá hạn'&&!k.startsWith('(')?`<span class="pill ${bad?'bad':r>1?'warn':'ok'}">${bad?'Quá tải':r>1?'Cao':'Vừa'} · ${Math.round(r*100)}% mức trung bình</span>`:''}</summary>
+  <div style="overflow-x:auto;margin-top:8px"><table class="bct"><thead><tr><th>Bồn</th><th>Thành phẩm</th><th class="n">Can còn phải dán</th><th class="n">Trong đó dán tay</th></tr></thead><tbody>${o.bon.sort((a,c)=>c.con-a.con).map(x=>`<tr><td><span class="code">${esc(x.b.SO_BON||x.b.MA_LSX)}</span></td><td>${esc(x.b.tps.map(t=>t.TEN_TP||t.MA_HANG_TP).slice(0,2).join(' · '))}</td><td class="n">${fmt(Math.round(x.con))}</td><td class="n">${x.tayCon?fmt(x.tayCon):''}</td></tr>`).join('')}</tbody></table></div></details>`}).join('');
+ return `<div class="hbar"><h2>Khối lượng tổ tem <span class="hint">· ${fmt(Math.round(tot))} can còn phải dán</span></h2></div>
+ <div class="note" style="margin-bottom:10px">Cộng số can cần dán tem của các bồn chưa hoàn thành, nhóm theo ngày của bồn. Ngày nào vượt 130% mức dán trung bình thì báo <b>Quá tải</b> để chia việc sang ngày trước, hoặc xin thêm người. Mức trung bình lấy từ ${nd} ngày có dán tem trong 30 ngày qua: <b>${fmt(Math.round(tb))} can/ngày</b>. Mã có chữ "Matic" trong tên được tính là dán tay.</div>
+ <div class="kpis"><div class="kpi"><div class="l">Còn phải dán</div><div class="v">${fmt(Math.round(tot))}</div><div class="s">can, ${ks.reduce((a,k)=>a+D[k].bon.length,0)} bồn</div></div><div class="kpi ${qt?'alert':''}"><div class="l">Ngày quá tải</div><div class="v">${qt}</div><div class="s">ngày vượt 130% mức trung bình</div></div><div class="kpi"><div class="l">Quá hạn chưa dán</div><div class="v">${fmt(Math.round((D['Quá hạn']||{can:0}).can))}</div><div class="s">can</div></div></div>
+ ${rows||'<div class="empty">Không có bồn nào còn phải dán tem.</div>'}`}
+{const g=render;render=function(){if(DB&&M&&st.mod==='sx'&&st.tab.sx==='tem'){$('khoChips').style.display='none';mods();tabs();let h;
+  try{h=!(ME.admin||canSee('sx'))?'<div class="note">Anh/chị chưa có quyền xem Sản xuất.</div>':vTem()}catch(er){console.error(er);h=`<div class="note">Lỗi hiển thị: ${esc(er.message)}</div>`}
   $('view').innerHTML=h;save();if(typeof sideSync==='function')sideSync();try{nmGlobDraw()}catch(e){}return}
  return g.apply(this,arguments)}}
 </script></body></html>
