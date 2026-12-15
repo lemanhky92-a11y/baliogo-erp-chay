@@ -2,8 +2,8 @@ self.addEventListener('install',function(){self.skipWaiting()});
 self.addEventListener('activate',function(e){e.waitUntil(self.clients.claim())});
 self.addEventListener('push',function(e){var d={};try{d=e.data.json()}catch(x){}
  e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(function(cs){
-  return self.registration.showNotification(d.t||'Tin nhắn mới',{body:d.b||'',tag:'chat-'+(d.p||''),renotify:true,icon:'/icons/i192.png',badge:'/icons/i192.png',data:{p:d.p}})}))});
-self.addEventListener('notificationclick',function(e){e.notification.close();var p=e.notification.data&&e.notification.data.p;
+  return self.registration.showNotification(d.t||'Tin nhắn mới',{body:d.b||'',tag:'chat-'+(d.p||''),renotify:true,icon:'/icons/i192.png',badge:'/icons/i192.png',data:{p:d.p,m:d.m}})}))});
+self.addEventListener('notificationclick',function(e){e.notification.close();var dt=e.notification.data||{},p=dt.p,m=dt.m;
  e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(function(cs){
-  for(var i=0;i<cs.length;i++){if(cs[i].url.indexOf(location.origin)===0){cs[i].postMessage({chat:'mo',p:p});return cs[i].focus()}}
-  return self.clients.openWindow('/?chat='+(p||'1'))}))});
+  for(var i=0;i<cs.length;i++){if(cs[i].url.indexOf(location.origin+'/chat')===0){cs[i].postMessage({chat:'mo',p:p,t:m});return cs[i].focus()}}
+  return self.clients.openWindow('/chat?p='+(p||'')+(m?'&t='+m:''))}))});

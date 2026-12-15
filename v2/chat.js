@@ -26,7 +26,7 @@ module.exports=function(pool,R){
   let r=await pool.query("select v from chat_cfg where k='vapid'");
   if(!r.rows.length){const k=wp.generateVAPIDKeys();await pool.query("insert into chat_cfg(k,v) values('vapid',$1) on conflict do nothing",[JSON.stringify(k)]);r=await pool.query("select v from chat_cfg where k='vapid'");}
   vapid=JSON.parse(r.rows[0].v);wp.setVapidDetails('mailto:erp@erp-baliogo.com',vapid.publicKey,vapid.privateKey);}));
- async function bao(phong,me,text,tepTen,chuoi){try{
+ async function bao(phong,me,text,tepTen,chuoi,tinId){try{
   const p=(await pool.query('select loai,ten from chat_phong where id=$1',[phong])).rows[0]||{};
   const subs=(await pool.query('select s.endpoint,s.p256dh,s.auth,s.ma from chat_push s join chat_tv m on m.ma=s.ma where m.phong_id=$1 and s.ma<>$2',[phong,me.ma])).rows;
   const tx=String(text||''),lc=tx.toLowerCase(),tatca=/@(tất cả|tat ca|all|everyone)(\s|$|[.,!?])/i.test(tx);
@@ -34,8 +34,8 @@ module.exports=function(pool,R){
   const nhac=ma=>tatca||(ten[ma]&&lc.indexOf('@'+ten[ma].toLowerCase())>=0);
   const tit=p.loai==='nhom'?(p.ten+' · '+me.ten):me.ten,body=(chuoi?'↩ ':'')+(text||('[File] '+(tepTen||''))).slice(0,140);
   let lienQuan=new Set();if(chuoi){const lq=await pool.query('select tu from chat_tin where id=$1 union select tu from chat_tin where chuoi=$1',[chuoi]);lq.rows.forEach(x=>lienQuan.add(x.tu))}
-  const pl3=JSON.stringify({t:'💬 '+me.ten+' đã trả lời trong chuỗi của bạn'+(p.loai==='nhom'?' · '+p.ten:''),b:(text||('[File] '+(tepTen||''))).slice(0,140),p:phong});
-  const pl1=JSON.stringify({t:tit,b:body,p:phong}),pl2=JSON.stringify({t:'📣 '+me.ten+' đã nhắc đến bạn'+(p.loai==='nhom'?' trong '+p.ten:''),b:body,p:phong});
+  const pl3=JSON.stringify({t:'💬 '+me.ten+' đã trả lời trong chuỗi của bạn'+(p.loai==='nhom'?' · '+p.ten:''),b:(text||('[File] '+(tepTen||''))).slice(0,140),p:phong,m:tinId||0});
+  const pl1=JSON.stringify({t:tit,b:body,p:phong,m:tinId||0}),pl2=JSON.stringify({t:'📣 '+me.ten+' đã nhắc đến bạn'+(p.loai==='nhom'?' trong '+p.ten:''),b:body,p:phong,m:tinId||0});
   await Promise.all(subs.map(x=>wp.sendNotification({endpoint:x.endpoint,keys:{p256dh:x.p256dh,auth:x.auth}},nhac(x.ma)?pl2:(lienQuan.has(x.ma)?pl3:pl1),{TTL:3600}).catch(e=>{if(e.statusCode===404||e.statusCode===410)return pool.query('delete from chat_push where endpoint=$1',[x.endpoint])})));
  }catch(e){console.error('push',e.message)}}
  const nv=()=>{const s=R.sheets.get('NHAN_VIEN');if(!s)return[];const h=s.data[0],i=n=>h.indexOf(n);
@@ -122,7 +122,7 @@ module.exports=function(pool,R){
    const lkx=b.lk&&b.lk.x?String(b.lk.x).slice(0,200):'';
    if(!text&&!tid&&!lkx)throw new Error('Tin nhắn trống.');
    const r=await q('insert into chat_tin(phong_id,tu,tu_ten,noi_dung,ref,tep_id,tep_ten,tep_loai,tra_loi,chuoi,lk,lk_tieu,lk_loai,lk_tom) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning id',[b.phong,me.ma,me.ten,text,ref||null,tid,tn,tl,b.tra_loi?Number(b.tra_loi):null,b.chuoi?Number(b.chuoi):null,lkx||null,lkx?String(b.lk.tieu||'').slice(0,300):null,lkx?String(b.lk.loai||'').slice(0,60):null,lkx?String(b.lk.tom||'').slice(0,900):null]);
-   await pool.query('update chat_tv set doc_den=greatest(doc_den,$3) where phong_id=$1 and ma=$2',[b.phong,me.ma,r[0].id]);bao(b.phong,me,text||(lkx?'📄 '+String(b.lk.tieu||'phiếu').slice(0,100):''),tn,b.chuoi);return{id:r[0].id};},
+   await pool.query('update chat_tv set doc_den=greatest(doc_den,$3) where phong_id=$1 and ma=$2',[b.phong,me.ma,r[0].id]);bao(b.phong,me,text||(lkx?'📄 '+String(b.lk.tieu||'phiếu').slice(0,100):''),tn,b.chuoi,r[0].id);return{id:r[0].id};},
   async 'ava-dat'(me,b){let ma=me.ma;if(b.phong){await lamThanhVien(b.phong,me);ma='g'+Number(b.phong)}const buf=Buffer.from(String(b.b64||''),'base64');if(!buf.length||buf.length>300e3)throw new Error('Ảnh quá lớn (tối đa 300 KB sau khi thu nhỏ).');
    await pool.query('insert into chat_ava(ma,loai,du_lieu,v) values($1,$2,$3,$4) on conflict(ma) do update set loai=excluded.loai,du_lieu=excluded.du_lieu,v=excluded.v',[ma,String(b.loai||'image/jpeg').slice(0,40),buf,Date.now()]);return{ok:true};},
   async 'ava-xoa'(me,b){let ma=me.ma;if(b.phong){await lamThanhVien(b.phong,me);ma='g'+Number(b.phong)}await pool.query('delete from chat_ava where ma=$1',[ma]);return{ok:true};},
