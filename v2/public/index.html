@@ -7201,7 +7201,7 @@ function pdItems(){
  duyetRows().forEach(r=>{
   const loai=r.LOAI,id=r.DOI_TUONG,tt=r.TRANG_THAI,gui=String(r.NGUOI_GUI||'').split(' · ')[0];
   const steps=[{ten:'Gửi',nguoi:gui,kq:['Đã gửi','ok'],nx:'',luc:r.LUC_GUI||''}];
-  if(r.TP_DUYET||tt===DTT.TP||String(r.TRA_LAI_BUOC||'')==='TP')steps.push({ten:'TRƯỞNG PHÒNG',nguoi:ten1(r.TP_DUYET)||'Trưởng phòng '+(r.MA_PB||''),kq:kq(r.TP_DUYET,tt===DTT.TP),nx:ykBy(r,ten1(r.TP_DUYET)),luc:r.TP_LUC||''});
+  if(r.TP_DUYET||tt===DTT.TP||String(r.TRA_LAI_BUOC||'')==='TP')steps.push({ten:'TRƯỞNG PHÒNG',nguoi:ten1(r.TP_DUYET)||'Trưởng phòng '+((rows('DM_PHONG_BAN').find(p=>String(p.MA_PB)===String(r.MA_PB))||{}).TEN_PB||r.MA_PB||''),kq:kq(r.TP_DUYET,tt===DTT.TP),nx:ykBy(r,ten1(r.TP_DUYET)),luc:r.TP_LUC||''});
   steps.push({ten:'BAN GIÁM ĐỐC',nguoi:ten1(r.GD_DUYET)||'Ban giám đốc',kq:kq(r.GD_DUYET,tt===DTT.GD),nx:ykBy(r,ten1(r.GD_DUYET)),luc:r.GD_LUC||''});
   const todo=laApprover(r)||laNguoiXemLai(r),daLam=[r.TP_DUYET,r.GD_DUYET].some(v=>v&&ten1(v)===ME.ten);
   L.push({key:'dt:'+r.ID,src:'dt',r,loai,id,tt,title:r.TIEU_DE||(DLOAI[loai]||loai)+' '+id,loaiTen:DLOAI[loai]||loai,nguoi:gui,pb:(rows('DM_PHONG_BAN').find(p=>String(p.MA_PB)===String(r.MA_PB))||{}).TEN_PB||r.MA_PB||'',luc:r.LUC_GUI||'',lucCuoi:r.GD_LUC||r.TP_LUC||r.LUC_GUI||'',steps,todo,done:daLam&&!todo,sent:(me&&String(r.MA_NV_GUI)===me)||gui===ME.ten});
