@@ -279,4 +279,12 @@ window.addEventListener('message',function(e){var d=e.data||{};if(d.chat==='back
 $('dlg').onclick=function(e){if(e.target===this)dong()};
 if(!T){document.body.innerHTML='<p style="padding:20px">Bạn cần đăng nhập ERP trước. <a href="/" target="_top">Mở ERP</a></p>'}
 else api('toi').then(function(j){me=j;ava0();api('nguoi').then(function(x){ng=x;dsv()}).catch(function(){});return napAva().then(napDs)}).then(function(){setInterval(function(){napAva()},60000);(function(){var tk=0,an=function(){return document.hidden||(window.frameElement&&!window.frameElement.offsetParent)};setInterval(function(){tk++;if(an()){if(tk%6===0){tai();napDs()}return}tai();if(tk%3===0)napDs();if(gocId)taiChuoi()},3500)})()}).catch(function(e){document.body.innerHTML='<p style="padding:20px">'+esc(e.message)+' <a href="/" target="_top">Mở ERP để đăng nhập</a></p>'});
+
+// danh sách thành viên nhóm: bấm vào "N thành viên" ở đầu cuộc trò chuyện; quản trị viên hoặc người tạo nhóm xoá được thành viên
+$('ts').style.cursor='pointer';$('ts').title='Xem danh sách thành viên';
+$('ts').onclick=function(){if(!cur||cur.loai!=='nhom')return;var id=cur.id;api('tv-ql',{phong:id}).then(function(j){
+ var rows=j.ds.map(function(x){return '<div style="display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid #eee">'+av(x.ten,'dm',1,x.ma)+'<span style="flex:1">'+esc(x.ten)+' <small style="color:#8f959e">'+esc(x.pb)+(x.ma===j.chu?' · người tạo nhóm':'')+(x.ma===j.toi?' · bạn':'')+'</small></span>'+((j.xoa&&x.ma!==j.toi)?'<button class="bx" data-xtv="'+esc(x.ma)+'" style="color:#E2231F">Xoá</button>':'')+(x.ma===j.toi?'<button class="bx" data-xtv="'+esc(x.ma)+'" style="color:#E2231F">Rời nhóm</button>':'')+'</div>'}).join('');
+ dang('<b style="font-size:16px">Thành viên · '+esc(j.ten||'')+' ('+j.ds.length+')</b><div style="max-height:56vh;overflow:auto;margin-top:8px">'+rows+'</div><p style="text-align:right"><button class="bx" id="hu">Đóng</button></p>');
+ $('hu').onclick=dong;
+ [].forEach.call($('dl').querySelectorAll('[data-xtv]'),function(b){b.onclick=function(){var ma=this.dataset.xtv,ten=(j.ds.filter(function(x){return x.ma===ma})[0]||{}).ten||ma,tuRoi=ma===j.toi;if(!confirm((tuRoi?'Rời khỏi nhóm ':'Xoá '+ten+' khỏi nhóm ')+(j.ten||'')+'?'))return;api('xoa-tv',{phong:id,ma:ma}).then(function(){tvPh=0;tvDs=[];dong();if(tuRoi){cur=null;return napDs()}return tai()}).catch(loi)}})}).catch(loi)};
 </script></body></html>

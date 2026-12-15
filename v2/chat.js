@@ -52,6 +52,12 @@ module.exports=function(pool,R){
  const H={
   async toi(me){return me;},
   async nguoi(me){return nv().filter(x=>x.ma!==me.ma);},
+  async 'tv-ql'(me,b){await lamThanhVien(b.phong,me);const p=(await q('select loai,ten,tao_boi from chat_phong where id=$1',[b.phong]))[0];if(!p||p.loai!=='nhom')throw new Error('Chỉ nhóm mới có danh sách thành viên.');
+   const r=(await q('select ma from chat_tv where phong_id=$1',[b.phong])).map(x=>x.ma),n=Object.fromEntries(nv().map(x=>[x.ma,x]));
+   return{ten:p.ten,chu:p.tao_boi,xoa:!!(me.admin||p.tao_boi===me.ma),toi:me.ma,ds:r.map(m=>({ma:m,ten:(n[m]||{}).ten||m,pb:(n[m]||{}).pb||''})).sort((x,y)=>String(x.ten).localeCompare(String(y.ten),'vi'))};},
+  async 'xoa-tv'(me,b){await lamThanhVien(b.phong,me);const p=(await q('select loai,tao_boi from chat_phong where id=$1',[b.phong]))[0];if(!p||p.loai!=='nhom')throw new Error('Chỉ xoá được thành viên của nhóm.');
+   const tuRoi=String(b.ma)===me.ma;if(!tuRoi&&!me.admin&&p.tao_boi!==me.ma)throw new Error('Chỉ quản trị viên hoặc người tạo nhóm mới xoá được thành viên.');
+   await pool.query('delete from chat_tv where phong_id=$1 and ma=$2',[b.phong,String(b.ma)]);return{ok:true};},
   async 'tv-ds'(me,b){const r=(await pool.query('select ma from chat_tv where phong_id=$1',[b.phong])).rows.map(x=>x.ma);if(r.indexOf(me.ma)<0)throw new Error('Bạn không ở trong nhóm này.');return nv().filter(x=>r.indexOf(x.ma)>=0);},
   async phong(me){
    const ten=Object.fromEntries(nv().map(x=>[x.ma,x.ten]));
