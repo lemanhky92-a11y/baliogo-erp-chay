@@ -3858,7 +3858,7 @@ COT_THEM.DON_BAN = (COT_THEM.DON_BAN || []).concat(['PL_DINH_KEM']); // 10/12: �
 (function(){ var f = SRV.luuNhom; SRV.luuNhom = function(table, so, objs){
   if(table === 'DON_BAN' && objs && objs.length){
     var T = read_('DON_BAN', tz_()), j = T.h.indexOf('SO_DON'), moi = !T.v.some(function(r){ return String(r[j]) === String(so); });
-    if(moi && !objs.some(function(o){ return String(o.SO_PL || o.PL_DINH_KEM || '').trim(); })) throw new Error('Đơn bán mới phải gắn số phụ lục (vd PL09). Nhập số phụ lục rồi lưu lại.');
+    if(DB_PL_BAT_BUOC_ && moi && !objs.some(function(o){ return String(o.SO_PL || o.PL_DINH_KEM || '').trim(); })) throw new Error('Đơn bán mới phải gắn số phụ lục (vd PL09). Nhập số phụ lục rồi lưu lại.');
   }
   return f(table, so, objs);
 }; })();
@@ -3883,7 +3883,8 @@ COT_THEM.PHIEU = (COT_THEM.PHIEU || []).concat(['NHA_MAY']); COT_THEM.TON_DAU = 
 COT_THEM.NHAN_VIEN = (COT_THEM.NHAN_VIEN || []).concat(['NHA_MAY']); // 14/12: nhân viên thuộc nhà máy Bali hoặc Bawin (trống = Bali)
 COT_THEM.NGUOI_DUNG = (COT_THEM.NGUOI_DUNG || []).concat(['NHA_MAY']); // 14/12: người dùng chỉ thuộc 1 nhà máy (trống = cả hai)
 (function(){ var f = SRV.savePhieu; SRV.savePhieu = function(p){ var me = meNow_(); if(me && me.nm && p){ if(p.nm && p.nm !== me.nm) throw new Error('Tài khoản này chỉ được lập phiếu cho nhà máy ' + me.nm + '.'); p.nm = me.nm; } return f.apply(this, arguments); }; })();
-var SX_PL_BAT_BUOC_ = false; // 15/12: anh Kỳ tạm bỏ bắt buộc phụ lục khi Sản xuất lên bồn mới; đặt true để bật lại
+var SX_PL_BAT_BUOC_ = true; // Sản xuất lên bồn mới bắt buộc phụ lục
+var DB_PL_BAT_BUOC_ = false; // 15/12: anh Kỳ tạm bỏ bắt buộc phụ lục khi Kinh doanh lên đơn bán; đặt true để bật lại
 SCHEMA = 45;
 function psTinh_(p){
   var ct = String(p.ct || '').trim().toUpperCase(); if(!ct) return [];
