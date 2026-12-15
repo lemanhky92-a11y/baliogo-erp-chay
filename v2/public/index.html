@@ -7182,5 +7182,5 @@ function vTem(){const {D,tb,nd}=temTinh();const ks=Object.keys(D).sort((a,c)=>{c
  return g.apply(this,arguments)}}
 
 document.addEventListener('input',e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains('bs'))return;const tr=t.closest('tr[data-bl]');if(!tr)return;const m=tr.querySelector('.bm'),it=m&&M.byMa[m.value.trim()],q=tr.querySelector('.bqd');if(q)q.textContent=it&&qdLe(it)&&+t.value>0?'= '+qdText(it,+t.value):''});
-</script><style>table.tkt thead tr:first-child th:nth-child(3),table.tkt thead tr:first-child th:nth-child(n+5):nth-child(-n+9),table.tkt tbody tr td:nth-child(3),table.tkt tbody tr td:nth-child(n+5):nth-child(-n+9){display:none}</style>
+</script><style>table.tkt thead tr:first-child th:nth-child(3),table.tkt tbody tr td:nth-child(3){display:none}table.tkt tbody tr:not(.tkg) td:nth-child(n+5):nth-child(-n+9){font-size:0;color:transparent}</style>
 </body></html>
