@@ -2391,7 +2391,7 @@ SRV.sxLuuKH = function(o){
     o.bons.forEach(function(b){
       var k = sxMaBon_(nm, b.so, o.ngay), tps = (b.tps || []).filter(function(t){ return t.tp; }); if(!tps.length) throw new Error('Bồn ' + k.so + ' chưa có thành phẩm.');
       if(b.moi && co[k.ma] != null) throw new Error('Bồn ' + k.so + ' đã có trong hệ thống. Đổi số bồn khác.');
-      if(b.moi && tps.some(function(t){ return !String(t.pl || '').trim(); })) throw new Error('Bồn ' + k.so + ': mỗi thành phẩm của lệnh sản xuất mới phải ghi số phụ lục.');
+      if(SX_PL_BAT_BUOC_ && b.moi && tps.some(function(t){ return !String(t.pl || '').trim(); })) throw new Error('Bồn ' + k.so + ': mỗi thành phẩm của lệnh sản xuất mới phải ghi số phụ lục.');
       var tong = 0; tps.forEach(function(t){ t.can = Number(t.can) || (Number(t.thung) || 0) * (Number(t.ct) || 1); tong += t.can; });
       var row = {MA_LSX:k.ma, NHA_MAY:nm, MA_KHSX:mKH ? (k.ma.slice(0, 4) + '-KH' + ('0' + mKH[1]).slice(-2)) : '', NGAY:o.ngay, MA_HANG_TP:tps[0].tp, SL_KE_HOACH:tong, BON:b.bon || '', SO_BON:k.so, SO_KHSX:soKH, MA_BTP:String(b.btp || '').toUpperCase(), TEN_BTP:b.tenBtp || '', M3:Number(b.m3) || '', GIO_GIAO_BTP:b.gio || ''};
       var i = co[k.ma];
@@ -3883,6 +3883,7 @@ COT_THEM.PHIEU = (COT_THEM.PHIEU || []).concat(['NHA_MAY']); COT_THEM.TON_DAU = 
 COT_THEM.NHAN_VIEN = (COT_THEM.NHAN_VIEN || []).concat(['NHA_MAY']); // 14/12: nhân viên thuộc nhà máy Bali hoặc Bawin (trống = Bali)
 COT_THEM.NGUOI_DUNG = (COT_THEM.NGUOI_DUNG || []).concat(['NHA_MAY']); // 14/12: người dùng chỉ thuộc 1 nhà máy (trống = cả hai)
 (function(){ var f = SRV.savePhieu; SRV.savePhieu = function(p){ var me = meNow_(); if(me && me.nm && p){ if(p.nm && p.nm !== me.nm) throw new Error('Tài khoản này chỉ được lập phiếu cho nhà máy ' + me.nm + '.'); p.nm = me.nm; } return f.apply(this, arguments); }; })();
+var SX_PL_BAT_BUOC_ = false; // 15/12: anh Kỳ tạm bỏ bắt buộc phụ lục khi Sản xuất lên bồn mới; đặt true để bật lại
 SCHEMA = 45;
 function psTinh_(p){
   var ct = String(p.ct || '').trim().toUpperCase(); if(!ct) return [];

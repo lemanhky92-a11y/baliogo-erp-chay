@@ -4886,7 +4886,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest&&e.target.c
  if(ds.sxktx){sxKhDoc();const [i,j]=ds.sxktx.split(':');sxkh.bons[+i].tps.splice(+j,1);return sxKhVe()}
  if(ds.sxkbx){sxKhDoc();sxkh.bons.splice(+ds.sxkbx,1);return sxKhVe()}
  if(ds.sxkbt){sxKhDoc();sxkh.act='new';sxkh.bons.unshift({moi:true,so:sxSoBonTiep(sxkh.nm,sxkh.ngay),bon:'',btp:'',tenBtp:'',m3:'',gio:'12h00',tps:[{tp:'',thung:'',can:'',giao:''}]});sxkh._top=1;return sxKhVe()}
- if(ds.sxkluu){sxKhDoc();const k=sxkh;for(const b of k.bons){if(!b.so)return toast('Thiếu số bồn.',true);if(!b.tps.some(x=>x.tp))return toast('Bồn '+b.so+' chưa có thành phẩm.',true);const sai=b.tps.find(x=>x.tp&&!M.byMa[x.tp]);if(sai)return toast('Mã thành phẩm '+sai.tp+' chưa có trong danh mục hàng.',true);const thieuPl=b.tps.find(x=>x.tp&&!x.pl);if(thieuPl&&b.moi)return toast('Bồn '+b.so+': thành phẩm '+thieuPl.tp+' chưa ghi số phụ lục. Lệnh sản xuất mới phải gắn phụ lục.',true)}
+ if(ds.sxkluu){sxKhDoc();const k=sxkh;for(const b of k.bons){if(!b.so)return toast('Thiếu số bồn.',true);if(!b.tps.some(x=>x.tp))return toast('Bồn '+b.so+' chưa có thành phẩm.',true);const sai=b.tps.find(x=>x.tp&&!M.byMa[x.tp]);if(sai)return toast('Mã thành phẩm '+sai.tp+' chưa có trong danh mục hàng.',true);const thieuPl=b.tps.find(x=>x.tp&&!x.pl);if(thieuPl&&b.moi&&SX_PL_BAT_BUOC)return toast('Bồn '+b.so+': thành phẩm '+thieuPl.tp+' chưa ghi số phụ lục. Lệnh sản xuất mới phải gắn phụ lục.',true)}
   const r=await sxChay(t,RUN('sxLuuKH',{nm:k.nm,ngay:k.ngay,soKH:k.soKH,bons:k.bons.map(b=>({moi:!!b.moi,so:b.so,bon:b.bon,btp:b.btp,tenBtp:b.tenBtp,m3:b.m3,gio:b.gio,tps:b.tps.filter(x=>x.tp).map(x=>({tp:x.tp,ten:x.ten,qc:x.qc,ct:x.ct,lit:x.lit,thung:x.thung,can:x.can,giao:x.giao,pl:x.pl||''}))}))}),'Đã lưu kế hoạch sản xuất.');
   if(r){st.sxky=sxKyBon(r.ds[0])||st.sxky;sxkh=null;closeSheet();render()}return}
  // sản lượng
@@ -7089,6 +7089,7 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
  st.pbpc=a+w>0?String(Math.round(w/(a+w)*100)):'50';render()},true);
 
 // ===== Bước 5 (14/12): chọn nhà máy ở đầu trang, người dùng khoá theo nhà máy, Tổng quan hai nhà máy =====
+const SX_PL_BAT_BUOC=false; // 15/12: tạm bỏ bắt buộc phụ lục khi lên bồn mới
 const NM_MAP={ALL:{mnm:'ALL',sxnm:''},Bali:{mnm:'NM1',sxnm:'Bali'},Bawin:{mnm:'NM2',sxnm:'Bawin'}};
 function nmApply(k){st.nm=k;const m=NM_MAP[k]||NM_MAP.ALL;st.mnm=m.mnm;st.sxnm=m.sxnm}
 function nmGlobDraw(){if(!ME)return;let d=$('nmglob');if(!d){d=document.createElement('div');d.id='nmglob';d.className='chips';d.setAttribute('role','group');d.setAttribute('aria-label','Chọn nhà máy');d.style.cssText='margin:6px 0 2px';$('khoChips').insertAdjacentElement('beforebegin',d)}
