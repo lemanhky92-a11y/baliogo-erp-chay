@@ -11,7 +11,11 @@ Object.assign(BANG_MOI, {
   SX_CONG_THUC: ['ID','MA_BTP','STT','MA_HC','TEN_GOI','TY_LE','GHI_CHU'],
   SX_YEU_CAU: ['ID','NHA_MAY','NGAY','SO_YC','KHACH','MA_HANG_TP','SL_THUNG','SL_CAN','NGAY_GIAO','TRANG_THAI','GHI_CHU','NGUON']
 });
-COT_THEM.LENH_SX = ['NHA_MAY','SO_BON','SO_KHSX','MA_BTP','TEN_BTP','M3','GIO_GIAO_BTP'];
+COT_THEM.LENH_SX = ['NHA_MAY','SO_BON','SO_KHSX','MA_BTP','TEN_BTP','M3','GIO_GIAO_BTP','CT_CHOT'];
+// CT_CHOT = bản chụp công thức BTP (JSON) tại thời điểm lập bồn hoặc trước khi sửa công thức; bồn đọc bản chụp này, không đọc công thức hiện tại.
+function sxCtChot_(ma){ var C = sxDoc_('SX_CONG_THUC'), iM = C.h.indexOf('MA_BTP'), o = [];
+  C.v.forEach(function(r){ if(String(r[iM]) === ma) o.push({STT:r[C.h.indexOf('STT')], MA_HC:r[C.h.indexOf('MA_HC')], TEN_GOI:r[C.h.indexOf('TEN_GOI')], TY_LE:r[C.h.indexOf('TY_LE')], GHI_CHU:r[C.h.indexOf('GHI_CHU')]}); });
+  return o.length ? JSON.stringify(o) : ''; }
 ['LSX_TP','SX_SAN_LUONG','SX_BTP','SX_CONG_THUC','SX_YEU_CAU'].forEach(function(n){ MOD_OF[n] = 'sx'; if(TABLES.indexOf(n) < 0) TABLES.push(n); });
 if(SCHEMA < 15) SCHEMA = 15; // không hạ SCHEMA đã đặt ở srv.js
 function sxDoc_(n){ var ss = ss_(), sh = ss.getSheetByName(n); if(!sh) throw new Error('Chưa có bảng ' + n + '. Tải lại trang để hệ thống tự nâng cấp.'); var v = sh.getDataRange().getValues(); return {sh:sh, h:v[0], v:v.slice(1).filter(function(r){ return r.join('') !== ''; })}; }
@@ -101,6 +105,8 @@ SRV.sxLuuKH = function(o){
       var tong = 0; tps.forEach(function(t){ t.can = Number(t.can) || (Number(t.thung) || 0) * (Number(t.ct) || 1); tong += t.can; });
       var row = {MA_LSX:k.ma, NHA_MAY:nm, MA_KHSX:mKH ? (k.ma.slice(0, 4) + '-KH' + ('0' + mKH[1]).slice(-2)) : '', NGAY:o.ngay, MA_HANG_TP:tps[0].tp, SL_KE_HOACH:tong, BON:b.bon || '', SO_BON:k.so, SO_KHSX:soKH, MA_BTP:String(b.btp || '').toUpperCase(), TEN_BTP:b.tenBtp || '', M3:Number(b.m3) || '', GIO_GIAO_BTP:b.gio || ''};
       var i = co[k.ma];
+      var iBt = L.h.indexOf('MA_BTP'), iCh = L.h.indexOf('CT_CHOT');
+      if(i == null || (iBt >= 0 && String(L.v[i][iBt]) !== row.MA_BTP) || (iCh >= 0 && !L.v[i][iCh])) row.CT_CHOT = row.MA_BTP ? sxCtChot_(row.MA_BTP) : '';
       if(i == null){ row.TRANG_THAI = 'Kế hoạch'; L.v.push(rowOut_(L.h, row, null)); co[k.ma] = L.v.length - 1; } else L.v[i] = rowOut_(L.h, row, L.v[i]);
       T.v = T.v.filter(function(r){ return String(r[1]) !== k.ma; });
       tps.forEach(function(t, j){ T.v.push(rowOut_(T.h, {ID:k.ma + ':' + (j+1), MA_LSX:k.ma, MA_HANG_TP:t.tp, MA_TP_SX:t.tp, TEN_TP:t.ten || '', QUY_CACH:t.qc || '', CAN_THUNG:Number(t.ct) || '', LIT_CAN:Number(t.lit) || '', SL_THUNG_KH:Number(t.thung) || 0, SL_CAN_KH:t.can, GIAO_TP:t.giao || '', SO_PL:String(t.pl || '').trim().toUpperCase()}, null)); });
@@ -148,9 +154,13 @@ SRV.sxLuuCT = function(btp, lines){
     var B = sxDoc_('SX_BTP'), C = sxDoc_('SX_CONG_THUC'), i = -1; B.v.forEach(function(r, k){ if(String(r[0]) === ma) i = k; });
     btp.MA_BTP = ma; btp.CAP_NHAT = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
     if(i < 0) B.v.push(rowOut_(B.h, btp, null)); else B.v[i] = rowOut_(B.h, btp, B.v[i]);
+    // chốt công thức cũ vào các bồn chưa có bản chụp, để sửa công thức không làm đổi bồn đã lập
+    var LS = sxDoc_('LENH_SX'), jB = LS.h.indexOf('MA_BTP'), jC = LS.h.indexOf('CT_CHOT'), cu = sxCtChot_(ma), chot = 0;
+    if(cu && jB >= 0 && jC >= 0) LS.v.forEach(function(r){ if(String(r[jB]) === ma && !r[jC]){ r[jC] = cu; chot++; } });
+    if(chot) sxGhi_(LS, LS.v);
     C.v = C.v.filter(function(r){ return String(r[1]) !== ma; });
     lines.forEach(function(l, k){ C.v.push(rowOut_(C.h, {ID:ma + '-' + ('0' + (k+1)).slice(-2), MA_BTP:ma, STT:k+1, MA_HC:String(l.MA_HC).toUpperCase(), TEN_GOI:l.TEN_GOI || '', TY_LE:Number(l.TY_LE), GHI_CHU:l.GHI_CHU || ''}, null)); });
     sxGhi_(B, B.v); sxGhi_(C, C.v); bust_();
-    return sxOut_(['SX_BTP','SX_CONG_THUC']);
+    return sxOut_(['SX_BTP','SX_CONG_THUC','LENH_SX']);
   } finally { lock.releaseLock(); }
 };

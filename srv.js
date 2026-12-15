@@ -3887,7 +3887,7 @@ COT_THEM.NGUOI_DUNG = (COT_THEM.NGUOI_DUNG || []).concat(['NHA_MAY']); // 14/12:
 (function(){ var f = SRV.savePhieu; SRV.savePhieu = function(p){ var me = meNow_(); if(me && me.nm && p){ if(p.nm && p.nm !== me.nm) throw new Error('Tài khoản này chỉ được lập phiếu cho nhà máy ' + me.nm + '.'); p.nm = me.nm; } return f.apply(this, arguments); }; })();
 var SX_PL_BAT_BUOC_ = true; // Sản xuất lên bồn mới bắt buộc phụ lục
 var DB_PL_BAT_BUOC_ = false; // 15/12: anh Kỳ tạm bỏ bắt buộc phụ lục khi Kinh doanh lên đơn bán; đặt true để bật lại
-SCHEMA = 45;
+SCHEMA = 46;
 function psTinh_(p){
   var ct = String(p.ct || '').trim().toUpperCase(); if(!ct) return [];
   var tz = tz_(), db = read_('DON_BAN', tz), D = db.h, iS = D.indexOf('SO_DON'), iM = D.indexOf('MA_HANG'), iL = D.indexOf('SL'), iV = D.indexOf('NHOM_DONG'), co = false, don = {};
