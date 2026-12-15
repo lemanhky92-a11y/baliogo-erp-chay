@@ -3220,7 +3220,7 @@ const _sheetPhieuCu=sheetPhieu;
 sheetPhieu=function(id){_sheetPhieuCu(id);const b=document.querySelector('#sheetHost button[onclick]');if(b)b.outerHTML=`<button class="btn" data-in="bl" data-id="${esc(id)}">🖨 In phiếu lương</button>`;ganNutChiaSe()};
 
 // ---------- nút Chia sẻ tự gắn cạnh mọi nút In ----------
-function ganNutChiaSe(){document.querySelectorAll('[data-in]').forEach(b=>{const n=b.nextElementSibling;if(n&&n.dataset&&n.dataset.share!==undefined)return;
+function ganNutChiaSe(){document.querySelectorAll('[data-in]').forEach(b=>{if(b.classList.contains('pdfile'))return;const n=b.nextElementSibling;if(n&&n.dataset&&n.dataset.share!==undefined)return;
  b.insertAdjacentHTML('afterend',`<button type="button" class="${b.className||'btn ghost sm'}" data-share="${esc(b.dataset.in)}" data-id="${esc(b.dataset.id||'')}" ${b.getAttribute('style')?`style="${esc(b.getAttribute('style'))}"`:''}>📤 Chia sẻ</button>`)})}
 let _gnc=0;const _gncO=new MutationObserver(()=>{if(_gnc)return;_gnc=requestAnimationFrame(()=>{_gnc=0;_gncO.disconnect();try{ganNutChiaSe()}finally{_gncO.observe(document.body,{childList:true,subtree:true})}})});_gncO.observe(document.body,{childList:true,subtree:true});
 function noiDungPhieu(o){const t=[];(o.info||[]).filter(x=>x[1]!==''&&x[1]!=null).forEach(([l,v])=>t.push(l+': '+v));
@@ -3827,6 +3827,7 @@ function duyetControls(loai,id){
 function ganNutDuyet(){
  if(!M||!ME)return;
  document.querySelectorAll('[data-in]').forEach(b=>{
+  if(b.classList.contains('pdfile'))return;
   const loai=duyetLoaiOf(b);if(!loai)return;const id=b.dataset.id;if(!id)return;
   let anchor=b;const nx=b.nextElementSibling;if(nx&&nx.dataset&&nx.dataset.share!==undefined)anchor=nx;
   const key=loai+':'+id,tt=(duyetRow(loai,id)||{}).TRANG_THAI||'Nháp';
@@ -7272,7 +7273,7 @@ document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('[d
 })();
 </script><style>
 .pdwrap{margin:-4px}.pdtop{display:flex;gap:22px;border-bottom:1px solid var(--line);padding:0 6px;margin-bottom:10px}.pdtop button{background:none;border:0;padding:10px 2px;font-size:15px;color:var(--ink);cursor:pointer;border-bottom:2px solid transparent}.pdtop button.on{color:#E2231F;border-bottom-color:#E2231F;font-weight:600}
-.pdmain{display:grid;grid-template-columns:340px 1fr;gap:12px;min-height:70vh}@media(max-width:900px){.pdmain{grid-template-columns:1fr}}
+.pdmain{display:grid;grid-template-columns:minmax(300px,340px) 1fr;gap:12px;min-height:70vh}@media(max-width:900px){.pdmain{grid-template-columns:1fr}}
 .pdl{background:var(--card);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;overflow:hidden}.pdsr{display:flex;gap:6px;padding:8px;border-bottom:1px solid var(--line)}.pdsr input{flex:1;min-width:0}.pdlb{display:grid;grid-template-columns:120px 1fr;min-height:0;flex:1}@media(max-width:900px){.pdlb{grid-template-columns:1fr}}
 .pdgs{border-right:1px solid var(--line);padding:6px}.pdg{display:flex;justify-content:space-between;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px}.pdg.on{background:#FDE7C2;color:#E2231F;font-weight:600}.pdg.dis{opacity:.45;cursor:default}.pdg b{font-weight:600}
 .pdlist{overflow:auto;max-height:72vh;padding:8px;display:flex;flex-direction:column;gap:8px}.pdc{border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;background:var(--card)}.pdc.on{border-color:#F7A01A;box-shadow:0 0 0 1px #F7A01A}.pdt{font-weight:600;color:var(--ink);margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pdm{font-size:13px;color:var(--ink)}.pdm span{color:var(--mut)}.pdf{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--mut)}.pdf i{margin-left:auto;font-style:normal;color:#F7A01A}.pda{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#F7A01A;color:#fff;font-size:11px;flex:none}
