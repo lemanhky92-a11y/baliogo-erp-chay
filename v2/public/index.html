@@ -4807,7 +4807,7 @@ function vSxKQ(){const R=sxKQ(),ky=sxKy(),T={kt:0,kc:0,kl:0,th:0,cn:0,lit:0,dv:0
  ${R.slice(0,lim).map(r=>{const b=r.b,t=r.t||{},ch=r.lit+r.dv-r.khLit;return `<tr data-sxbon="${esc(b.MA_LSX)}" style="cursor:pointer"><td>${dmy(r.ngay)}</td><td>${r.i?'':esc((b.SO_KHSX||'').replace('KHSX ',''))}</td><td>${r.i?'':`<span class="code">${esc(sxSo(b))}</span>`}</td><td>${r.i?'':esc(b.BON||'')}</td><td class="n">${r.i?'':sxF(b.m3)}</td><td><span class="code">${esc(t.MA_HANG_TP||'')}</span> ${esc(t.TEN_TP||'')}</td><td class="n">${sxF(t.thung)}</td><td class="n">${sxF(t.can)}</td><td class="n">${sxF(r.khLit)}</td><td class="n">${r.cn?sxF(r.th):''}</td><td class="n">${r.cn?sxF(r.cn):''}</td><td class="n">${r.cn?sxF(r.lit):''}</td><td class="n">${r.dv?sxF(r.dv):''}</td><td class="n" style="${r.cn&&Math.abs(ch)/Math.max(1,r.khLit)>0.03?'color:var(--bad);font-weight:700':''}">${r.cn?sxF(ch):''}</td><td class="n">${r.nhap?sxF(r.nhap):''}</td></tr>`}).join('')}
  <tr class="tt"><td colspan="6">Cộng ${R.length} dòng</td><td class="n">${sxF(T.kt)}</td><td class="n">${sxF(T.kc)}</td><td class="n">${sxF(T.kl)}</td><td class="n">${sxF(T.th)}</td><td class="n">${sxF(T.cn)}</td><td class="n">${sxF(T.lit)}</td><td class="n">${sxF(T.dv)}</td><td class="n">${sxF(T.lit+T.dv-T.kl)}</td><td class="n">${sxF(T.nhap)}</td></tr></tbody></table></div>${R.length>lim?`<button class="btn ghost" data-sxkqmore="1" style="margin-top:10px">Xem thêm ${R.length-lim} dòng</button>`:''}</div>`}
 // ---------- 6. Tiến độ đơn hàng ----------
-function sxYC(){const A=SX(),G={};A.yc.filter(y=>y.TRANG_THAI!=='Huỷ'&&y.TRANG_THAI!=='Xong'&&(!st.sxnm||y.NHA_MAY===st.sxnm)).forEach(y=>{const k=(y.NHA_MAY||'Bali')+'|'+y.MA_HANG_TP,o=G[k]=G[k]||{k,nm:y.NHA_MAY||'Bali',tp:y.MA_HANG_TP,khach:y.KHACH||'',yc:0,moc:'9',giao:'',L:[]};o.yc+=sxN(y.SL_THUNG);if(y.NGUON==='Excel'&&y.KHACH&&!o.nhanX)o.nhanX=String(y.KHACH).replace(/\s+/g,' ').trim();const d=String(y.NGAY||'').slice(0,10);if(d&&d<o.moc)o.moc=d;const g=String(y.NGAY_GIAO||'').slice(0,10);if(g&&(!o.giao||g<o.giao))o.giao=g;o.L.push(y)});
+function sxYC(){const A=SX(),G={},moc=window.__ycMoc||'';A.yc.filter(y=>y.TRANG_THAI!=='Huỷ'&&y.TRANG_THAI!=='Xong'&&(!st.sxnm||y.NHA_MAY===st.sxnm)&&(!moc||String(y.NGAY||'').slice(0,10)>=moc)).forEach(y=>{const k=(y.NHA_MAY||'Bali')+'|'+y.MA_HANG_TP,o=G[k]=G[k]||{k,nm:y.NHA_MAY||'Bali',tp:y.MA_HANG_TP,khach:y.KHACH||'',yc:0,moc:'9',giao:'',L:[]};o.yc+=sxN(y.SL_THUNG);if(y.NGUON==='Excel'&&y.KHACH&&!o.nhanX)o.nhanX=String(y.KHACH).replace(/\s+/g,' ').trim();const d=String(y.NGAY||'').slice(0,10);if(d&&d<o.moc)o.moc=d;const g=String(y.NGAY_GIAO||'').slice(0,10);if(g&&(!o.giao||g<o.giao))o.giao=g;o.L.push(y)});
  const sx={},kh={};A.SL.forEach(s=>{if(!s.chiet)return;const b=A.by[s.MA_LSX],k=((b||{}).nm||'Bali')+'|'+s.MA_HANG_TP,o=G[k];if(o&&s.ngay>=o.moc)sx[k]=(sx[k]||0)+s.thung});
  A.B.forEach(b=>{if(!b.mo)return;b.tps.forEach(t=>{const k=b.nm+'|'+t.MA_HANG_TP;if(!G[k])return;const da=b.sl.filter(x=>x.chiet&&x.MA_HANG_TP===t.MA_HANG_TP).reduce((a,x)=>a+x.thung,0);kh[k]=(kh[k]||0)+Math.max(0,t.thung-da)})});
  return Object.values(G).map(o=>{const it=M.byMa[o.tp]||{};o.sx=sx[o.k]||0;o.con=Math.max(0,o.yc-o.sx);o.kh=kh[o.k]||0;o.chua=Math.max(0,o.con-o.kh);o.ton=it.ton||0;o.qc=it.qc||1;o.ten=it.ten||o.tp;return o})}
@@ -6068,6 +6068,9 @@ function tkThem(list,K,TAY){const co=new Set(list.map(o=>o.k)),ex={};
  const them=Object.values(ex).map(e=>{const it=(M&&M.byMa&&M.byMa[e.tp])||{};return {k:e.k,nm:e.nm,tp:e.tp,khach:'',yc:0,moc:'9',giao:'',L:[],sx:0,con:0,kh:0,chua:0,ton:it.ton||0,qc:it.qc||1,ten:it.ten||e.tp,
   xt:e.hom?{k:'kh',t:'Còn KH, hết PL',c:'info',gc:'không còn phiếu yêu cầu mở, vẫn có kế hoạch chạy'}:{k:'het',t:'Hết PL',c:'ok',gc:'không còn phiếu yêu cầu mở'}}});
  return list.concat(them)}
+// Theo dõi KH chỉ tính phiếu yêu cầu từ ngày TK_MOC trở đi (anh Hà muốn theo dõi lại từ đầu, số cũ để trống). Đổi sang '2027-01-01' nếu muốn bắt đầu từ năm 2027.
+const TK_MOC='2026-12-15';
+function tkYC(){window.__ycMoc=TK_MOC;try{return sxYC()}finally{window.__ycMoc=''}}
 function tkModel(){
  const A=SX(),K=sxKhoang(),D=tkCot(K),KH={},TH={},TAY=tkTay();
  const dd=(L)=>{const o={};(L||[]).forEach(([d,v])=>{o[d]=(o[d]||0)+v});return o};
@@ -6076,7 +6079,7 @@ function tkModel(){
  // giá trị một cột (ngày hoặc tuần): từng ngày lấy số ghi tay nếu có, không thì số tự động
  const colv=(au,ta,a,b)=>{let t=0;const seen={};for(const d in au)if(d>=a&&d<=b){t+=(ta&&d in ta)?ta[d].sl:au[d];seen[d]=1}if(ta)for(const d in ta)if(d>=a&&d<=b&&!seen[d])t+=ta[d].sl;return t};
  const q=(st.tkq||'').trim().toLowerCase(),hom=NOW,han=sxCong(NOW,7);
- let L=tkThem(sxYC(),K,TAY).map(o=>{const k=o.nm+'|'+o.tp,auK=dd(KH[k]),auT=dd(TH[k]),taK=TAY['KH|'+k],taT=TAY['TH|'+k];
+ let L=tkThem(tkYC(),K,TAY).map(o=>{const k=o.nm+'|'+o.tp,auK=dd(KH[k]),auT=dd(TH[k]),taK=TAY['KH|'+k],taT=TAY['TH|'+k];
   let dKH=0,dTH=0;if(taK)for(const d in taK)if(d>=hom)dKH+=taK[d].sl-(auK[d]||0);const dmin=o.L.length?o.L.map(y=>String(y.NGAY).slice(0,10)).sort()[0]:'9999';if(taT)for(const d in taT)if(d>=dmin)dTH+=taT[d].sl-(auT[d]||0);
   const o2=Object.assign({},o,{kh:Math.max(0,o.kh+dKH),sx:Math.max(0,o.sx+dTH),con:Math.max(0,o.con-dTH)});
   const tt=o.xt||tkTrangThai(o2,A),tonT=o.ton/(o.qc||1),vel=tkDiHang(o.tp,o.qc),ngayDu=vel>0?tonT/vel:null;
@@ -6089,7 +6092,7 @@ function tkModel(){
  if(q)L=L.filter(o=>(o.tp+' '+o.btp+' '+o.ten+' '+o.khach+' '+o.nhan+' '+o.L.map(y=>y.SO_YC).join(' ')).toLowerCase().includes(q));
  if(!q)L=L.filter(o=>f==='all'?true:f==='mo'?o.tt.k!=='het':f==='sat'?o.sat:o.tt.k===f);
  return {A,K,D,L,all,dem,f,TAY,khAt}}
-function tkBtp(tp){const A=SX();if(!A._tkb){const m={};if(DB&&DB.t.SX_TP_BTP)rows('SX_TP_BTP').forEach(r=>{if(r.MA_HANG_TP&&r.MA_BTP)m[r.MA_HANG_TP]=r.MA_BTP});A._tkb=m}return A._tkb[tp]||sxTpBtp(tp)||''}
+function tkBtp(tp){const A=SX();const moi=sxTpBtp(tp);if(moi)return moi;if(!A._tkb){const m={};if(DB&&DB.t.SX_TP_BTP)rows('SX_TP_BTP').forEach(r=>{if(r.MA_HANG_TP&&r.MA_BTP)m[r.MA_HANG_TP]=r.MA_BTP});A._tkb=m}return A._tkb[tp]||sxTpBtp(tp)||''}
 function tkChip(tt){return `<span class="pill ${tt.c}">${tt.t}</span>`}
 function vSxTdk(){
  const M_=tkModel(),{K,D,L,dem,f}=M_,g=st.tkg||'nhan';
@@ -7282,5 +7285,5 @@ document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('[d
 .pdh{width:100%;border-collapse:collapse;font-size:14px}.pdh th{color:var(--mut);font-weight:500;text-align:left;padding:8px;border-bottom:1px solid var(--line)}.pdh td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}.pdk{padding:2px 8px;border-radius:4px;font-size:12px}.pdk.ok{background:#d9f5d6;color:#2a7a20}.pdk.bad{background:#fde0e0;color:#c4221f}.pdk.warn{background:#FDE7C2;color:#b36b00}
 .pdact{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 18px;border-top:1px solid var(--line)}.pdpage{padding:14px}.pdgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:10px}.pdreq{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:14px;cursor:pointer;color:var(--ink)}.pdreq b{display:block;margin-bottom:4px}.pdreq span{font-size:13px;color:var(--mut)}.pdrow{padding:8px 0;border-bottom:1px solid var(--line)}
 </style>
-<style>table.tkt thead tr:first-child th:nth-child(3),table.tkt tbody tr td:nth-child(3){display:none}table.tkt tbody tr:not(.tkg) td:nth-child(n+5):nth-child(-n+9){font-size:0;color:transparent}</style>
+<style>table.tkt thead tr:first-child th:nth-child(3),table.tkt tbody tr td:nth-child(3){display:none}</style>
 </body></html>
