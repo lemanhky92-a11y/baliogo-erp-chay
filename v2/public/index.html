@@ -4703,7 +4703,7 @@ function sxKhTinh(b){const bt=SX().btp.find(x=>x.MA_BTP===b.btp);if(bt)b.tenBtp=
   if(t.thung!==''&&(t.can===''||t._tc)){t.can=Math.round(sxN(t.thung)*t.ct);delete t._tc}else if(t._cc&&t.can!==''){t.thung=Math.round(sxN(t.can)/(t.ct||1)*100)/100}delete t._cc})}
 let _sxLH=null,_sxLHk=null;function sxLitLichSu(tp){const k=(DB.t.LSX_TP||{}).v;if(!_sxLH||_sxLHk!==k){_sxLHk=k;const m={};rows('LSX_TP').forEach(r=>{const l=sxN(r.LIT_CAN);if(l>0){const o=m[r.MA_HANG_TP]=m[r.MA_HANG_TP]||{};o[l]=(o[l]||0)+1}});_sxLH={};Object.keys(m).forEach(t=>{_sxLH[t]=+Object.entries(m[t]).sort((a,b)=>b[1]-a[1])[0][0]})}return _sxLH[tp]||0}
 function sxKhVe(){const k=sxkh,ed=sxCan(),tb=rows('DM_THIET_BI').filter(x=>x.LOAI==='Bồn pha');k.bons.forEach(sxKhTinh);
- openSheet(`<h2>${k.moi?'Lập kế hoạch sản xuất':'Sửa '+esc(k.soKH||'kế hoạch')}</h2><div class="meta">Mỗi bồn là một mẻ pha chế. Một bồn có thể chiết ra nhiều thành phẩm. Nhập số thùng, số can tự tính theo quy cách.</div>
+ openSheet(`<div style="position:sticky;top:-8px;z-index:6;background:var(--card);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 76px 6px 0;margin-bottom:4px;border-bottom:1px solid var(--line)"><h2 style="margin:0">${k.moi?'Lập kế hoạch sản xuất':'Sửa '+esc(k.soKH||'kế hoạch')}</h2><div style="display:flex;gap:8px"><button class="btn ghost sm" data-sxkbt="1">+ Thêm bồn</button><button class="btn sm" data-sxkluu="1">Lưu kế hoạch</button></div></div><div class="meta">Mỗi bồn là một mẻ pha chế. Một bồn có thể chiết ra nhiều thành phẩm. Nhập số thùng, số can tự tính theo quy cách.</div>
  <div class="form" id="sxkhf" style="margin-top:10px"><label>Nhà máy<select id="sxk_nm" ${k.moi?'':'disabled'}><option ${k.nm==='Bali'?'selected':''} value="Bali">Bali – Hưng Yên</option><option ${k.nm==='Bawin'?'selected':''} value="Bawin">Bawin – Long An</option></select></label>
  <label>Ngày ra kế hoạch<input type="date" id="sxk_ngay" value="${esc(k.ngay)}"></label><label>Kế hoạch số<input id="sxk_so" value="${esc(k.soKH)}" placeholder="KHSX 14"></label></div>
  ${typeof glPlDL==='function'?glPlDL():''}<datalist id="sxbonl">${tb.map(x=>`<option value="${esc(x.MA_TB)}">${esc(x.CONG_SUAT||'')} m³</option>`).join('')}</datalist>
@@ -6068,7 +6068,8 @@ function tkThem(list,K,TAY){const co=new Set(list.map(o=>o.k)),ex={};
 
  // Mã có bồn trong kỳ xem (kể cả chưa ghi tay): luôn hiện để Theo dõi KH đủ mọi BTP/thành phẩm đang chạy
  try{SX().B.forEach(b=>{if(!b.ngay||b.ngay<K.tu||b.ngay>K.den||(st.sxnm&&b.nm!==st.sxnm))return;b.tps.forEach(t=>{const k=b.nm+'|'+t.MA_HANG_TP;if(co.has(k))return;const e=ex[k]=ex[k]||{k,nm:b.nm,tp:t.MA_HANG_TP,hom:false};if(b.ngay>=NOW)e.hom=true})})}catch(e){}
- const them=Object.values(ex).map(e=>{const it=(M&&M.byMa&&M.byMa[e.tp])||{};return {k:e.k,nm:e.nm,tp:e.tp,khach:'',yc:0,moc:'9',giao:'',L:[],sx:0,con:0,kh:0,chua:0,ton:it.ton||0,qc:it.qc||1,ten:it.ten||e.tp,
+ let full0=[];window.__ycMoc='';try{full0=sxYC()}catch(e){}finally{window.__ycMoc=''}const fK={};full0.forEach(o=>{fK[o.k]=o});
+ const them=Object.values(ex).map(e=>{const it=(M&&M.byMa&&M.byMa[e.tp])||{};const fo=fK[e.k]||{};return {k:e.k,nm:e.nm,tp:e.tp,khach:fo.khach||'',nhanX:fo.nhanX,yc:0,moc:'9',giao:'',L:fo.L||[],sx:0,con:0,kh:0,chua:0,ton:it.ton||0,qc:it.qc||1,ten:it.ten||e.tp,
   xt:e.hom?{k:'kh',t:'Còn KH, hết PL',c:'info',gc:'không còn phiếu yêu cầu mở, vẫn có kế hoạch chạy'}:{k:'het',t:'Hết PL',c:'ok',gc:'không còn phiếu yêu cầu mở'}}});
  // Mọi mã đã nạp từ Báo cáo KHSX (kể cả phiếu yêu cầu cũ trước TK_MOC) vẫn hiện đủ theo nhãn; số liệu cũ để trống, chỉ tính từ TK_MOC
  const da=new Set(list.map(o=>o.k).concat(them.map(o=>o.k)));let full=[];window.__ycMoc='';try{full=sxYC()}catch(e){}finally{window.__ycMoc=''}
