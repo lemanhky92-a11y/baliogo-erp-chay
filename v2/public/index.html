@@ -1998,11 +1998,13 @@ function inTrang(o){// o:{tieuDe,so,ngay,info:[[l,v]],cols:[[l,align]],rows:[[..
  document.body.classList.add('printing');const done=()=>{document.body.classList.remove('printing');window.removeEventListener('afterprint',done)};window.addEventListener('afterprint',done);
  setTimeout(()=>{try{window.print()}catch(e){toast('Trình duyệt chặn lệnh in. Bấm Ctrl+P để in.',true)}setTimeout(done,1500)},60)}
 const GD=()=>cfg('GIAM_DOC'),KTT=()=>cfg('KE_TOAN_TRUONG');
+function inThung(it,q){q=+q||0;const c=+(it&&it.qc)||0;if(!it||c<=1||/^th[uù]ng$/i.test(String(it.dvt||''))||!q)return '';const t=Math.floor(q/c+1e-9),le=Math.round(q-t*c);return t+' thùng'+(le?' + '+le+' '+String(it.dvt||'').toLowerCase():'')}
 const IN={
  ph(id){const p=M.byPh[id];if(!p)return;const L=M.LOAI[p.lnv]||{},nhap=p.loai==='Nhập';let tt=0;
-  const R=p.lines.map((l,i)=>{const it=M.byMa[l.ma]||{},q=nhap?l.n:l.x,v=q*(l.gia||0);tt+=v;return [i+1,l.ma,it.ten||'',it.dvt||'',fmt(q),l.gia?docSo(l.gia):'',v?docSo(v):'']});
-  inTrang({tieuDe:nhap?'PHIẾU NHẬP KHO':'PHIẾU XUẤT KHO',so:p.so,ngay:p.ngay,info:[['Kho',KN(p.kho)],['Nghiệp vụ',L.TEN||p.lnv],[nhap?'Nhập của':'Xuất cho',(M.DT[p.dt]||'')+(p.dt?' ('+p.dt+')':'')],['Lệnh sản xuất',[...new Set(p.lines.map(l=>l.lsx).filter(Boolean))].join(', ')],['Theo chứng từ',[...new Set([p.ct,...p.lines.map(l=>l.po)].filter(Boolean))].join(', ')],['Chứng từ kế toán',p.soct||'']],
-   cols:[['STT','center'],['Mã hàng'],['Tên hàng'],['ĐVT','center'],['Số lượng','right'],['Đơn giá','right'],['Thành tiền','right']],rows:R,tong:['','','Cộng','',fmt(p.lines.reduce((s,l)=>s+(nhap?l.n:l.x),0)),'',tt?docSo(tt):''],ghiChu:p.gc,
+  const R=p.lines.map((l,i)=>{const it=M.byMa[l.ma]||{},q=nhap?l.n:l.x,v=q*(l.gia||0);tt+=v;return [i+1,l.ma,it.ten||'',it.dvt||'',fmt(q),inThung(it,q),l.gia?docSo(l.gia):'',v?docSo(v):'']});
+  const ban=!nhap&&p.lnv==='XUAT_BAN',dbn=ban?banList().find(x=>x.so===p.ct):null;
+  inTrang({tieuDe:nhap?'PHIẾU NHẬP KHO':ban?'PHIẾU XUẤT KHO KIÊM PHIẾU GIAO HÀNG':'PHIẾU XUẤT KHO',so:p.so,ngay:p.ngay,info:[['Kho',KN(p.kho)],...(ban&&dbn&&dbn.dc?[['Địa chỉ giao',dbn.dc]]:[]),['Nghiệp vụ',L.TEN||p.lnv],[nhap?'Nhập của':'Xuất cho',(M.DT[p.dt]||'')+(p.dt?' ('+p.dt+')':'')],['Lệnh sản xuất',[...new Set(p.lines.map(l=>l.lsx).filter(Boolean))].join(', ')],['Theo chứng từ',[...new Set([p.ct,...p.lines.map(l=>l.po)].filter(Boolean))].join(', ')],['Chứng từ kế toán',p.soct||'']],
+   cols:[['STT','center'],['Mã hàng'],['Tên hàng'],['ĐVT','center'],['Số lượng','right'],['Quy đổi thùng','right'],['Đơn giá','right'],['Thành tiền','right']],rows:R,tong:['','','Cộng','',fmt(p.lines.reduce((s,l)=>s+(nhap?l.n:l.x),0)),'','',tt?docSo(tt):''],ghiChu:p.gc,
    ky:[['Người lập phiếu',p.nguoi||''],[nhap?'Người giao hàng':'Người nhận hàng',''],['Thủ kho',''],['Kế toán trưởng',KTT()]]})},
  po(so){const d=donList().find(x=>x.so===so);if(!d)return;const nh=ctOf(so).n;let tt=0;
   const R=d.lines.map((l,i)=>{const it=M.byMa[l.MA_HANG]||{},v=(+l.SL_DAT||0)*(+l.DON_GIA||0);tt+=v;return [i+1,l.MA_HANG,it.ten||'',it.dvt||'',fmt(l.SL_DAT),docSo(l.DON_GIA),docSo(v),fmt(nh[l.MA_HANG]||0)]});
@@ -2010,9 +2012,9 @@ const IN={
    cols:[['STT','center'],['Mã hàng'],['Tên hàng'],['ĐVT','center'],['SL đặt','right'],['Đơn giá','right'],['Thành tiền','right'],['Đã nhận','right']],rows:R,tong:['','','Cộng','','','',docSo(tt),''],ghiChu:d.gc,
    ky:[['Người lập',''],['Trưởng phòng Mua hàng',''],['Giám đốc',GD()],['Nhà cung cấp xác nhận','']]})},
  db(so){const o=banList().find(x=>x.so===so);if(!o)return;const c=ctOf(so);
-  const R=o.lines.map((l,i)=>{const it=M.byMa[l.ma]||{};return [i+1,l.ma,it.ten||'',it.dvt||'',fmt(l.sl),l.gia?docSo(l.gia):'',l.ck?fmt(l.ck)+'%':'',l.tien?docSo(l.tien):'',fmt(c.x[l.ma]||0)]});
+  const R=o.lines.map((l,i)=>{const it=M.byMa[l.ma]||{};return [i+1,l.ma,it.ten||'',it.dvt||'',fmt(l.sl),inThung(it,l.sl),l.gia?docSo(l.gia):'',l.ck?fmt(l.ck)+'%':'',l.tien?docSo(l.tien):'',fmt(c.x[l.ma]||0)]});
   inTrang({tieuDe:'ĐƠN BÁN HÀNG – PHIẾU GIAO HÀNG',so:o.so,ngay:o.ngay,info:[['Khách hàng',(M.DT[o.kh]||'')+' ('+o.kh+')'],['Kênh',o.kenh||'Chưa phân kênh'],['Địa chỉ giao',o.dc],['Ngày giao hẹn',dmy(o.hen)],['Nhân viên KD',o.nv],['Trạng thái',o.tt]],
-   cols:[['STT','center'],['Mã hàng'],['Tên hàng'],['ĐVT','center'],['SL','right'],['Đơn giá','right'],['CK','right'],['Thành tiền','right'],['Đã xuất','right']],rows:R,tong:['','','Cộng','',fmt(o.sl),'','',o.tien?docSo(o.tien):'',fmt(o.xuat)],ghiChu:o.gc,
+   cols:[['STT','center'],['Mã hàng'],['Tên hàng'],['ĐVT','center'],['SL','right'],['Quy đổi thùng','right'],['Đơn giá','right'],['CK','right'],['Thành tiền','right'],['Đã xuất','right']],rows:R,tong:['','','Cộng','',fmt(o.sl),'','','',o.tien?docSo(o.tien):'',fmt(o.xuat)],ghiChu:o.gc,
    ky:[['Người lập đơn',o.nv||''],['Thủ kho',''],['Người giao hàng',''],['Khách hàng nhận','']]})},
  lsx(k){const l=M.lsx.find(x=>x.MA_LSX===k)||{},L=LT(),ma=Object.entries(L.nvlMa[k]||{});const tpIt=M.byMa[l.MA_HANG_TP]||{};
   inTrang({tieuDe:'LỆNH SẢN XUẤT',so:k,ngay:l.NGAY,info:[['Thành phẩm',l.MA_HANG_TP?(tpIt.ten||'')+' ('+l.MA_HANG_TP+')':''],['SL kế hoạch',l.SL_KE_HOACH?fmt(l.SL_KE_HOACH)+' '+(tpIt.dvt||''):''],['Bồn',l.BON],['Kế hoạch',l.MA_KHSX],['Đã nhập thành phẩm',fmt(l.TP_NHAP||0)+(l.PT!=null?' ('+Math.round(l.PT*100)+'%)':'')],['Trạng thái',l.TRANG_THAI]],
