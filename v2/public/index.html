@@ -7069,6 +7069,26 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
  RUN('psXacNhan',id,$('psg')?$('psg').value:'',$('psgc')?$('psgc').value:'',no).then(r=>{if(r&&r.t&&r.t.PS_XUAT)DB.t.PS_XUAT=r.t.PS_XUAT;closeSheet();render();toast(no?'Đã ghi nhận, không tính tiền.':'Đã xác nhận giá hàng phát sinh.')}).catch(er=>{toast(er.message,true);t.dataset.busy=''})});
 
 
+// ================= KẾ TOÁN: NGOẠI LỆ XUẤT BÁN (16/12/2026) =================
+// Kế toán không ký từng phiếu xuất bán; chỉ xem các lần xuất không đi đúng đường thường: xuất vượt phụ lục (hàng phát sinh) và xuất không theo phụ lục.
+function vKtNl(){const f=st.nlf||'7',tu=f==='hom'?NOW:f==='7'?nkNgay(6):'0000-00-00',q=(st.nlq||'').trim().toLowerCase();
+ const ps=rows('PS_XUAT').filter(r=>String(r.NGAY||'').slice(0,10)>=tu).slice().reverse();
+ const kp=Object.values(M.byPh||{}).filter(p=>p.lnv==='XUAT_BAN'&&p.tt!=='Huỷ'&&String(p.gc||'').indexOf('[Không theo phụ lục]')===0&&p.ngay>=tu).sort((a,b)=>String(b.ngay).localeCompare(String(a.ngay)));
+ const kq=p=>(p.lines||[]).map(l=>l.ma+' '+fmt(l.x||0)).join(', ');
+ const okq=x=>!q||x.toLowerCase().includes(q);
+ const A=ps.filter(r=>okq([r.SO_DON,r.MA_HANG,r.SO_PHIEU,r.LY_DO,r.NGUOI_TAO].join(' '))),B=kp.filter(p=>okq([p.so,p.gc,p.nguoi,M.DT[p.dt]||p.dt,kq(p)].join(' ')));
+ const ch=`<div class="zact" style="margin:8px 0">${[['hom','Hôm nay'],['7','7 ngày'],['all','Tất cả']].map(([k,t])=>`<button class="btn ${f===k?'':'ghost'} sm" data-nlf="${k}">${t}</button>`).join('')}<input id="nlq" placeholder="Tìm đơn, phiếu, mã hàng, lý do, người lập" value="${esc(st.nlq||'')}" style="max-width:300px"></div>`;
+ const cho=A.filter(r=>/^Chờ/.test(r.TRANG_THAI)).length;
+ const t1=A.map(r=>{const it=M.byMa[r.MA_HANG]||{};return `<tr><td>${esc(dmy(String(r.NGAY||'').slice(0,10)))}</td><td><b>${esc(r.SO_DON)}</b></td><td>${esc(r.SO_PHIEU)}</td><td><span class="code">${esc(r.MA_HANG)}</span> ${esc(it.ten||'')}</td><td class="n"><b>+${fmt(+r.SL_PS||0)}</b> ${esc(it.dvt||'')}</td><td>${esc(r.LY_DO)}<div class="meta">${esc(r.NGUOI_TAO)}</div></td><td>${/^Chờ/.test(r.TRANG_THAI)?'<span class="pill warn">Chờ Kinh doanh xác nhận giá</span>':`<span class="pill ok">${esc(r.TRANG_THAI)}</span>`}</td></tr>`}).join('');
+ const t2=B.map(p=>`<tr><td>${esc(dmy(p.ngay))}</td><td><b>${esc(p.so)}</b></td><td>${esc(M.DT[p.dt]||p.dt||'')}</td><td>${esc(kq(p))}</td><td>${esc(String(p.gc).replace('[Không theo phụ lục]','').trim())}<div class="meta">${esc(p.nguoi)}</div></td></tr>`).join('');
+ return `<div class="hbar"><h2>Ngoại lệ xuất bán</h2><span class="hint">kế toán chỉ cần xem những lần xuất không đi đúng đường thường, không phải ký từng phiếu</span></div>
+ ${tiles([tile('Xuất vượt phụ lục',fmt(A.length),cho?cho+' chờ xác nhận giá':'đã xác nhận hết',cho?'warn':''),tile('Xuất không theo phụ lục',fmt(B.length),'hàng mẫu, hàng tặng…')])}${ch}
+ <div class="panel"><b>1. Xuất vượt phụ lục (hàng phát sinh)</b><div class="meta">Kho xuất nhiều hơn số còn lại trên phụ lục, đã ghi lý do; Kinh doanh xác nhận đơn giá sau.</div><div style="overflow-x:auto;margin-top:6px"><table class="bct"><thead><tr><th>Ngày</th><th>Phụ lục / đơn</th><th>Phiếu xuất</th><th>Hàng</th><th class="n">SL phát sinh</th><th>Lý do / người lập</th><th>Trạng thái</th></tr></thead><tbody>${t1||'<tr><td colspan="7" class="empty">Không có.</td></tr>'}</tbody></table></div></div>
+ <div class="panel" style="margin-top:12px"><b>2. Xuất không theo phụ lục</b><div class="meta">Chỉ Thủ kho hoặc quản trị viên được lập, bắt buộc ghi lý do.</div><div style="overflow-x:auto;margin-top:6px"><table class="bct"><thead><tr><th>Ngày</th><th>Phiếu xuất</th><th>Nhận hàng</th><th>Hàng xuất</th><th>Lý do / người lập</th></tr></thead><tbody>${t2||'<tr><td colspan="5" class="empty">Không có.</td></tr>'}</tbody></table></div></div>`}
+KT_V.nl=vKtNl;{const i=TABS.kt.findIndex(t=>t[0]==='cho');if(!TABS.kt.some(t=>t[0]==='nl'))TABS.kt.splice(i<0?TABS.kt.length:i,0,['nl','Ngoại lệ xuất bán'])}
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-nlf]');if(!t)return;st.nlf=t.dataset.nlf;render()});
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='nlq'){st.nlq=e.target.value;const p=e.target.selectionStart;render();const n=$('nlq');if(n){n.focus();try{n.setSelectionRange(p,p)}catch(x){}}}});
+
 // ================= HAI NHÀ MÁY: TỒN KHO THEO TỪNG NHÀ MÁY (14/12/2026) =================
 // Kho (BB, HC, TP, NVL...) là loại kho dùng chung; mỗi phiếu và mỗi dòng tồn đầu kỳ có cột NHA_MAY (trống = Bali). Tồn tính riêng từng nhà máy.
 const siteF=()=>{const d=typeof draft==='object'&&draft;if(d&&d.lnv){const k=String(d.lsx||((d.lines||[]).find(l=>l.lsx)||{}).lsx||'');if(/^BW/i.test(k))return'Bawin';if(/^BL/i.test(k))return'Bali';
