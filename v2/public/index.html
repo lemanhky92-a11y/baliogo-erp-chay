@@ -1844,7 +1844,7 @@ function soDonPO(ncc,nm,ngay){const fac=nm==='NM2'?'BW':'BL',abbr=ncc?vtNCC(ncc)
  let n=Math.max(dem.size,mx)+1;while(tat.has((pre+String(n).padStart(3,'0')).toUpperCase()))n++;
  return pre+String(n).padStart(3,'0')}
 let don=null;
-function vDonMua(){const L=donList(),q=(st.dmq2||'').toLowerCase(),f=st.dmf||'mo',ed=canEdit('DON_MUA');
+function vDonMua(){const L=donList(),q=(st.dmq2||'').toLowerCase(),f=st.dmf||(q?'all':'mo'),ed=canEdit('DON_MUA');
  const F=L.filter(d=>(f==='all'||(f==='mo'?d.tt!=='Huỷ'&&d.tt!=='Đã nhập kho đủ':f==='tre'?d.tre:d.tt===f))&&(!q||[d.so,d.ncc,M.DT[d.ncc],...d.lines.map(l=>l.MA_HANG+' '+((M.byMa[l.MA_HANG]||{}).ten||''))].join(' ').toLowerCase().includes(q)));
  return `<div class="hbar"><h2>Đơn mua hàng <span class="hint">· ${L.length} đơn</span></h2>${ed?'<button class="btn sm" data-donmoi="1">+ Tạo đơn mua</button>':''}</div>
  <div class="tools"><input type="search" id="dmq2" placeholder="Tìm số đơn, nhà cung cấp, mã hàng…" value="${esc(st.dmq2||'')}"><select id="dmf">${[['mo','Đang mở'],['tre','Trễ hẹn'],['Nhập kho một phần','Nhập kho một phần'],['Đã nhập kho đủ','Đã nhập kho đủ'],['Huỷ','Huỷ'],['all','Tất cả']].map(([k,t])=>`<option value="${k}" ${f===k?'selected':''}>${t}</option>`).join('')}</select></div>
@@ -2534,7 +2534,7 @@ function tqMua2(){const A=muaLoc(MU().L),ky=NOW.slice(0,7),mo=A.filter(d=>d.tt!=
   card('PO trễ hẹn lâu nhất',tre.length?`<div class="list">${tre.sort((a,b)=>String(a.giao).localeCompare(String(b.giao))).slice(0,6).map(d=>`<button class="row" data-pomo="${esc(d.so)}"><div><div class="name">${esc(d.so)} · ${esc(muNcc(d.ncc))}</div><div class="meta"><span>hẹn ${dmy(d.giao)}</span><span>đã giao ${Math.floor(d.pt*100)}%</span></div></div></button>`).join('')}</div>`:'<div class="nod">Không có PO trễ hẹn.</div>')])}
 
 // ---------- Danh sách PO ----------
-function vMuaDon(){const all=muaLoc(MU().L),q=(st.dmq2||'').toLowerCase().trim(),f=st.dmf||'mo',ed=canEdit('DON_MUA');
+function vMuaDon(){const all=muaLoc(MU().L),q=(st.dmq2||'').toLowerCase().trim(),f=st.dmf||(q?'all':'mo'),ed=canEdit('DON_MUA');
  const F=all.filter(d=>(f==='all'||(f==='mo'?d.tt!=='Huỷ'&&d.tt!=='Đã nhập kho đủ':f==='tre'?d.tre:d.tt===f))&&(!q||[d.so,d.goc,d.ncc,muNcc(d.ncc),d.pl,d.vd,...d.L.map(l=>l.ma+' '+muHang(l.ma))].join(' ').toLowerCase().includes(q)));
  const lim=st.dmlim||80;
  return `<div class="hbar"><h2>Đơn mua hàng (PO) <span class="hint">· ${fmt(F.length)}/${fmt(all.length)} PO · ${soGon(F.reduce((s,d)=>s+d.tien,0))} đ</span></h2>${ed?'<button class="btn sm" data-donmoi="1">+ Tạo PO</button>':''}</div>
