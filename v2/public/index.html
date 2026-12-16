@@ -6065,6 +6065,9 @@ function tkDiHang(tp,qc){const it=M&&M.byMa&&M.byMa[tp];if(!it)return 0;const tu
 function tkThem(list,K,TAY){const co=new Set(list.map(o=>o.k)),ex={};
  Object.keys(TAY).forEach(key=>{const [lo,nm,tp]=key.split('|');if(!tp||(st.sxnm&&nm!==st.sxnm))return;const k=nm+'|'+tp;if(co.has(k))return;
   for(const d in TAY[key]){if(d>=K.tu&&d<=K.den&&TAY[key][d].sl){const e=ex[k]=ex[k]||{k,nm,tp,hom:false};if(lo==='KH'&&d>=NOW)e.hom=true;break}}});
+
+ // Mã có bồn trong kỳ xem (kể cả chưa ghi tay): luôn hiện để Theo dõi KH đủ mọi BTP/thành phẩm đang chạy
+ try{SX().B.forEach(b=>{if(!b.ngay||b.ngay<K.tu||b.ngay>K.den||(st.sxnm&&b.nm!==st.sxnm))return;b.tps.forEach(t=>{const k=b.nm+'|'+t.MA_HANG_TP;if(co.has(k))return;const e=ex[k]=ex[k]||{k,nm:b.nm,tp:t.MA_HANG_TP,hom:false};if(b.ngay>=NOW)e.hom=true})})}catch(e){}
  const them=Object.values(ex).map(e=>{const it=(M&&M.byMa&&M.byMa[e.tp])||{};return {k:e.k,nm:e.nm,tp:e.tp,khach:'',yc:0,moc:'9',giao:'',L:[],sx:0,con:0,kh:0,chua:0,ton:it.ton||0,qc:it.qc||1,ten:it.ten||e.tp,
   xt:e.hom?{k:'kh',t:'Còn KH, hết PL',c:'info',gc:'không còn phiếu yêu cầu mở, vẫn có kế hoạch chạy'}:{k:'het',t:'Hết PL',c:'ok',gc:'không còn phiếu yêu cầu mở'}}});
  return list.concat(them)}
