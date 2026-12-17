@@ -80,6 +80,19 @@ SRV.napKho = function(fileId, thu){
       var T = t[n]; if(!T || !T.h || !T.v) return; var j = T.h.indexOf('MA_NV'); if(j < 0) return;
       T.v = T.v.filter(function(x){ var m = String(x[j] == null ? '' : x[j]); return !m || m === own || mp[m] == null || mp[m] === want; });
     });
+    // phiếu kho, tồn, bồn, đơn mua: chỉ giữ dòng của nhà máy được phép
+    var ci = function(T, c){ return (T && T.h && T.v) ? T.h.indexOf(c) : -1; };
+    var loc = function(name, fn){ var T = t[name]; if(!T || !T.h || !T.v) return null; T.v = T.v.filter(fn); return T; };
+    var nmCot = function(name){ var T = t[name], j = ci(T, 'NHA_MAY'); if(j < 0) return null; return loc(name, function(x){ return nmOf(x[j]) === want; }); };
+    var giuPh = {}, P = nmCot('PHIEU'); if(P){ var iP = ci(P, 'ID_PHIEU'); P.v.forEach(function(x){ giuPh[String(x[iP])] = 1; }); }
+    ['DONG_PHIEU', 'QC_KIEM'].forEach(function(nme){ var T = t[nme], j = ci(T, 'ID_PHIEU'); if(P && j >= 0) loc(nme, function(x){ return !x[j] || giuPh[String(x[j])]; }); });
+    nmCot('TON_DAU'); nmCot('SX_YEU_CAU'); nmCot('SX_KH_NGAY');
+    var giuL = {}, Ls = t.LENH_SX, okL = Ls && ci(Ls, 'NHA_MAY') >= 0, allL = {};
+    if(okL){ var iL = ci(Ls, 'MA_LSX'); Ls.v.forEach(function(x){ allL[String(x[iL])] = 1; }); nmCot('LENH_SX'); t.LENH_SX.v.forEach(function(x){ giuL[String(x[iL])] = 1; }); }
+    ['LSX_TP', 'SX_SAN_LUONG', 'PL_BON', 'QC_SX', 'QC_LOI', 'QC_VAN_DE', 'DA_DONG'].forEach(function(nme){ var T = t[nme], j = ci(T, 'MA_LSX'); if(okL && j >= 0) loc(nme, function(x){ var m = String(x[j] || ''); return !m || giuL[m] || !allL[m]; }); });
+    var Dm = t.DON_MUA, giuD = {};
+    if(Dm && ci(Dm, 'NHA_MAY') >= 0){ var jN = ci(Dm, 'NHA_MAY'), jD = ci(Dm, 'SO_DON'); Dm.v = Dm.v.filter(function(x){ var v = (String(x[jN] || '').trim() === 'NM2') ? 'Bawin' : 'Bali'; return v === want; }); Dm.v.forEach(function(x){ giuD[String(x[jD])] = 1; });
+      var G = t.DON_MUA_GIAO, jG = ci(G, 'SO_DON'); if(G && jG >= 0) G.v = G.v.filter(function(x){ return !x[jG] || giuD[String(x[jG])]; }); }
     r.z = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(t), 'application/json')).getBytes());
     return r;
   };
