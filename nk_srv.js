@@ -84,3 +84,15 @@ SRV.napKho = function(fileId, thu){
     return r;
   };
 })();
+
+// 17/12: tài khoản khoá nhà máy không ghi được dữ liệu của người thuộc nhà máy khác
+(function(){
+  function nmCua_(){ var me = meNow_(); if(!me || me.admin || !me.nm) return null; var nmOf = function(v){ return String(v || '').trim() === 'Bawin' ? 'Bawin' : 'Bali'; };
+    var nv = readC_('NHAN_VIEN', tz_()), iM = nv.h.indexOf('MA_NV'), iN = nv.h.indexOf('NHA_MAY'), mp = {}; nv.v.forEach(function(x){ mp[String(x[iM])] = nmOf(iN < 0 ? '' : x[iN]); });
+    return {want: nmOf(me.nm), mp: mp, own: String(me.manv || '')}; }
+  function kiem_(k, ma){ ma = String(ma || ''); if(k && ma && ma !== k.own && k.mp[ma] != null && k.mp[ma] !== k.want) throw new Error('Tài khoản này chỉ được sửa dữ liệu của nhà máy ' + k.want + '.'); }
+  var g = SRV.saveRow;
+  SRV.saveRow = function(table, obj, isNew){ if(obj && obj.MA_NV && table !== 'NGUOI_DUNG'){ kiem_(nmCua_(), obj.MA_NV); } return g.apply(this, arguments); };
+  var l = SRV.luuThang;
+  SRV.luuThang = function(table, ky, objs, cheDo){ var k = nmCua_(); if(k && objs) objs.forEach(function(o){ kiem_(k, o && o.MA_NV); }); return l.apply(this, arguments); };
+})();
