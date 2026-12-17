@@ -1560,6 +1560,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-npmoi],[da
 const ROLES=['Quản lý','Nhân sự','Kế toán','Thủ kho','Mua hàng','Sản xuất','QC','QA','QC-QA','Xem','Nhân viên'];
 MD['Nhân viên']={KT:'Không',MUA:'Không',KHO:'Không',SX:'Không',NS:'Không',LUONG:'Không'};
 let pqDraft={};
+function pqNm(ma,NV){const n=ma&&NV[ma];if(!n||!st.nm||st.nm==='ALL')return true;return (n.NHA_MAY||'Bali')===st.nm}
 function vPQ(){if(!ME.admin)return isNsEdit()?'<div class="note">Phân quyền phân hệ do Quản lý chỉnh. HCNS cấp mã PIN cho nhân viên ở dưới.</div>'+vPin():'<div class="note">Chỉ Quản lý xem và chỉnh phân quyền.</div>';
  const U=rows('NGUOI_DUNG'),P={};rows('PHAN_QUYEN').forEach(r=>P[String(r.EMAIL).toLowerCase()]=r);const NV=nvMap(),pin={};(ME.coPin||[]).forEach(([m,s])=>pin[m]=s);
  const lv=['Không','Xem','Sửa','Xoá'];
@@ -1576,7 +1577,7 @@ function vPQ(){if(!ME.admin)return isNsEdit()?'<div class="note">Phân quyền p
   <td><button class="btn sm" data-pqsave2="${esc(key)}" ${Object.keys(dr).length?'':'disabled'}>Lưu</button></td></tr>`}).join('')}</tbody></table></div>
 ${vPin()}`}
 function vPin(){const NV=nvMap(),pin={};(ME.coPin||[]).forEach(([m,s])=>pin[m]=s);return `<h3 style="margin-top:22px">Mã PIN nhân viên</h3><div class="meta" style="margin-bottom:8px">Cấp PIN cho người chưa có để họ vào app xin nghỉ phép. PIN chỉ hiện 1 lần, anh/chị đưa trực tiếp cho người đó.</div>
- <div class="pinlist">${Object.values(NV).filter(n=>n.TRANG_THAI!=='Đã nghỉ').map(n=>`<div class="pinrow"><span><b>${esc(n.HO_TEN)}</b> <span class="hint">${esc(n.MA_NV)}</span></span>${pin[n.MA_NV]?`<span class="pill ${pin[n.MA_NV]==='Khoá'?'bad':'ok'}">${pin[n.MA_NV]==='Khoá'?'khoá':'có PIN'}</span>`:''}<button type="button" class="lnk" data-cappin="${esc(n.MA_NV)}">${pin[n.MA_NV]?'cấp lại':'cấp PIN'}</button></div>`).join('')}</div>`}
+ <div class="pinlist">${Object.values(NV).filter(n=>n.TRANG_THAI!=='Đã nghỉ'&&pqNm(n.MA_NV,NV)).map(n=>`<div class="pinrow"><span><b>${esc(n.HO_TEN)}</b> <span class="hint">${esc(n.MA_NV)}</span></span>${pin[n.MA_NV]?`<span class="pill ${pin[n.MA_NV]==='Khoá'?'bad':'ok'}">${pin[n.MA_NV]==='Khoá'?'khoá':'có PIN'}</span>`:''}<button type="button" class="lnk" data-cappin="${esc(n.MA_NV)}">${pin[n.MA_NV]?'cấp lại':'cấp PIN'}</button></div>`).join('')}</div>`}
 function pqKey(t){return t.closest('tr').dataset.pqk}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-lvv],[data-pqreset],[data-pqsave2],#pqaddb,[data-cappin]');if(!t)return;e.preventDefault();e.stopPropagation();
  if(t.dataset.lvv){const k=pqKey(t),m=t.closest('[data-pqm]').dataset.pqm;(pqDraft[k]=pqDraft[k]||{})[m]=t.dataset.lvv;render()}
@@ -3373,7 +3374,7 @@ function pqCalc(key){const U=rows('NGUOI_DUNG').find(u=>String(u.EMAIL||'').toLo
  return{U,P,dr,role,ql,g,m}}
 function pqMa(u){const NV=nvMap();return String(u.MA_NV||(NV[u.EMAIL]?u.EMAIL:'')||'')}
 vPQ=function(){if(!ME.admin)return isNsEdit()?'<div class="note">Phân quyền phân hệ do Quản lý chỉnh. HCNS cấp mã PIN cho nhân viên ở dưới.</div>'+vPin():'<div class="note">Chỉ Quản lý xem và chỉnh phân quyền.</div>';
- const U=rows('NGUOI_DUNG'),pin={};(ME.coPin||[]).forEach(([m,s])=>pin[m]=s);
+ const NV0=nvMap(),U=rows('NGUOI_DUNG').filter(u=>pqNm(String(u.MA_NV||(NV0[u.EMAIL]?u.EMAIL:'')||''),NV0)),pin={};(ME.coPin||[]).forEach(([m,s])=>pin[m]=s);
  const q=(window._pqq||'').toLowerCase();
  const L=U.filter(u=>!q||(String(u.HO_TEN||'')+' '+u.EMAIL+' '+u.MA_NV+' '+u.VAI_TRO).toLowerCase().includes(q));
  return `<div class="hbar"><h2>Phân quyền <span class="hint">· ${U.length} người dùng</span></h2></div>
