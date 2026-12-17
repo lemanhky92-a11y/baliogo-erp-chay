@@ -1938,7 +1938,8 @@ let _lt=null,_ltM=null;
 function LT(){if(_lt&&_ltM===M)return _lt;_ltM=M;const ct={},tp={},nvl={},nvlMa={};
  M.phieu.forEach(p=>{const keys=[];if(p.ct)keys.push(String(p.ct).trim().toUpperCase());
   if(p.gc){const m=String(p.gc).match(/\b(PO|DB)-[\w\/-]*\d/gi);if(m)m.forEach(x=>{x=x.toUpperCase();if(!keys.includes(x))keys.push(x)})}
-  keys.forEach(k=>{const o=ct[k]||(ct[k]={n:{},x:{},tra:{},ph:[]});o.ph.push(p);p.lines.forEach(l=>{if(l.n){if(p.lnv==='NHAP_TRA')o.tra[l.ma]=(o.tra[l.ma]||0)+l.n;else o.n[l.ma]=(o.n[l.ma]||0)+l.n}if(l.x)o.x[l.ma]=(o.x[l.ma]||0)+l.x})});
+  if(p.lnv==='XUAT_BAN')p.lines.forEach(l=>{const q=String(l.po||'').trim().toUpperCase();if(q&&!keys.includes(q))keys.push(q)});
+  keys.forEach(k=>{const o=ct[k]||(ct[k]={n:{},x:{},tra:{},ph:[]});o.ph.push(p);p.lines.forEach(l=>{if(p.lnv==='XUAT_BAN'&&l.po&&String(l.po).trim().toUpperCase()!==k)return;if(l.n){if(p.lnv==='NHAP_TRA')o.tra[l.ma]=(o.tra[l.ma]||0)+l.n;else o.n[l.ma]=(o.n[l.ma]||0)+l.n}if(l.x)o.x[l.ma]=(o.x[l.ma]||0)+l.x})});
   p.lines.forEach(l=>{if(!l.lsx)return;if(p.lnv==='NHAP_SX'){tp[l.lsx]=(tp[l.lsx]||0)+l.n}else if(p.lnv==='XUAT_SX'){nvl[l.lsx]=(nvl[l.lsx]||0)+l.x;(nvlMa[l.lsx]=nvlMa[l.lsx]||{})[l.ma]=(nvlMa[l.lsx][l.ma]||0)+l.x}else if(p.lnv==='HOAN_NHAP'){nvl[l.lsx]=(nvl[l.lsx]||0)-l.n}})});
  _lt={ct,tp,nvl,nvlMa};return _lt}
 const ctOf=so=>LT().ct[String(so||'').toUpperCase()]||{n:{},x:{},tra:{},ph:[]};
@@ -7040,13 +7041,25 @@ function glPlDL(){return `<datalist id="sxpll">${glMo().slice(0,400).map(o=>`<op
  return g.apply(this,arguments)}}
 document.addEventListener('change',e=>{if(e.target.id==='pkpl'){readHead();if(draft.khongPL)draft.ct='';render()}});
 
+
+// ================= MỘT PHIẾU XUẤT NHIỀU PHỤ LỤC (17/12/2026) =================
+// Gõ thêm một phụ lục khác vào ô "Theo phụ lục" thì thêm hàng của phụ lục đó vào phiếu (không thay hàng đã có); mỗi dòng nhớ phụ lục của nó (DONG_PHIEU.SO_PO).
+{const g=ctFill;ctFill=function(so){const d=draft;if(d.lnv!=='XUAT_BAN'||d.khongPL)return g.apply(this,arguments);
+ const before=d.lines||[],prevCt=d._ctl||'',prev=before.map(l=>Object.assign({},l,{po:l.po||prevCt||''}));
+ const r=g.apply(this,arguments);const nc=String(d.ct||'').trim().toUpperCase();
+ if(d.lines!==before){if(prev.length&&nc&&!prev.some(l=>String(l.po||'').toUpperCase()===nc)){d.lines=prev.concat((d.lines||[]).map(l=>Object.assign({},l,{po:d.ct})));render();toast('Đã thêm hàng của '+d.ct+' vào phiếu. Phiếu hiện có '+d.lines.length+' dòng, thuộc '+new Set(d.lines.map(l=>String(l.po||'').toUpperCase())).size+' phụ lục.')}
+  else d.lines.forEach(l=>{if(!l.po)l.po=d.ct})}
+ d._ctl=d.ct;return r}}
+{const g=render;render=function(){const r=g.apply(this,arguments);try{const d=typeof draft==='object'&&draft;if(d&&d.lnv==='XUAT_BAN'&&d.lines&&d.lines.length&&$('savePh')){const f=$('savePh').closest('form'),tb=f&&f.querySelector('table tbody');if(tb&&tb.rows.length===d.lines.length){[...tb.rows].forEach((tr,j)=>{const po=d.lines[j].po;if(po&&tr.cells[1]&&!tr.cells[1].querySelector('.plx'))tr.cells[1].insertAdjacentHTML('beforeend',`<div class="meta plx">Phụ lục: <b>${esc(po)}</b></div>`)})}}}catch(e){console.error(e)}return r}}
+{const g=submitPhieu;submitPhieu=async function(){readHead();const d=draft;if(d&&d.lnv==='XUAT_BAN'&&!d.khongPL&&d.lines&&d.lines.length){d.lines.forEach(l=>{if(!l.po&&d.ct)l.po=d.ct});const f=d.lines.find(l=>l.po);if(f)d.ct=f.po}return g.apply(this,arguments)}}
 // ================= HÀNG PHÁT SINH KHI XUẤT BÁN (14/12/2026) =================
 // Kho xuất vượt phụ lục/đơn bán (vd bổ sung cho đủ tải xe cont): không sửa đơn gốc, ghi thành dòng phát sinh gắn đơn gốc, Kinh doanh xác nhận giá sau.
-function psCl(d){if(!d||d.lnv!=='XUAT_BAN'||!d.ct||d.khongPL||!d.lines)return[];const o=banList().find(x=>x.so.toUpperCase()===String(d.ct).toUpperCase());if(!o)return[];const nay={};d.lines.forEach(l=>{nay[l.ma]=(nay[l.ma]||0)+(+l.sl||0)});
- return Object.keys(nay).map(ma=>{const con=o.lines.filter(x=>x.ma===ma).reduce((s,x)=>s+Math.max(0,x.sl-(x.xuat||0)),0);return{ma,sl:Math.round((nay[ma]-con)*1e6)/1e6,con}}).filter(x=>x.sl>1e-9)}
+function psCl(d){if(!d||d.lnv!=='XUAT_BAN'||d.khongPL||!d.lines)return[];const G={};d.lines.forEach(l=>{const k=String(l.po||d.ct||'').trim().toUpperCase();if(!k)return;(G[k]=G[k]||[]).push(l)});const out=[];
+ Object.keys(G).forEach(k=>{const o=banList().find(x=>x.so.toUpperCase()===k);if(!o)return;const nay={};G[k].forEach(l=>{nay[l.ma]=(nay[l.ma]||0)+(+l.sl||0)});
+  Object.keys(nay).forEach(ma=>{const con=o.lines.filter(x=>x.ma===ma).reduce((s,x)=>s+Math.max(0,x.sl-(x.xuat||0)),0),sl=Math.round((nay[ma]-con)*1e6)/1e6;if(sl>1e-9)out.push({ma,sl,con,ct:o.so})})});return out}
 function psForm(){const d=typeof draft==='object'&&draft;if(!d||d.lnv!=='XUAT_BAN'||!d.lines||!d.lines.length)return;const msg=$('lmsg');if(!msg||$('psbox'))return;const L=psCl(d);if(!L.length)return;const tb=msg.nextElementSibling;if(!tb||!tb.parentNode)return;
  const div=document.createElement('div');div.id='psbox';div.className='note warn';
- div.innerHTML=`<b>Hàng phát sinh so với phụ lục ${esc(d.ct)}</b>: ${L.map(x=>`<span class="code">${esc(x.ma)}</span> +${fmt(x.sl)} (phụ lục còn ${fmt(x.con)})`).join(', ')}<label style="display:block;margin-top:8px">Lý do phát sinh <span class="pill bad">bắt buộc</span><input id="psly" value="${esc(d.psly||'')}" placeholder="vd: bổ sung cho đủ tải xe cont đi Nghệ An" autocomplete="off"></label><div class="meta">Kho vẫn xuất được ngay. Phụ lục gốc không bị sửa; Kinh doanh sẽ xác nhận đơn giá hàng phát sinh ở tab Hàng phát sinh.</div>`;
+ div.innerHTML=`<b>Hàng phát sinh so với phụ lục</b>: ${L.map(x=>`<span class="code">${esc(x.ma)}</span> +${fmt(x.sl)} (${esc(x.ct)} còn ${fmt(x.con)})`).join(', ')}<label style="display:block;margin-top:8px">Lý do phát sinh <span class="pill bad">bắt buộc</span><input id="psly" value="${esc(d.psly||'')}" placeholder="vd: bổ sung cho đủ tải xe cont đi Nghệ An" autocomplete="off"></label><div class="meta">Kho vẫn xuất được ngay. Phụ lục gốc không bị sửa; Kinh doanh sẽ xác nhận đơn giá hàng phát sinh ở tab Hàng phát sinh.</div>`;
  tb.parentNode.insertBefore(div,tb)}
 {const g=render;render=function(){const r=g.apply(this,arguments);try{psForm()}catch(e){console.error(e)}return r}}
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='psly'&&typeof draft==='object')draft.psly=e.target.value});

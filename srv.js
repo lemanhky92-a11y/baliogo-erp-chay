@@ -3870,7 +3870,7 @@ SCHEMA = 41;
   if(p && p.loainv === 'XUAT_BAN' && !String(p.ct || '').trim() && String(p.ghichu || '').indexOf('[Không theo phụ lục]') !== 0)
     throw new Error('Phiếu xuất bán phải ghi số phụ lục. Chọn phụ lục trong danh sách hoặc gõ số phụ lục (vd PL09). Hàng mẫu, hàng tặng: tích ô "Xuất không theo phụ lục" và ghi lý do. Nếu không thấy ô này, bấm Ctrl+F5 để tải lại trang.');
   var ps = (p && p.loainv === 'XUAT_BAN') ? psTinh_(p) : [];
-  if(ps.length && !String(p.psly || '').trim()) throw new Error('Phiếu có hàng xuất vượt phụ lục ' + p.ct + ' (' + ps.map(function(x){ return x.ma + ' +' + x.sl; }).join(', ') + '). Ghi lý do phát sinh (vd đủ tải xe cont) rồi lưu lại.');
+  if(ps.length && !String(p.psly || '').trim()) throw new Error('Phiếu có hàng xuất vượt phụ lục (' + ps.map(function(x){ return x.ma + ' +' + x.sl + (x.ct ? ' (' + x.ct + ')' : ''); }).join(', ') + '). Ghi lý do phát sinh (vd đủ tải xe cont) rồi lưu lại.');
   var r = f(p);
   if(ps.length){ try{ psGhi_(p, ps, r); }catch(e){ r.psLoi = String(e.message || e); } }
   return r;
@@ -3888,14 +3888,18 @@ COT_THEM.NGUOI_DUNG = (COT_THEM.NGUOI_DUNG || []).concat(['NHA_MAY']); // 14/12:
 var SX_PL_BAT_BUOC_ = true; // Sản xuất lên bồn mới bắt buộc phụ lục
 var DB_PL_BAT_BUOC_ = false; // 15/12: anh Kỳ tạm bỏ bắt buộc phụ lục khi Kinh doanh lên đơn bán; đặt true để bật lại
 SCHEMA = 46;
-function psTinh_(p){
+function psTinh_(p){ // gom dòng theo phụ lục của từng dòng (SO_PO), dòng không ghi thì theo phụ lục đầu phiếu
+  var g = {}, ord = []; (p.lines || []).forEach(function(l){ var k = String(l.po || p.ct || '').trim().toUpperCase(); if(!k) return; if(!g[k]){ g[k] = []; ord.push(k); } g[k].push(l); });
+  var out = []; ord.forEach(function(k){ psTinh1_({ct:k, lines:g[k], ngay:p.ngay}).forEach(function(x){ x.ct = k; out.push(x); }); }); return out;
+}
+function psTinh1_(p){
   var ct = String(p.ct || '').trim().toUpperCase(); if(!ct) return [];
   var tz = tz_(), db = read_('DON_BAN', tz), D = db.h, iS = D.indexOf('SO_DON'), iM = D.indexOf('MA_HANG'), iL = D.indexOf('SL'), iV = D.indexOf('NHOM_DONG'), co = false, don = {};
   db.v.forEach(function(r){ if(String(r[iS]).toUpperCase() !== ct || (iV >= 0 && r[iV] === 'VT')) return; co = true; var m = String(r[iM]); don[m] = (don[m] || 0) + (Number(r[iL]) || 0); });
   if(!co) return [];
-  var ph = read_('PHIEU', tz), dp = read_('DONG_PHIEU', tz), id = {};
-  ph.v.forEach(function(r){ if(r[ph.h.indexOf('MA_LOAI_NV')] === 'XUAT_BAN' && String(r[ph.h.indexOf('MA_CT_GOC')]).toUpperCase() === ct && r[ph.h.indexOf('TRANG_THAI')] !== 'Huỷ') id[r[ph.h.indexOf('ID_PHIEU')]] = 1; });
-  var da = {}; dp.v.forEach(function(r){ if(id[r[dp.h.indexOf('ID_PHIEU')]]) { var m = String(r[dp.h.indexOf('MA_HANG')]); da[m] = (da[m] || 0) + (Number(r[dp.h.indexOf('SL_XUAT')]) || 0); } });
+  var ph = read_('PHIEU', tz), dp = read_('DONG_PHIEU', tz), id = {}, iPo = dp.h.indexOf('SO_PO');
+  ph.v.forEach(function(r){ if(r[ph.h.indexOf('MA_LOAI_NV')] === 'XUAT_BAN' && r[ph.h.indexOf('TRANG_THAI')] !== 'Huỷ') id[r[ph.h.indexOf('ID_PHIEU')]] = String(r[ph.h.indexOf('MA_CT_GOC')]).toUpperCase(); });
+  var da = {}; dp.v.forEach(function(r){ var hd = id[r[dp.h.indexOf('ID_PHIEU')]]; if(hd === undefined) return; var k = String(iPo >= 0 ? r[iPo] : '').trim().toUpperCase() || hd; if(k !== ct) return; var m = String(r[dp.h.indexOf('MA_HANG')]); da[m] = (da[m] || 0) + (Number(r[dp.h.indexOf('SL_XUAT')]) || 0); });
   var nay = {}; (p.lines || []).forEach(function(l){ var m = String(l.ma); nay[m] = (nay[m] || 0) + (Number(l.sl) || 0); });
   var out = []; Object.keys(nay).forEach(function(m){ var con = Math.max(0, (don[m] || 0) - (da[m] || 0)), v = Math.round((nay[m] - con) * 1e6) / 1e6; if(v > 1e-9) out.push({ma:m, sl:v}); });
   return out;
@@ -3905,7 +3909,7 @@ function psGhi_(p, ps, r){
   try{
     var S = daSheet_('PS_XUAT'), h = S.h, ct = String(p.ct).trim();
     ps.forEach(function(x, i){
-      var o = {ID:'PS-' + String(r.so || '').replace(/\W/g, '') + '-' + (i + 1) + '-' + Utilities.getUuid().slice(0, 4), SO_DON:ct, MA_HANG:x.ma, SL_PS:x.sl, LY_DO:String(p.psly).trim(), SO_PHIEU:r.so || '', NGAY:String(p.ngay || '').slice(0, 10), NGUOI_TAO:me.ten || me.email || '', TRANG_THAI:'Chờ Kinh doanh xác nhận', DON_GIA:'', NGUOI_XN:'', NGAY_XN:'', GHI_CHU_KD:''};
+      var o = {ID:'PS-' + String(r.so || '').replace(/\W/g, '') + '-' + (i + 1) + '-' + Utilities.getUuid().slice(0, 4), SO_DON:String(x.ct || ct).trim(), MA_HANG:x.ma, SL_PS:x.sl, LY_DO:String(p.psly).trim(), SO_PHIEU:r.so || '', NGAY:String(p.ngay || '').slice(0, 10), NGUOI_TAO:me.ten || me.email || '', TRANG_THAI:'Chờ Kinh doanh xác nhận', DON_GIA:'', NGUOI_XN:'', NGAY_XN:'', GHI_CHU_KD:''};
       S.sh.appendRow(rowOut_(h, o, null));
     });
     bust_();
