@@ -2,6 +2,7 @@
 module.exports=function(pool,R){
  const wp=require('web-push');let vapid=null;
  const sql=`
+ create table if not exists chat_bot(h text primary key,luc timestamptz default now());
  create table if not exists chat_phong(id serial primary key,loai text not null,ten text,khoa text unique,tao_boi text,luc timestamptz default now());
  create table if not exists chat_tv(phong_id int references chat_phong(id) on delete cascade,ma text,doc_den bigint default 0,primary key(phong_id,ma));
  create table if not exists chat_ghim(phong_id int,tin_id bigint,boi text,luc timestamptz default now(),primary key(phong_id,tin_id));
@@ -43,8 +44,10 @@ module.exports=function(pool,R){
  const cache=new Map();
  async function toi(tok){if(!tok)throw new Error('Chưa đăng nhập ERP.');
   if(String(tok).startsWith('BOT:')){ // tài khoản Trợ lý: khoá nằm trong biến môi trường CHAT_BOT_KEY trên máy chủ
-   const k=process.env.CHAT_BOT_KEY||'',x=Buffer.from(String(tok).slice(4)),y=Buffer.from(k);
-   if(!k||k.length<24||x.length!==y.length||!require('crypto').timingSafeEqual(x,y))throw new Error('Chưa đăng nhập ERP.');
+   const cr=require('crypto'),k=process.env.CHAT_BOT_KEY||'',t=String(tok).slice(4),x=Buffer.from(t),y=Buffer.from(k);
+   let ok=!!k&&k.length>=24&&x.length===y.length&&cr.timingSafeEqual(x,y);
+   if(!ok&&t.length>=32){const h=cr.createHash('sha256').update(t).digest('hex');ok=(await pool.query('select 1 from chat_bot where h=$1',[h])).rows.length>0}
+   if(!ok)throw new Error('Chưa đăng nhập ERP.');
    await pool.query("insert into chat_tv(phong_id,ma) select id,'BOT' from chat_phong where loai='nhom' on conflict do nothing");
    return{ma:'BOT',ten:'Trợ lý',admin:false};}
 const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
@@ -57,6 +60,7 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
  const TU=`from chat_tin t left join chat_tin q on q.id=t.tra_loi and q.phong_id=t.phong_id`;
  const H={
   async toi(me){return me;},
+  async 'bot-khoa'(me){if(!me.admin)throw new Error('Chỉ quản trị viên được tạo khoá Trợ lý.');const cr=require('crypto'),k=cr.randomBytes(24).toString('hex');await pool.query('delete from chat_bot');await pool.query('insert into chat_bot(h) values($1)',[cr.createHash('sha256').update(k).digest('hex')]);return{khoa:k};},
   async nguoi(me){return nv().filter(x=>x.ma!==me.ma);},
   async 'tv-ql'(me,b){await lamThanhVien(b.phong,me);const p=(await q('select loai,ten,tao_boi from chat_phong where id=$1',[b.phong]))[0];if(!p||p.loai!=='nhom')throw new Error('Chỉ nhóm mới có danh sách thành viên.');
    const r=(await q('select ma from chat_tv where phong_id=$1',[b.phong])).map(x=>x.ma),n=Object.fromEntries(nv().map(x=>[x.ma,x]));
