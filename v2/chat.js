@@ -86,6 +86,7 @@ module.exports=function(pool,R){
    const tt=sau?await q(`select ${COT} ${TU} where t.phong_id=$1 and t.chuoi is null and t.id<=$2 order by t.id desc limit 60`,[b.phong,sau]):[];
    const tv=await q('select ma,doc_den from chat_tv where phong_id=$1',[b.phong]);const ten=Object.fromEntries(nv().map(x=>[x.ma,x.ten]));
    return{ds,tt,tv:tv.length,doc:tv.map(x=>({ma:x.ma,ten:ten[x.ma]||x.ma,d:Number(x.doc_den)}))};},
+  async 'tin-chuoi'(me,b){const r=await q('select phong_id,chuoi from chat_tin where id=$1',[b.id]);if(!r.length)throw new Error('Không có tin.');await lamThanhVien(r[0].phong_id,me);return{phong:r[0].phong_id,chuoi:r[0].chuoi||null};},
   async chuoi(me,b){await lamThanhVien(b.phong,me);
    const g=await q(`select ${COT} ${TU} where t.phong_id=$1 and t.id=$2`,[b.phong,b.goc]);
    const ds=await q(`select ${COT} ${TU} where t.phong_id=$1 and t.chuoi=$2 order by t.id`,[b.phong,b.goc]);return{goc:g[0]||null,ds};},
