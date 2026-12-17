@@ -41,7 +41,13 @@ module.exports=function(pool,R){
  const nv=()=>{const s=R.sheets.get('NHAN_VIEN');if(!s)return[];const h=s.data[0],i=n=>h.indexOf(n);
   return s.data.slice(1).filter(r=>r[i('MA_NV')]&&!/nghỉ|thôi/i.test(String(r[i('TRANG_THAI')]||''))).map(r=>({ma:String(r[i('MA_NV')]),ten:String(r[i('HO_TEN')]||''),pb:String(r[i('BO_PHAN')]||r[i('CHUC_VU')]||'')}));};
  const cache=new Map();
- async function toi(tok){if(!tok)throw new Error('Chưa đăng nhập ERP.');const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
+ async function toi(tok){if(!tok)throw new Error('Chưa đăng nhập ERP.');
+  if(String(tok).startsWith('BOT:')){ // tài khoản Trợ lý: khoá nằm trong biến môi trường CHAT_BOT_KEY trên máy chủ
+   const k=process.env.CHAT_BOT_KEY||'',x=Buffer.from(String(tok).slice(4)),y=Buffer.from(k);
+   if(!k||k.length<24||x.length!==y.length||!require('crypto').timingSafeEqual(x,y))throw new Error('Chưa đăng nhập ERP.');
+   await pool.query("insert into chat_tv(phong_id,ma) select id,'BOT' from chat_phong where loai='nhom' on conflict do nothing");
+   return{ma:'BOT',ten:'Trợ lý',admin:false};}
+const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
   const u=await R.goi(tok,'chatToi',[],'');cache.set(tok,{u,h:Date.now()+60e3});return u;}
  const q=(t,p)=>pool.query(t,p).then(r=>r.rows);
  async function lamThanhVien(p,me){const r=await q('select 1 from chat_tv where phong_id=$1 and ma=$2',[p,me.ma]);if(!r.length)throw new Error('Bạn không ở trong cuộc trò chuyện này.');}
