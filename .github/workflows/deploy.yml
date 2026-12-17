@@ -1,0 +1,14 @@
+name: Deploy to Render
+on:
+  push:
+    branches: [main]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploy hook
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          test -n "$HOOK" || { echo "Thiếu secret RENDER_DEPLOY_HOOK"; exit 1; }
+          curl -fsS -X POST "$HOOK" > /dev/null && echo "Đã gọi Render deploy"
