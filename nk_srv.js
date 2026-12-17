@@ -65,3 +65,22 @@ SRV.napKho = function(fileId, thu){
     return kq;
   } finally { if(lock) lock.releaseLock(); }
 };
+
+// 17/12: tài khoản bị khoá một nhà máy (NGUOI_DUNG.NHA_MAY) chỉ nhận dữ liệu nhân sự, chấm công, lương của nhà máy đó, lọc ngay ở máy chủ
+(function(){
+  var f = SRV.boot;
+  SRV.boot = function(force){
+    var r = f(force);
+    if(!r || !r.me || r.me.admin || !r.me.nm || !r.z) return r;
+    var nmOf = function(v){ return String(v || '').trim() === 'Bawin' ? 'Bawin' : 'Bali'; }, want = nmOf(r.me.nm);
+    var nv = readC_('NHAN_VIEN', tz_()), iM = nv.h.indexOf('MA_NV'), iN = nv.h.indexOf('NHA_MAY'), mp = {};
+    nv.v.forEach(function(x){ mp[String(x[iM])] = nmOf(iN < 0 ? '' : x[iN]); });
+    var t = unzip_(r.z), own = String(r.me.manv || '');
+    Object.keys(t).forEach(function(n){
+      var T = t[n]; if(!T || !T.h || !T.v) return; var j = T.h.indexOf('MA_NV'); if(j < 0) return;
+      T.v = T.v.filter(function(x){ var m = String(x[j] == null ? '' : x[j]); return !m || m === own || mp[m] == null || mp[m] === want; });
+    });
+    r.z = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(t), 'application/json')).getBytes());
+    return r;
+  };
+})();
