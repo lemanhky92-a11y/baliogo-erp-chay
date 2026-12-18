@@ -49,7 +49,7 @@ module.exports=function(pool,R){
    if(!ok&&t.length>=32){const h=cr.createHash('sha256').update(t).digest('hex');ok=(await pool.query('select 1 from chat_bot where h=$1',[h])).rows.length>0}
    if(!ok)throw new Error('Chưa đăng nhập ERP.');
    await pool.query("insert into chat_tv(phong_id,ma) select id,'BOT' from chat_phong where loai='nhom' on conflict do nothing");
-   return{ma:'BOT',ten:'Trợ lý',admin:false};}
+   return{ma:'BOT',ten:'Mạnh Kỳ',admin:false};}
 const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
   const u=await R.goi(tok,'chatToi',[],'');cache.set(tok,{u,h:Date.now()+60e3});return u;}
  const q=(t,p)=>pool.query(t,p).then(r=>r.rows);
