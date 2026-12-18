@@ -308,7 +308,10 @@ svg.cl{width:100%;height:160px;display:block}.ax{font-size:9px;fill:var(--mute)}
 #printHost .ptb{width:100%;border-collapse:collapse;margin:6px 0}
 #printHost .ptb th,#printHost .ptb td{border:1px solid #555;padding:4px 6px;font-size:12px}
 #printHost .ptb th{background:#f2f2f2}#printHost .ptb tr.pt td{font-weight:700;background:#fafafa}
-#printHost .pgc{margin-top:6px}#printHost .pngay{text-align:right;margin-top:14px;font-style:italic}
+#printHost .pgc{margin-top:6px}
+#printHost .dkh{margin:12px 0 4px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:#C8261C;border-bottom:2px solid #F7A01A;padding-bottom:3px}
+#printHost .dkt{width:100%;border-collapse:collapse;margin:0 0 6px}#printHost .dkt td{border:1px solid #888;padding:6px 8px;font-size:12px;vertical-align:top;line-height:1.45}
+#printHost .dkt td.dkl{width:24%;background:#FFF3E3;font-weight:700}#printHost .dkt td.dkn{white-space:pre-wrap}#printHost .pngay{text-align:right;margin-top:14px;font-style:italic}
 #printHost .pky{display:flex;justify-content:space-around;margin-top:8px;text-align:center}
 #printHost .pky>div{display:flex;flex-direction:column;min-width:140px;min-height:110px}#printHost .pky i{font-size:11px;color:#555}#printHost .pky span{margin-top:auto;font-weight:600}
 #printHost .pft{margin-top:18px;font-size:10px;color:#777;border-top:1px solid #ddd;padding-top:4px}
@@ -2018,7 +2021,7 @@ const IN={
   const R=d.lines.map((l,i)=>{const it=M.byMa[l.MA_HANG]||{},v=(+l.SL_DAT||0)*(+l.DON_GIA||0);tt+=v;return [i+1,l.MA_HANG,it.ten||'',it.dvt||'',fmt(l.SL_DAT),docSo(l.DON_GIA),docSo(v),fmt(nh[l.MA_HANG]||0),String(l.GHI_CHU&&l.GHI_CHU!==d.gc?l.GHI_CHU:'')]});
   inTrang({tieuDe:'ĐƠN ĐẶT HÀNG',so:d.so,ngay:d.ngay,info:[['Nhà cung cấp',(M.DT[d.ncc]||'')+' ('+d.ncc+')'],['Ngày giao hẹn',dmy(d.giao)],['Trạng thái',d.tt]],
    cols:[['STT','center'],['Mã hàng'],['Tên hàng'],['ĐVT','center'],['SL đặt','right'],['Đơn giá','right'],['Thành tiền','right'],['Đã nhận','right'],['Yêu cầu chất lượng / ghi chú']],rows:R,tong:['','','Cộng','','','',docSo(tt),'',''],ghiChu:d.gc,
-   html:(()=>{const k=dkOf(d.lines[0]);const a=DK_COT.filter(([c])=>k[c]);return a.length?`<div class="pgc" style="margin-top:8px"><b>Điều khoản đơn hàng</b>${a.map(([c,t],i)=>`<div>${i+1}. <b>${t}:</b> ${esc(k[c]).replace(/\n/g,'<br>')}</div>`).join('')}</div>`:''})(),
+   html:(()=>{const k=dkOf(d.lines[0]);const a=DK_COT.filter(([c])=>k[c]);return a.length?`<div class="dkh">Điều khoản đơn hàng</div><table class="dkt">${a.map(([c,t],i)=>`<tr><td class="dkl">${i+1}. ${t}</td><td class="dkn">${esc(k[c])}</td></tr>`).join('')}</table>`:''})(),
    ky:[['Người lập',''],['Trưởng phòng Mua hàng',''],['Giám đốc',GD()],['Nhà cung cấp xác nhận','']]})},
  db(so){const o=banList().find(x=>x.so===so);if(!o)return;const c=ctOf(so);
   const R=o.lines.map((l,i)=>{const it=M.byMa[l.ma]||{};return [i+1,l.ma,it.ten||'',it.dvt||'',fmt(l.sl),inThung(it,l.sl),l.gia?docSo(l.gia):'',l.ck?fmt(l.ck)+'%':'',l.tien?docSo(l.tien):'',fmt(c.x[l.ma]||0)]});
