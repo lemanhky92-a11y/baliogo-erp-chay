@@ -206,7 +206,7 @@ var COT_THEM = {
   NGHI_PHEP: ['NGUOI_GUI','BAN_GIAO','TP_DUYET','TP_LUC','NS_DUYET','NS_LUC','GD_DUYET','GD_LUC','Y_KIEN','LOAI_DON','TU_GIO','DEN_GIO','SO_GIO','NOI_DEN','BAO_BLD'],
   NHAN_VIEN: ['SO_TK','NGAN_HANG'],
   NGUOI_DUNG: ['MA_NV'], PHAN_QUYEN: ['MA_NV','KD','GIA_MUA','GIA_BAN','QC'], DM_PHONG_BAN: ['CAP_TREN'], DM_DOI_TAC: ['KENH','DIEN_THOAI','DIA_CHI','MA_NCC_MUA','NGUOI_LIEN_HE','MST','VIET_TAT'],
-  DON_MUA: ['NHA_MAY','NHOM_HANG','DUNG_SAI','PHU_LUC','NHAN_HANG','VAN_DE','SO_PO_GOC','NGUON'],
+  DON_MUA: ['NHA_MAY','NHOM_HANG','DUNG_SAI','PHU_LUC','NHAN_HANG','VAN_DE','SO_PO_GOC','NGUON','HAN_TT','DK_GIAO','CHUNG_TU','YC_CL','DK_VP'],
   BANG_LUONG: ['THUONG_HTSX','TN_TINH_THUE','NGUOI_PT'],
   CO_CAU_LUONG: ['CACH_TINH','GIA_OT_THUONG','GIA_OT_CN','GIA_OT_LE','GIA_OT_DEM','TY_LE_BH','CC_KIEU']
 };
@@ -3888,7 +3888,7 @@ COT_THEM.NGUOI_DUNG = (COT_THEM.NGUOI_DUNG || []).concat(['NHA_MAY']); // 14/12:
 (function(){ var f = SRV.savePhieu; SRV.savePhieu = function(p){ var me = meNow_(); if(me && me.nm && p){ if(p.nm && p.nm !== me.nm) throw new Error('Tài khoản này chỉ được lập phiếu cho nhà máy ' + me.nm + '.'); p.nm = me.nm; } return f.apply(this, arguments); }; })();
 var SX_PL_BAT_BUOC_ = true; // Sản xuất lên bồn mới bắt buộc phụ lục
 var DB_PL_BAT_BUOC_ = false; // 15/12: anh Kỳ tạm bỏ bắt buộc phụ lục khi Kinh doanh lên đơn bán; đặt true để bật lại
-SCHEMA = 46;
+SCHEMA = 47;
 function psTinh_(p){ // gom dòng theo phụ lục của từng dòng (SO_PO), dòng không ghi thì theo phụ lục đầu phiếu
   var g = {}, ord = []; (p.lines || []).forEach(function(l){ var k = String(l.po || p.ct || '').trim().toUpperCase(); if(!k) return; if(!g[k]){ g[k] = []; ord.push(k); } g[k].push(l); });
   var out = []; ord.forEach(function(k){ psTinh1_({ct:k, lines:g[k], ngay:p.ngay}).forEach(function(x){ x.ct = k; out.push(x); }); }); return out;
