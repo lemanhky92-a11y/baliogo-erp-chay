@@ -71,6 +71,17 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
    const sd=don.map(x=>x.so_don);
    const nhap=(await pool.query("select p.id_phieu,p.so_phieu,p.ngay::text as ngay,p.kho,p.ma_ct_goc,p.trang_thai,p.nguoi_lap,p.ma_doi_tac,(select json_agg(json_build_object('ma_hang',d.ma_hang,'sl_nhap',d.sl_nhap)) from dong_phieu d where d.id_phieu=p.id_phieu) as dong from phieu p where p.ngay=$1::date and p.loai ilike 'nh%' and coalesce(p.trang_thai,'')<>'Huỷ' and (p.ma_doi_tac=any($2) or p.ma_ct_goc=any($3)) order by p.id_phieu",[ngay,ma,sd])).rows;
    return{ngay,ncc:dt,don,nhap};},
+  // CHỈ ĐỌC, mọi bảng nghiệp vụ như admin (anh Kỳ duyệt 18/12), TRỪ bảng bí mật (PIN, khoá, token, chat).
+  async 'bot-bang'(me,b){if(me.ma!=='BOT')throw new Error('Lệnh này chỉ dành cho khoá Trợ lý.');
+   const bang=String(b.bang||'').toLowerCase();
+   if(!bang){const r=await pool.query("select table_name from information_schema.tables where table_schema='public' and table_name not like 'chat\\_%' and table_name not in ('he_thong','tai_khoan','nguoi_dung_pin') order by 1");return{bang:r.rows.map(x=>x.table_name)};}
+   if(/^chat_|^he_thong$|^tai_khoan$|pin|token|khoa|secret/.test(bang))throw new Error('Bảng này không cho đọc.');
+   const c=(await pool.query("select column_name from information_schema.columns where table_schema='public' and table_name=$1 order by ordinal_position",[bang])).rows.map(x=>x.column_name);
+   if(!c.length)throw new Error('Không có bảng '+bang);
+   const sel=(Array.isArray(b.cot)&&b.cot.length?b.cot.map(x=>String(x).toLowerCase()):c).filter(x=>c.includes(x));
+   if(!sel.length)throw new Error('Cột không hợp lệ.');
+   const w=[],v=[];Object.entries(b.loc||{}).forEach(([k,x])=>{k=k.toLowerCase();if(!c.includes(k))return;v.push(Array.isArray(x)?x.map(String):String(x));w.push(Array.isArray(x)?'"'+k+'"::text=any($'+v.length+')':'"'+k+'"::text ilike $'+v.length)});
+   const cl=await pool.connect();try{await cl.query('begin read only');const r=await cl.query('select '+sel.map(x=>'"'+x+'"').join(',')+' from "'+bang+'"'+(w.length?' where '+w.join(' and '):'')+(c.includes(String(b.sx||'').toLowerCase())?' order by "'+String(b.sx).toLowerCase()+'" '+(b.giam?'desc':'asc'):'')+' limit '+Math.min(Number(b.gioi_han)||200,2000),v);await cl.query('rollback');return{cot:sel,so_dong:r.rows.length,ds:r.rows};}finally{cl.release();}},
   async nguoi(me){return nv().filter(x=>x.ma!==me.ma);},
   async 'tv-ql'(me,b){await lamThanhVien(b.phong,me);const p=(await q('select loai,ten,tao_boi from chat_phong where id=$1',[b.phong]))[0];if(!p||p.loai!=='nhom')throw new Error('Chỉ nhóm mới có danh sách thành viên.');
    const r=(await q('select ma from chat_tv where phong_id=$1',[b.phong])).map(x=>x.ma),n=Object.fromEntries(nv().map(x=>[x.ma,x]));
