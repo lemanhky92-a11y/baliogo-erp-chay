@@ -61,6 +61,16 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
  const H={
   async toi(me){return me;},
   async 'bot-khoa'(me){if(!me.admin)throw new Error('Chỉ quản trị viên được tạo khoá Trợ lý.');const cr=require('crypto'),k=cr.randomBytes(24).toString('hex');await pool.query('delete from chat_bot');await pool.query('insert into chat_bot(h) values($1)',[cr.createHash('sha256').update(k).digest('hex')]);return{khoa:k};},
+  // CHỈ ĐỌC cho khoá Trợ lý (anh Kỳ duyệt 18/12): đơn mua của một NCC + phiếu nhập kho theo ngày. Không giá, không lương.
+  async 'bot-don-mua'(me,b){if(me.ma!=='BOT')throw new Error('Lệnh này chỉ dành cho khoá Trợ lý.');
+   const ncc=String(b.ncc||'').trim();if(ncc.length<2)throw new Error('Thiếu tên nhà cung cấp.');
+   const ngay=/^\d{4}-\d{2}-\d{2}$/.test(String(b.ngay||''))?b.ngay:new Date(Date.now()+7*3600e3).toISOString().slice(0,10);
+   const dt=(await pool.query("select ma_doi_tac,ten_doi_tac from dm_doi_tac where ten_doi_tac ilike $1 or ma_doi_tac ilike $1",['%'+ncc+'%'])).rows;
+   const ma=dt.map(x=>x.ma_doi_tac);if(!ma.length)return{ncc:[],don:[],nhap:[]};
+   const don=(await pool.query("select so_don,min(ngay)::text as ngay,min(ngay_giao)::text as ngay_giao,max(trang_thai) as trang_thai,json_agg(json_build_object('ma_hang',ma_hang,'sl_dat',sl_dat) order by id) as dong from don_mua where ma_doi_tac=any($1) group by so_don order by min(ngay) desc limit 60",[ma])).rows;
+   const sd=don.map(x=>x.so_don);
+   const nhap=(await pool.query("select p.id_phieu,p.so_phieu,p.ngay::text as ngay,p.kho,p.ma_ct_goc,p.trang_thai,p.nguoi_lap,p.ma_doi_tac,(select json_agg(json_build_object('ma_hang',d.ma_hang,'sl_nhap',d.sl_nhap)) from dong_phieu d where d.id_phieu=p.id_phieu) as dong from phieu p where p.ngay=$1::date and p.loai ilike 'nh%' and coalesce(p.trang_thai,'')<>'Huỷ' and (p.ma_doi_tac=any($2) or p.ma_ct_goc=any($3)) order by p.id_phieu",[ngay,ma,sd])).rows;
+   return{ngay,ncc:dt,don,nhap};},
   async nguoi(me){return nv().filter(x=>x.ma!==me.ma);},
   async 'tv-ql'(me,b){await lamThanhVien(b.phong,me);const p=(await q('select loai,ten,tao_boi from chat_phong where id=$1',[b.phong]))[0];if(!p||p.loai!=='nhom')throw new Error('Chỉ nhóm mới có danh sách thành viên.');
    const r=(await q('select ma from chat_tv where phong_id=$1',[b.phong])).map(x=>x.ma),n=Object.fromEntries(nv().map(x=>[x.ma,x]));
