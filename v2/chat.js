@@ -22,6 +22,8 @@ module.exports=function(pool,R){
  create table if not exists chat_pu(tin_id bigint references chat_tin(id) on delete cascade,ma text,bt text,primary key(tin_id,ma,bt));
  create table if not exists chat_cfg(k text primary key,v text);
  create table if not exists chat_push(endpoint text primary key,ma text,p256dh text,auth text,luc timestamptz default now());
+ create table if not exists chat_mk(ma text primary key,salt text,h text,luc timestamptz default now());
+ create table if not exists chat_khoa(phong_id int references chat_phong(id) on delete cascade,ma text,luc timestamptz default now(),primary key(phong_id,ma));
  create index if not exists chat_tin_phong on chat_tin(phong_id,id);`;
  let san=null;const khoiTao=()=>san||(san=pool.query(sql).then(async()=>{
   let r=await pool.query("select v from chat_cfg where k='vapid'");
@@ -37,7 +39,9 @@ module.exports=function(pool,R){
   let lienQuan=new Set();if(chuoi){const lq=await pool.query('select tu from chat_tin where id=$1 union select tu from chat_tin where chuoi=$1',[chuoi]);lq.rows.forEach(x=>lienQuan.add(x.tu))}
   const pl3=JSON.stringify({t:'💬 '+me.ten+' đã trả lời trong chuỗi của bạn'+(p.loai==='nhom'?' · '+p.ten:''),b:(text||('[File] '+(tepTen||''))).slice(0,140),p:phong,m:tinId||0});
   const pl1=JSON.stringify({t:tit,b:body,p:phong,m:tinId||0}),pl2=JSON.stringify({t:'📣 '+me.ten+' đã nhắc đến bạn'+(p.loai==='nhom'?' trong '+p.ten:''),b:body,p:phong,m:tinId||0});
-  await Promise.all(subs.map(x=>wp.sendNotification({endpoint:x.endpoint,keys:{p256dh:x.p256dh,auth:x.auth}},nhac(x.ma)?pl2:(lienQuan.has(x.ma)?pl3:pl1),{TTL:3600}).catch(e=>{if(e.statusCode===404||e.statusCode===410)return pool.query('delete from chat_push where endpoint=$1',[x.endpoint])})));
+  const khoaSet=new Set((await pool.query('select ma from chat_khoa where phong_id=$1',[phong])).rows.map(x=>x.ma));
+  const plK=JSON.stringify({t:'🔒 '+(p.loai==='nhom'?p.ten:me.ten),b:'Có tin nhắn mới trong cuộc trò chuyện đã khoá.',p:phong,m:tinId||0});
+  await Promise.all(subs.map(x=>wp.sendNotification({endpoint:x.endpoint,keys:{p256dh:x.p256dh,auth:x.auth}},khoaSet.has(x.ma)?plK:(nhac(x.ma)?pl2:(lienQuan.has(x.ma)?pl3:pl1)),{TTL:3600}).catch(e=>{if(e.statusCode===404||e.statusCode===410)return pool.query('delete from chat_push where endpoint=$1',[x.endpoint])})));
  }catch(e){console.error('push',e.message)}}
  const nv=()=>{const s=R.sheets.get('NHAN_VIEN');if(!s)return[];const h=s.data[0],i=n=>h.indexOf(n);
   return s.data.slice(1).filter(r=>r[i('MA_NV')]&&!/nghỉ|thôi/i.test(String(r[i('TRANG_THAI')]||''))).map(r=>({ma:String(r[i('MA_NV')]),ten:String(r[i('HO_TEN')]||''),pb:String(r[i('BO_PHAN')]||r[i('CHUC_VU')]||'')}));};
@@ -54,12 +58,38 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
   const u=await R.goi(tok,'chatToi',[],'');cache.set(tok,{u,h:Date.now()+60e3});return u;}
  const q=(t,p)=>pool.query(t,p).then(r=>r.rows);
  async function lamThanhVien(p,me){const r=await q('select 1 from chat_tv where phong_id=$1 and ma=$2',[p,me.ma]);if(!r.length)throw new Error('Bạn không ở trong cuộc trò chuyện này.');}
+ // KHOÁ MẬT KHẨU: mỗi người tự đặt 1 mật khẩu chat, rồi khoá những cuộc trò chuyện mình muốn. Khoá chỉ có hiệu lực với chính người đó.
+ // Mở khoá được 1 "vé" ngắn hạn giữ trong bộ nhớ máy chủ (30 phút không dùng thì hết, tải lại trang phải nhập lại).
+ const cr=require('crypto'),VE=new Map(),SAI=new Map();
+ const bam=(mk,salt)=>cr.scryptSync(String(mk),salt,32).toString('hex');
+ async function daKhoa(p,ma){return (await q('select 1 from chat_khoa where phong_id=$1 and ma=$2',[p,ma])).length>0;}
+ function veOk(me,p,ve){const v=VE.get(String(ve||''));if(!v||v.ma!==me.ma||v.p!==Number(p)||v.h<Date.now())return false;v.h=Date.now()+30*60e3;return true;}
+ async function choXem(p,me,b){if(await daKhoa(p,me.ma)&&!veOk(me,p,b.ve)){const e=new Error('🔒 Cuộc trò chuyện này đã khoá. Nhập mật khẩu để xem.');e.khoa=true;throw e;}}
+ async function kiemMk(me,mk){const n=SAI.get(me.ma)||{n:0,h:0};if(n.n>=5&&n.h>Date.now())throw new Error('Nhập sai mật khẩu 5 lần. Vui lòng thử lại sau '+Math.ceil((n.h-Date.now())/60e3)+' phút.');
+  const r=(await q('select salt,h from chat_mk where ma=$1',[me.ma]))[0];if(!r)throw new Error('Bạn chưa đặt mật khẩu chat.');
+  const a=Buffer.from(bam(mk,r.salt),'hex'),c=Buffer.from(r.h,'hex');
+  if(a.length!==c.length||!cr.timingSafeEqual(a,c)){const m={n:(n.h<Date.now()&&n.n>=5?0:n.n)+1,h:Date.now()+5*60e3};SAI.set(me.ma,m);throw new Error('Mật khẩu không đúng'+(m.n>=5?'. Đã sai 5 lần, vui lòng thử lại sau 5 phút.':' (còn '+(5-m.n)+' lần thử).'));}
+  SAI.delete(me.ma);}
+ function capVe(me,p){const v=cr.randomBytes(18).toString('hex');VE.set(v,{ma:me.ma,p:Number(p),h:Date.now()+30*60e3});if(VE.size>5000)for(const [k,x] of VE)if(x.h<Date.now())VE.delete(k);return v;}
+ const mkHopLe=mk=>{mk=String(mk||'');if(mk.length<4||mk.length>32)throw new Error('Mật khẩu cần từ 4 đến 32 ký tự.');return mk;};
  const COT=`t.id,t.tu,t.tu_ten,case when t.thu_hoi then '' else t.noi_dung end as noi_dung,t.ref,case when t.thu_hoi then null else t.tep_id end as tep_id,t.tep_ten,t.tep_loai,t.luc,t.tra_loi,t.chuoi,t.sua_luc,t.thu_hoi,case when t.thu_hoi then null else t.lk end as lk,t.lk_tieu,t.lk_loai,t.lk_tom,q.tu_ten as q_ten,q.noi_dung as q_nd,q.tep_ten as q_tep,
   (select count(*) from chat_tin r where r.chuoi=t.id) as so_tl,(select json_agg(x order by x.id) from (select id,tu,tu_ten,case when thu_hoi then '' else noi_dung end as noi_dung,thu_hoi,tep_ten from chat_tin r where r.chuoi=t.id order by id desc limit 2) x) as tl2,(select max(r.tu_ten) from chat_tin r where r.id=(select max(id) from chat_tin where chuoi=t.id)) as tl_cuoi,
   (select coalesce(json_object_agg(bt,mm),'{}'::json) from (select bt,json_agg(ma) mm from chat_pu where tin_id=t.id group by bt) z) as pu`;
  const TU=`from chat_tin t left join chat_tin q on q.id=t.tra_loi and q.phong_id=t.phong_id`;
  const H={
   async toi(me){return me;},
+  async 'khoa-tt'(me){const r=await q('select 1 from chat_mk where ma=$1',[me.ma]);return{co_mk:r.length>0};},
+  async 'khoa-dat-mk'(me,b){if(me.ma==='BOT')throw new Error('Tài khoản này không dùng khoá.');const mk=mkHopLe(b.mk);
+   const co=(await q('select 1 from chat_mk where ma=$1',[me.ma])).length>0;if(co)await kiemMk(me,b.mk_cu);
+   const salt=cr.randomBytes(16).toString('hex');await pool.query('insert into chat_mk(ma,salt,h,luc) values($1,$2,$3,now()) on conflict(ma) do update set salt=excluded.salt,h=excluded.h,luc=now()',[me.ma,salt,bam(mk,salt)]);
+   for(const [k,x] of VE)if(x.ma===me.ma)VE.delete(k);return{ok:true};},
+  async 'khoa-bat'(me,b){await lamThanhVien(b.phong,me);await kiemMk(me,b.mk);await pool.query('insert into chat_khoa(phong_id,ma) values($1,$2) on conflict do nothing',[b.phong,me.ma]);return{ok:true,ve:capVe(me,b.phong)};},
+  async 'khoa-tat'(me,b){await lamThanhVien(b.phong,me);await kiemMk(me,b.mk);await pool.query('delete from chat_khoa where phong_id=$1 and ma=$2',[b.phong,me.ma]);return{ok:true};},
+  async 'khoa-mo'(me,b){await lamThanhVien(b.phong,me);await kiemMk(me,b.mk);return{ve:capVe(me,b.phong)};},
+  // Quên mật khẩu chat: xác minh lại bằng mã PIN đăng nhập ERP, xoá mật khẩu cũ để đặt mới (các cuộc trò chuyện vẫn giữ khoá).
+  async 'khoa-quen'(me,b,tok){if(String(me.ma).startsWith('CHU:')||me.ma==='BOT')throw new Error('Tài khoản này không đăng nhập bằng PIN. Vui lòng nhờ quản trị viên hỗ trợ.');
+   try{await R.goi('','dangNhap',[me.ma,String(b.pin||'')],'');}catch(e){throw new Error(e.message||'Mã PIN không đúng.');}
+   await pool.query('delete from chat_mk where ma=$1',[me.ma]);for(const [k,x] of VE)if(x.ma===me.ma)VE.delete(k);SAI.delete(me.ma);return{ok:true};},
   async 'bot-khoa'(me){if(!me.admin)throw new Error('Chỉ quản trị viên được tạo khoá Trợ lý.');const cr=require('crypto'),k=cr.randomBytes(24).toString('hex');await pool.query('delete from chat_bot');await pool.query('insert into chat_bot(h) values($1)',[cr.createHash('sha256').update(k).digest('hex')]);return{khoa:k};},
   // CHỈ ĐỌC cho khoá Trợ lý (anh Kỳ duyệt 18/12): đơn mua của một NCC + phiếu nhập kho theo ngày. Không giá, không lương.
   async 'bot-don-mua'(me,b){if(me.ma!=='BOT')throw new Error('Lệnh này chỉ dành cho khoá Trợ lý.');
@@ -95,9 +125,10 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
    const rs=await q(`select p.id,p.loai,p.ten,
      (select string_agg(ma,',') from chat_tv where phong_id=p.id and ma<>$1) as khac,
      (select count(*) from chat_tin t where t.phong_id=p.id and t.id>m.doc_den and t.tu<>$1) as chua,
-     (select row_to_json(x) from (select tu_ten,case when thu_hoi then 'Tin nhắn đã thu hồi' else noi_dung end as noi_dung,tep_ten,lk_tieu,luc,id from chat_tin where phong_id=p.id order by id desc limit 1) x) as cuoi
+     (select row_to_json(x) from (select tu_ten,case when thu_hoi then 'Tin nhắn đã thu hồi' else noi_dung end as noi_dung,tep_ten,lk_tieu,luc,id from chat_tin where phong_id=p.id order by id desc limit 1) x) as cuoi,
+     exists(select 1 from chat_khoa k where k.phong_id=p.id and k.ma=$1) as khoa
      from chat_phong p join chat_tv m on m.phong_id=p.id and m.ma=$1`,[me.ma]);
-   return rs.map(r=>({id:r.id,loai:r.loai,ten:r.loai==='nhom'?r.ten:(ten[r.khac]||r.khac||'(đã nghỉ)'),voi:r.loai==='dm'?r.khac:null,chua:Number(r.chua),cuoi:r.cuoi,sx:r.cuoi?r.cuoi.id:0})).sort((a,b)=>b.sx-a.sx);},
+   return rs.map(r=>({khoa:!!r.khoa,id:r.id,loai:r.loai,ten:r.loai==='nhom'?r.ten:(ten[r.khac]||r.khac||'(đã nghỉ)'),voi:r.loai==='dm'?r.khac:null,chua:Number(r.chua),cuoi:r.khoa&&r.cuoi?{luc:r.cuoi.luc,id:r.cuoi.id,noi_dung:'🔒 Đã khoá bằng mật khẩu'}:r.cuoi,sx:r.cuoi?r.cuoi.id:0})).sort((a,b)=>b.sx-a.sx);},
   async 'chua-doc'(me){const r=await q(`select count(*) n from chat_tin t join chat_tv m on m.phong_id=t.phong_id and m.ma=$1 where t.id>m.doc_den and t.tu<>$1`,[me.ma]);return{n:Number(r[0].n)};},
   async 'mo-dm'(me,b){const voi=String(b.voi||'');if(!voi||voi===me.ma)throw new Error('Chọn người để nhắn.');
    const khoa='dm:'+[me.ma,voi].sort().join('|');
@@ -111,14 +142,14 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
    for(const m of tv)await pool.query('insert into chat_tv(phong_id,ma) values($1,$2) on conflict do nothing',[r[0].id,m]);return{id:r[0].id};},
   async 'them-tv'(me,b){await lamThanhVien(b.phong,me);const p=(await q('select loai from chat_phong where id=$1',[b.phong]))[0];if(!p||p.loai!=='nhom')throw new Error('Chỉ thêm người vào nhóm.');
    for(const m of (b.tv||[]))await pool.query('insert into chat_tv(phong_id,ma) values($1,$2) on conflict do nothing',[b.phong,String(m)]);return{ok:true};},
-  async tin(me,b){await lamThanhVien(b.phong,me);const sau=Number(b.sau||0);
+  async tin(me,b){await lamThanhVien(b.phong,me);await choXem(b.phong,me,b);const sau=Number(b.sau||0);
    const ds=await q(`select ${COT} ${TU} where t.phong_id=$1 and t.id>$2 and t.chuoi is null order by t.id desc limit 200`,[b.phong,sau]);ds.reverse();
    await pool.query('update chat_tv set doc_den=greatest(doc_den,(select coalesce(max(id),0) from chat_tin where phong_id=$1)) where phong_id=$1 and ma=$2',[b.phong,me.ma]);
    const tt=sau?await q(`select ${COT} ${TU} where t.phong_id=$1 and t.chuoi is null and t.id<=$2 order by t.id desc limit 60`,[b.phong,sau]):[];
    const tv=await q('select ma,doc_den from chat_tv where phong_id=$1',[b.phong]);const ten=Object.fromEntries(nv().map(x=>[x.ma,x.ten]));
    return{ds,tt,tv:tv.length,doc:tv.map(x=>({ma:x.ma,ten:ten[x.ma]||x.ma,d:Number(x.doc_den)}))};},
   async 'tin-chuoi'(me,b){const r=await q('select phong_id,chuoi from chat_tin where id=$1',[b.id]);if(!r.length)throw new Error('Không có tin.');await lamThanhVien(r[0].phong_id,me);return{phong:r[0].phong_id,chuoi:r[0].chuoi||null};},
-  async chuoi(me,b){await lamThanhVien(b.phong,me);
+  async chuoi(me,b){await lamThanhVien(b.phong,me);await choXem(b.phong,me,b);
    const g=await q(`select ${COT} ${TU} where t.phong_id=$1 and t.id=$2`,[b.phong,b.goc]);
    const ds=await q(`select ${COT} ${TU} where t.phong_id=$1 and t.chuoi=$2 order by t.id`,[b.phong,b.goc]);return{goc:g[0]||null,ds};},
   async sua(me,b){const r=await q('select tu,thu_hoi from chat_tin where id=$1',[b.id]);if(!r.length||r[0].tu!==me.ma)throw new Error('Chỉ sửa được tin của mình.');if(r[0].thu_hoi)throw new Error('Tin đã thu hồi.');
@@ -127,7 +158,7 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
   async 'phan-ung'(me,b){const r=await q('select phong_id from chat_tin where id=$1',[b.id]);if(!r.length)throw new Error('Không có tin.');await lamThanhVien(r[0].phong_id,me);
    const bt=String(b.bt||'').slice(0,8);const d=await pool.query('delete from chat_pu where tin_id=$1 and ma=$2 and bt=$3',[b.id,me.ma,bt]);
    if(!d.rowCount)await pool.query('insert into chat_pu(tin_id,ma,bt) values($1,$2,$3) on conflict do nothing',[b.id,me.ma,bt]);return{ok:true};},
-  async 'chuyen-tiep'(me,b){const g=(await q('select * from chat_tin where id=$1',[b.id]))[0];if(!g)throw new Error('Không có tin.');await lamThanhVien(g.phong_id,me);if(g.thu_hoi)throw new Error('Tin đã thu hồi.');
+  async 'chuyen-tiep'(me,b){const g=(await q('select * from chat_tin where id=$1',[b.id]))[0];if(!g)throw new Error('Không có tin.');await lamThanhVien(g.phong_id,me);await choXem(g.phong_id,me,b);if(g.thu_hoi)throw new Error('Tin đã thu hồi.');
    const gp=(await q('select loai,ten from chat_phong where id=$1',[g.phong_id]))[0]||{};const nguon=gp.loai==='nhom'?gp.ten:'trò chuyện riêng';
    const den=[];for(const i of (b.phong||[]).slice(0,20)){await lamThanhVien(Number(i),me);den.push(Number(i));}
    for(const m of (b.den_ma||[]).slice(0,20)){const voi=String(m);if(voi===me.ma)continue;const dm=await H['mo-dm'](me,{voi});den.push(dm.id);}
@@ -140,12 +171,12 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
    const c=await q('select 1 from chat_ghim where phong_id=$1 and tin_id=$2',[g.phong_id,b.id]);
    if(c.length){await pool.query('delete from chat_ghim where phong_id=$1 and tin_id=$2',[g.phong_id,b.id]);return{ghim:false};}
    if(g.thu_hoi)throw new Error('Tin đã thu hồi.');await pool.query('insert into chat_ghim(phong_id,tin_id,boi) values($1,$2,$3)',[g.phong_id,b.id,me.ma]);return{ghim:true};},
-  async 'ghim-ds'(me,b){await lamThanhVien(b.phong,me);return q(`select t.id,t.tu_ten,t.noi_dung,t.tep_ten,t.lk_tieu,t.luc from chat_ghim g join chat_tin t on t.id=g.tin_id where g.phong_id=$1 and not t.thu_hoi order by g.luc desc`,[b.phong]);},
+  async 'ghim-ds'(me,b){await lamThanhVien(b.phong,me);await choXem(b.phong,me,b);return q(`select t.id,t.tu_ten,t.noi_dung,t.tep_ten,t.lk_tieu,t.luc from chat_ghim g join chat_tin t on t.id=g.tin_id where g.phong_id=$1 and not t.thu_hoi order by g.luc desc`,[b.phong]);},
   async co(me,b){const g=(await q('select phong_id from chat_tin where id=$1',[b.id]))[0];if(!g)throw new Error('Không có tin.');await lamThanhVien(g.phong_id,me);
    const c=await q('select 1 from chat_co where ma=$1 and tin_id=$2',[me.ma,b.id]);
    if(c.length){await pool.query('delete from chat_co where ma=$1 and tin_id=$2',[me.ma,b.id]);return{co:false};}
    await pool.query('insert into chat_co(ma,tin_id,phong_id) values($1,$2,$3)',[me.ma,b.id,g.phong_id]);return{co:true};},
-  async 'co-ds'(me){return q(`select c.tin_id as id,c.phong_id,p.loai,p.ten,t.tu_ten,t.noi_dung,t.tep_ten,t.lk_tieu,t.luc from chat_co c join chat_tin t on t.id=c.tin_id join chat_tv m on m.phong_id=c.phong_id and m.ma=c.ma join chat_phong p on p.id=c.phong_id where c.ma=$1 and not t.thu_hoi order by c.luc desc`,[me.ma]);},
+  async 'co-ds'(me){return q(`select c.tin_id as id,c.phong_id,p.loai,p.ten,t.tu_ten,t.noi_dung,t.tep_ten,t.lk_tieu,t.luc from chat_co c join chat_tin t on t.id=c.tin_id join chat_tv m on m.phong_id=c.phong_id and m.ma=c.ma join chat_phong p on p.id=c.phong_id where c.ma=$1 and not t.thu_hoi and not exists(select 1 from chat_khoa k where k.phong_id=c.phong_id and k.ma=c.ma) order by c.luc desc`,[me.ma]);},
   async 'nv-giao'(me,b,tok){const o={TIEU_DE:String(b.tieu||'').slice(0,200),NOI_DUNG:String(b.nd||'').slice(0,2000),MA_NV_NHAN:String(b.nhan||''),HAN:String(b.han||''),MUC_DO:['Thường','Quan trọng','Gấp'].includes(b.muc)?b.muc:'Thường'};
    await R.goi(tok,'giaoNhiemVu',[o],'');return{ok:true};},
   async gui(me,b){await lamThanhVien(b.phong,me);const text=String(b.text||'').slice(0,5000).trim(),ref=String(b.ref||'').slice(0,100).trim();let tid=null,tn=null,tl=null;
@@ -167,14 +198,14 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
   async 'push-khoa'(me){return{key:vapid.publicKey};},
   async 'push-dk'(me,b){const x=b.sub||{};if(!x.endpoint||!x.keys)throw new Error('Thiếu thông tin đăng ký.');await pool.query('insert into chat_push(endpoint,ma,p256dh,auth) values($1,$2,$3,$4) on conflict(endpoint) do update set ma=excluded.ma,p256dh=excluded.p256dh,auth=excluded.auth',[x.endpoint,me.ma,x.keys.p256dh,x.keys.auth]);return{ok:true};},
   async 'push-huy'(me,b){await pool.query('delete from chat_push where endpoint=$1 and ma=$2',[String(b.endpoint||''),me.ma]);return{ok:true};},
-  async tim(me,b){const k=String(b.q||'').trim(),ph=Number(b.phong)||0,chiTep=!!b.tep;if(k.length<2&&!(ph&&chiTep))return{ds:[]};
+  async tim(me,b){const k=String(b.q||'').trim(),ph=Number(b.phong)||0,chiTep=!!b.tep;if(k.length<2&&!(ph&&chiTep))return{ds:[]};if(ph)await choXem(ph,me,b);
    const rs=await q(`select t.id,t.phong_id,t.chuoi,t.tu_ten,t.noi_dung,t.tep_ten,t.lk_tieu,t.luc,p.loai,p.ten as ptc,(select string_agg(ma,',') from chat_tv where phong_id=p.id and ma<>$1) as khac
      from chat_tin t join chat_tv m on m.phong_id=t.phong_id and m.ma=$1 join chat_phong p on p.id=t.phong_id
-     where not t.thu_hoi and ($3=0 or t.phong_id=$3) and (not $4 or t.tep_id is not null) and ($5='' or t.noi_dung ilike $2 or t.tep_ten ilike $2 or t.lk_tieu ilike $2) order by t.id desc limit ${ph?200:60}`,[me.ma,'%'+k.replace(/[%_\\]/g,'\\$&')+'%',ph,chiTep,k]);
+     where not t.thu_hoi and ($3=0 or t.phong_id=$3) and ($3<>0 or not exists(select 1 from chat_khoa k where k.phong_id=t.phong_id and k.ma=$1)) and (not $4 or t.tep_id is not null) and ($5='' or t.noi_dung ilike $2 or t.tep_ten ilike $2 or t.lk_tieu ilike $2) order by t.id desc limit ${ph?200:60}`,[me.ma,'%'+k.replace(/[%_\\]/g,'\\$&')+'%',ph,chiTep,k]);
    const ten=Object.fromEntries(nv().map(x=>[x.ma,x.ten]));
    return{ds:rs.map(r=>({id:r.id,phong:r.phong_id,chuoi:r.chuoi,tu:r.tu_ten,tep:r.tep_ten||null,nd:r.noi_dung||(r.lk_tieu?'📄 '+r.lk_tieu:'[File] '+r.tep_ten),luc:r.luc,loai:r.loai,voi:r.loai==='dm'?r.khac:null,phong_ten:r.loai==='nhom'?r.ptc:(ten[r.khac]||r.khac)}))};},
-  async tep(me,b){const r=await q('select t.ten,t.loai,t.du_lieu from chat_tep t join chat_tin g on g.tep_id=t.id join chat_tv m on m.phong_id=g.phong_id and m.ma=$2 where t.id=$1 limit 1',[b.id,me.ma]);
-   if(!r.length)throw new Error('Không có quyền xem file này.');return{ten:r[0].ten,loai:r[0].loai,b64:r[0].du_lieu.toString('base64')};}
+  async tep(me,b){const r=await q('select t.ten,t.loai,t.du_lieu,g.phong_id from chat_tep t join chat_tin g on g.tep_id=t.id join chat_tv m on m.phong_id=g.phong_id and m.ma=$2 where t.id=$1 limit 1',[b.id,me.ma]);
+   if(!r.length)throw new Error('Không có quyền xem file này.');await choXem(r[0].phong_id,me,b);return{ten:r[0].ten,loai:r[0].loai,b64:r[0].du_lieu.toString('base64')};}
  };
  let don=false;const doDon=()=>pool.query("update chat_tin set tep_id=null,tep_ten=coalesce(tep_ten,'')||' (file đã xoá do quá 6 tháng)' where tep_id in (select id from chat_tep where luc<now()-interval '180 days')").then(()=>pool.query("delete from chat_tep where luc<now()-interval '180 days'")).catch(e=>console.error('dọn chat',e.message));
  return async function(h,tok,b){await khoiTao();if(!don){don=true;setTimeout(doDon,60e3);setInterval(doDon,24*3600e3);}const f=H[h];if(!f)throw new Error('Không có lệnh này.');return f(await toi(tok),b||{},tok);};
