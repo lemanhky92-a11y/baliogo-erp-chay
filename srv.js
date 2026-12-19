@@ -3971,3 +3971,73 @@ SRV.chuyenXong = function(url, token){
   var r = UrlFetchApp.fetch(url.replace(/\/$/, '') + '/nap/xong', {method:'post', muteHttpExceptions:true, headers:{Authorization:'Bearer ' + token}});
   return JSON.parse(r.getContentText());
 };
+
+// ================= THANH TOÁN MUA HÀNG (19/12/2026) =================
+// Mỗi PO có hình thức thanh toán (bắt buộc khi tạo mới). Mua hàng lập đề nghị cọc/thanh toán gắn PO, Kế toán xác nhận "Đã chi" kèm số chứng từ.
+COT_THEM.DON_MUA = (COT_THEM.DON_MUA || []).concat(['HINH_THUC_TT','TY_LE_COC','SO_NGAY_NO']);
+BANG_MOI.TT_MUA = ['ID','SO_DON','MA_DOI_TAC','LOAI','SO_TIEN','HAN_TT','NOI_DUNG','TEP','TRANG_THAI','NGUOI_DN','LUC_DN','SO_CT','NGAY_CHI','NGUOI_CHI','LUC_CHI','LY_DO_HUY'];
+MOD_OF.TT_MUA = 'mua'; if(TABLES.indexOf('TT_MUA') < 0) TABLES.push('TT_MUA');
+COT_GIA.mua.TT_MUA = ['SO_TIEN'];
+var HTTT_ = ['Cọc trước','Công nợ','Trả khi nhận hàng','Trả trước 100%'], TT_LOAI_ = ['Đặt cọc','Thanh toán','Hoàn cọc'];
+SCHEMA = 48;
+// PO mới phải đủ: hình thức thanh toán (kèm % cọc / số ngày nợ), ngày giao hẹn, đơn giá mọi dòng
+(function(){ var f = SRV.luuNhom; SRV.luuNhom = function(table, so, objs){
+  if(table === 'DON_MUA' && objs && objs.length){
+    var T = read_('DON_MUA', tz_()), j = T.h.indexOf('SO_DON'), moi = !T.v.some(function(r){ return String(r[j]) === String(so); });
+    if(moi){
+      var o = objs[0], ht = String(o.HINH_THUC_TT || ''), err = [];
+      if(HTTT_.indexOf(ht) < 0) err.push('chọn hình thức thanh toán');
+      if(ht === 'Cọc trước' && !(Number(o.TY_LE_COC) > 0 && Number(o.TY_LE_COC) < 100)) err.push('ghi tỷ lệ cọc (%)');
+      if(ht === 'Công nợ' && !(Number(o.SO_NGAY_NO) > 0)) err.push('ghi số ngày công nợ');
+      if(!String(o.NGAY_GIAO || '').trim()) err.push('ghi ngày giao hẹn');
+      if(objs.some(function(x){ return !(Number(x.DON_GIA) > 0); })) err.push('ghi đơn giá cho mọi dòng hàng');
+      if(err.length) throw new Error('PO mới chưa lưu được, cần ' + err.join(', ') + '.');
+    }
+  }
+  return f(table, so, objs);
+}; })();
+function ttMuaTim_(S, id){ var i = -1; S.v.forEach(function(r, k){ if(k > 0 && String(r[0]) === String(id)) i = k; }); if(i < 0) throw new Error('Không thấy đề nghị ' + id + '.'); return i; }
+SRV.ttMuaDeNghi = function(o){
+  var me = can_('TT_MUA', 'Sửa'), tz = tz_(), lock = lock_();
+  try{
+    o = o || {}; var so = String(o.so || '').trim(), loai = String(o.loai || ''), tien = Number(o.tien), han = String(o.han || '').slice(0, 10);
+    if(TT_LOAI_.indexOf(loai) < 0) throw new Error('Chọn loại: Đặt cọc, Thanh toán hoặc Hoàn cọc.');
+    if(!(tien > 0)) throw new Error('Số tiền phải lớn hơn 0.');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(han)) throw new Error('Ghi hạn thanh toán.');
+    var dm = read_('DON_MUA', tz), j = dm.h.indexOf('SO_DON'), r = dm.v.filter(function(x){ return String(x[j]) === so; })[0];
+    if(!r) throw new Error('Không thấy PO ' + so + '.');
+    var S = daSheet_('TT_MUA'), now = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
+    S.sh.appendRow(rowOut_(S.h, {ID:'TT' + Date.now().toString(36).toUpperCase(), SO_DON:so, MA_DOI_TAC:r[dm.h.indexOf('MA_DOI_TAC')], LOAI:loai, SO_TIEN:tien, HAN_TT:han,
+      NOI_DUNG:String(o.nd || ''), TEP:String(o.tep || ''), TRANG_THAI:'Chờ chi', NGUOI_DN:me.ten || me.email || '', LUC_DN:now}, null));
+    bust_(); return {ok:true, t:{TT_MUA: read_('TT_MUA', tz)}};
+  } finally { lock.releaseLock(); }
+};
+// Chỉ Kế toán (hoặc Quản lý) xác nhận đã chi, phải có số chứng từ (UNC/phiếu chi)
+SRV.ttMuaChi = function(id, soCt, ngay){
+  var me = can_('TT_MUA', 'Sửa'); if(!(me.admin || me.vaitro === 'Kế toán')) throw new Error('Chỉ Kế toán xác nhận đã chi.');
+  var tz = tz_(), lock = lock_();
+  try{
+    soCt = String(soCt || '').trim(); ngay = String(ngay || '').slice(0, 10);
+    if(!soCt) throw new Error('Ghi số chứng từ (UNC / phiếu chi).');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(ngay)) throw new Error('Ghi ngày chi.');
+    var S = daSheet_('TT_MUA'), h = S.h, i = ttMuaTim_(S, id), cur = S.v[i].slice();
+    if(cur[h.indexOf('TRANG_THAI')] !== 'Chờ chi') throw new Error('Đề nghị này không còn ở trạng thái Chờ chi.');
+    cur[h.indexOf('TRANG_THAI')] = 'Đã chi'; cur[h.indexOf('SO_CT')] = soCt; cur[h.indexOf('NGAY_CHI')] = ngay;
+    cur[h.indexOf('NGUOI_CHI')] = me.ten || me.email || ''; cur[h.indexOf('LUC_CHI')] = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
+    S.sh.getRange(i + 1, 1, 1, h.length).setValues([cur]); bust_();
+    return {ok:true, t:{TT_MUA: read_('TT_MUA', tz)}};
+  } finally { lock.releaseLock(); }
+};
+// Huỷ đề nghị chưa chi: người lập, Kế toán hoặc Quản lý
+SRV.ttMuaHuy = function(id, lyDo){
+  var me = can_('TT_MUA', 'Sửa'), tz = tz_(), lock = lock_();
+  try{
+    if(!String(lyDo || '').trim()) throw new Error('Ghi lý do huỷ.');
+    var S = daSheet_('TT_MUA'), h = S.h, i = ttMuaTim_(S, id), cur = S.v[i].slice();
+    if(cur[h.indexOf('TRANG_THAI')] !== 'Chờ chi') throw new Error('Chỉ huỷ được đề nghị đang Chờ chi.');
+    if(!(me.admin || me.vaitro === 'Kế toán' || String(cur[h.indexOf('NGUOI_DN')]) === String(me.ten || me.email || ''))) throw new Error('Chỉ người lập đề nghị hoặc Kế toán được huỷ.');
+    cur[h.indexOf('TRANG_THAI')] = 'Huỷ'; cur[h.indexOf('LY_DO_HUY')] = String(lyDo).trim() + ' (' + (me.ten || '') + ')';
+    S.sh.getRange(i + 1, 1, 1, h.length).setValues([cur]); bust_();
+    return {ok:true, t:{TT_MUA: read_('TT_MUA', tz)}};
+  } finally { lock.releaseLock(); }
+};

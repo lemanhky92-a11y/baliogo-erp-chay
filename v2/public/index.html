@@ -1857,15 +1857,18 @@ function vDonMua(){const L=donList(),q=(st.dmq2||'').toLowerCase(),f=st.dmf||(q?
  <div class="meta"><span>${dmy(d.ngay)}</span><span>${d.lines.length} mã hàng</span>${d.giao?`<span>hẹn ${dmy(d.giao)}</span>`:''}${d.tre?'<span class="pill bad">trễ hẹn</span>':''}<span class="pill ${d.tt==='Đã nhập kho đủ'?'ok':d.tt==='Huỷ'?'bad':'warn'}">${esc(d.tt||'')}</span></div>
  <div class="hbarline" style="margin-top:6px;max-width:260px"><i style="width:${Math.round(d.pt*100)}%"></i></div></div><div class="qty">${tien(d.tien)}<div class="hint">đã nhận ${Math.round(d.pt*100)}%</div></div></button>`).join('')||'<div class="empty">Không có đơn nào.</div>'}</div>`}
 function openDon(so){const d=so?donList().find(x=>x.so===so):null;
- don=d?{so:d.so,isNew:false,ngay:String(d.ngay||NOW).slice(0,10),ncc:d.ncc||'',nm:d.nm||(typeof nmTuSo==='function'?nmTuSo(d.so):'NM1'),giao:String(d.giao||'').slice(0,10),nm0:d.nm||(typeof nmTuSo==='function'?nmTuSo(d.so):'NM1'),tt:d.ttGoc||'Đã đặt',ttTd:d.tt,gc:d.gc||'',dk:dkOf(d.lines[0]),lines:d.lines.map(l=>({ma:l.MA_HANG,sl:l.SL_DAT,gia:l.DON_GIA,gc:l.GHI_CHU===d.gc?'':(l.GHI_CHU||'')}))}
-  :{so:'',isNew:true,ngay:homNay(),ncc:'',nm:(st.mnm==='NM2'?'NM2':'NM1'),giao:'',tt:'Đã đặt',gc:'',dk:dkOf(null),lines:[{ma:'',sl:'',gia:'',gc:''}]};drawDon()}
+ don=d?{so:d.so,isNew:false,ngay:String(d.ngay||NOW).slice(0,10),ncc:d.ncc||'',nm:d.nm||(typeof nmTuSo==='function'?nmTuSo(d.so):'NM1'),giao:String(d.giao||'').slice(0,10),nm0:d.nm||(typeof nmTuSo==='function'?nmTuSo(d.so):'NM1'),tt:d.ttGoc||'Đã đặt',ttTd:d.tt,gc:d.gc||'',dk:dkOf(d.lines[0]),ht:htOf(d.lines[0]),lines:d.lines.map(l=>({ma:l.MA_HANG,sl:l.SL_DAT,gia:l.DON_GIA,gc:l.GHI_CHU===d.gc?'':(l.GHI_CHU||'')}))}
+  :{so:'',isNew:true,ngay:homNay(),ncc:'',nm:(st.mnm==='NM2'?'NM2':'NM1'),giao:'',tt:'Đã đặt',gc:'',dk:dkOf(null),ht:htOf(null),lines:[{ma:'',sl:'',gia:'',gc:''}]};drawDon()}
 const DK_COT=[['HAN_TT','Thời hạn thanh toán','VD: thanh toán 30 ngày kể từ ngày nhận hàng và hoá đơn'],['DK_GIAO','Điều khoản giao hàng','VD: giao tại kho Bali, đúng ngày hẹn; chậm giao phải báo trước'],['CHUNG_TU','Chứng từ yêu cầu đi kèm','VD: hoá đơn GTGT, phiếu giao hàng, COA/CO, MSDS'],['YC_CL','Yêu cầu chất lượng','VD: đúng tiêu chuẩn/COA đã duyệt, hạn dùng còn tối thiểu...'],['DK_VP','Điều khoản vi phạm','VD: giao chậm/sai chất lượng: đổi trả, phạt theo thoả thuận']];
 function dkOf(r){const o={};DK_COT.forEach(([k])=>o[k]=r?String(r[k]||''):'');return o}
+// hình thức thanh toán của PO (19/12): bắt buộc khi tạo PO mới
+const HTTT=['Cọc trước','Công nợ','Trả khi nhận hàng','Trả trước 100%'];
+function htOf(r){return {HINH_THUC_TT:r?String(r.HINH_THUC_TT||''):'',TY_LE_COC:r?String(r.TY_LE_COC||''):'',SO_NGAY_NO:r?String(r.SO_NGAY_NO||''):''}}
 // đơn mới: điền sẵn điều khoản theo đơn gần nhất của cùng NCC (chị Duyên vẫn sửa được từng ô)
-function dkTheoNcc(){if(!don||!don.isNew||!don.ncc||DK_COT.some(([k])=>don.dk[k]))return;const L=rows('DON_MUA').filter(r=>String(r.MA_DOI_TAC)===don.ncc&&DK_COT.some(([k])=>r[k])).sort((a,b)=>String(b.NGAY).localeCompare(String(a.NGAY)));if(L[0])don.dk=dkOf(L[0])}
+function dkTheoNcc(){if(!don||!don.isNew||!don.ncc||DK_COT.some(([k])=>don.dk[k]))return;const L=rows('DON_MUA').filter(r=>String(r.MA_DOI_TAC)===don.ncc&&DK_COT.some(([k])=>r[k])).sort((a,b)=>String(b.NGAY).localeCompare(String(a.NGAY)));if(L[0])don.dk=dkOf(L[0]);if(!don.ht.HINH_THUC_TT){const H=rows('DON_MUA').filter(r=>String(r.MA_DOI_TAC)===don.ncc&&r.HINH_THUC_TT).sort((a,b)=>String(b.NGAY).localeCompare(String(a.NGAY)));if(H[0])don.ht=htOf(H[0])}}
 // tự sinh số PO khi tạo mới & đã đủ NCC/nhà máy/ngày
 function capNhatSoPO(){if(don&&don.isNew&&don.ncc&&M.DT[don.ncc]){const s=soDonPO(don.ncc,don.nm,don.ngay);if(s)don.so=s}}
-function donRead(){if(!don||!$('dnso'))return;don.so=$('dnso').value.trim();don.ngay=$('dnngay').value;don.ncc=$('dnncc').value.trim();if($('dnnm'))don.nm=$('dnnm').value;don.giao=$('dngiao').value;don.tt=$('dntt').value;don.gc=$('dngc').value;if(!don.dk)don.dk=dkOf(null);DK_COT.forEach(([k])=>{const e=$('dk_'+k);if(e)don.dk[k]=e.value});if(don.isNew){capNhatSoPO();dkTheoNcc()}
+function donRead(){if(!don||!$('dnso'))return;don.so=$('dnso').value.trim();don.ngay=$('dnngay').value;don.ncc=$('dnncc').value.trim();if($('dnnm'))don.nm=$('dnnm').value;don.giao=$('dngiao').value;don.tt=$('dntt').value;don.gc=$('dngc').value;if(!don.dk)don.dk=dkOf(null);DK_COT.forEach(([k])=>{const e=$('dk_'+k);if(e)don.dk[k]=e.value});if(!don.ht)don.ht=htOf(null);['HINH_THUC_TT','TY_LE_COC','SO_NGAY_NO'].forEach(k=>{const e=$('ht_'+k);if(e)don.ht[k]=e.value});if(don.isNew){capNhatSoPO();dkTheoNcc()}
  document.querySelectorAll('[data-dl]').forEach(r=>{const l=don.lines[+r.dataset.dl];l.ma=r.querySelector('.dm').value.trim();l.sl=r.querySelector('.ds').value;l.gia=r.querySelector('.dg').value;l.gc=r.querySelector('.dc').value})}
 function drawDon(focusLast){const ed=canEdit('DON_MUA'),nhan=donNhan()[don.so]||{},tong=don.lines.reduce((s,l)=>s+(+l.sl||0)*(+l.gia||0),0),dis=ed?'':'disabled';
  openSheet(`<div class="meta">Đơn mua hàng</div><h2>${don.isNew?'Tạo đơn mua':'Đơn '+esc(don.so)}</h2>
@@ -1874,6 +1877,9 @@ function drawDon(focusLast){const ed=canEdit('DON_MUA'),nhan=donNhan()[don.so]||
  <label>Ngày đặt<input type="date" id="dnngay" value="${esc(don.ngay)}" ${dis}></label>
  <label style="grid-column:span 2">Nhà cung cấp<input id="dnncc" data-pick="dt" autocomplete="off" value="${esc(don.ncc)}" placeholder="Gõ mã hoặc tên NCC" ${dis}><span class="pt">${esc(M.DT[don.ncc]||'')}</span></label>
  <label>Ngày giao hẹn<input type="date" id="dngiao" value="${esc(don.giao)}" ${dis}></label><label>Trạng thái ${don.ttTd&&don.ttTd!==don.tt?`<span class="pill ok">${esc(don.ttTd)}</span>`:''}<select id="dntt" ${dis}>${['Đã đặt','Huỷ'].map(t=>`<option ${t===don.tt?'selected':''}>${t}</option>`).join('')}</select></label>
+ <label>Hình thức thanh toán<span class="hint"> · bắt buộc</span><select id="ht_HINH_THUC_TT" ${dis}><option value="">– Chọn –</option>${HTTT.map(t=>`<option ${t===(don.ht||{}).HINH_THUC_TT?'selected':''}>${t}</option>`).join('')}</select></label>
+ <label>Tỷ lệ cọc (%)<span class="hint"> · nếu cọc trước</span><input type="number" step="any" min="0" max="99" id="ht_TY_LE_COC" value="${esc((don.ht||{}).TY_LE_COC||'')}" ${dis}></label>
+ <label>Số ngày công nợ<span class="hint"> · nếu công nợ</span><input type="number" step="1" min="0" id="ht_SO_NGAY_NO" value="${esc((don.ht||{}).SO_NGAY_NO||'')}" ${dis}></label>
  <label style="grid-column:1/-1">Ghi chú đơn<input id="dngc" value="${esc(don.gc)}" ${dis}></label></div>
  <h3 style="margin-top:16px">Điều khoản đơn hàng <span class="hint">· mỗi nhà cung cấp một khác, chị sửa tự do; đơn mới tự lấy theo đơn gần nhất của NCC</span></h3>
  <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${DK_COT.map(([k,t,ph])=>`<label>${t}<textarea id="dk_${k}" rows="2" placeholder="${esc(ph)}" ${dis} style="width:100%;resize:vertical">${esc((don.dk||{})[k]||'')}</textarea></label>`).join('')}</div>
@@ -1898,8 +1904,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-donmoi],[d
   if(!L.length)err.push('chưa có dòng hàng');L.forEach((l,i)=>{if(!M.byMa[l.ma])err.push('dòng '+(i+1)+': mã '+(l.ma||'trống')+' không có');if(!(+l.sl>0))err.push('dòng '+(i+1)+': SL phải > 0')});
   const dup=L.map(l=>l.ma).filter((m,i,a)=>m&&a.indexOf(m)!==i);if(dup.length)err.push('trùng mã '+[...new Set(dup)].join(', '));
   if(don.isNew&&rows('DON_MUA').some(r=>String(r.SO_DON)===don.so))err.push('số đơn '+don.so+' đã có');
+  if(don.isNew){const h=don.ht||{};if(!HTTT.includes(h.HINH_THUC_TT))err.push('chưa chọn hình thức thanh toán');else if(h.HINH_THUC_TT==='Cọc trước'&&!(+h.TY_LE_COC>0&&+h.TY_LE_COC<100))err.push('chưa ghi tỷ lệ cọc (%)');else if(h.HINH_THUC_TT==='Công nợ'&&!(+h.SO_NGAY_NO>0))err.push('chưa ghi số ngày công nợ');if(!don.giao)err.push('chưa ghi ngày giao hẹn');L.forEach((l,i)=>{if(!(+l.gia>0))err.push('dòng '+(i+1)+': chưa có đơn giá')})}
   if(err.length)return toast('Chưa lưu được: '+err.slice(0,4).join('; ')+'.',true);
-  const objs=L.map((l,i)=>({ID:don.so+'-'+String(i+1).padStart(2,'0'),SO_DON:don.so,NGAY:don.ngay,MA_DOI_TAC:don.ncc,NHA_MAY:don.nm,MA_HANG:l.ma,SL_DAT:+l.sl,DON_GIA:+l.gia||0,NGAY_GIAO:don.giao,TRANG_THAI:don.tt,GHI_CHU:l.gc||don.gc,HAN_TT:(don.dk||{}).HAN_TT||'',DK_GIAO:(don.dk||{}).DK_GIAO||'',CHUNG_TU:(don.dk||{}).CHUNG_TU||'',YC_CL:(don.dk||{}).YC_CL||'',DK_VP:(don.dk||{}).DK_VP||''}));
+  const objs=L.map((l,i)=>({ID:don.so+'-'+String(i+1).padStart(2,'0'),SO_DON:don.so,NGAY:don.ngay,MA_DOI_TAC:don.ncc,NHA_MAY:don.nm,MA_HANG:l.ma,SL_DAT:+l.sl,DON_GIA:+l.gia||0,NGAY_GIAO:don.giao,TRANG_THAI:don.tt,GHI_CHU:l.gc||don.gc,HAN_TT:(don.dk||{}).HAN_TT||'',DK_GIAO:(don.dk||{}).DK_GIAO||'',CHUNG_TU:(don.dk||{}).CHUNG_TU||'',YC_CL:(don.dk||{}).YC_CL||'',DK_VP:(don.dk||{}).DK_VP||'',HINH_THUC_TT:(don.ht||{}).HINH_THUC_TT||'',TY_LE_COC:(don.ht||{}).TY_LE_COC||'',SO_NGAY_NO:(don.ht||{}).SO_NGAY_NO||''}));
   // đổi nhà máy ở đơn cũ: đổi luôn tiền tố số PO (BL⇄BW) và mọi nơi tham chiếu
   let soMoi=don.so;if(!don.isNew&&don.nm0&&don.nm!==don.nm0){const m=/^(BL|BW)-(.*)$/.exec(don.so);if(m){soMoi=(don.nm==='NM2'?'BW':'BL')+'-'+m[2];if(rows('DON_MUA').some(r=>String(r.SO_DON).toUpperCase()===soMoi.toUpperCase()))soMoi=soDonPO(don.ncc,don.nm,don.ngay)||soMoi}}
   t.disabled=true;t.textContent='Đang lưu…';RUN('luuNhom','DON_MUA',don.so,objs).then(r=>{const T=DB.t.DON_MUA,j=T.h.indexOf('SO_DON');T.v=T.v.filter(x=>String(x[j])!==don.so).concat(r.rows);
@@ -1908,7 +1915,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-donmoi],[d
  else if(t.id==='ddelall'){if(t.dataset.ok!=='1'){t.dataset.ok='1';t.textContent='Bấm lần nữa để xoá';return}RUN('luuNhom','DON_MUA',don.so,[]).then(()=>{const T=DB.t.DON_MUA,j=T.h.indexOf('SO_DON');T.v=T.v.filter(x=>String(x[j])!==don.so);closeSheet();render();toast('Đã xoá đơn.')}).catch(er=>toast(er.message,true))}},true);
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='dmq2'){st.dmq2=t.value;const p=t.selectionStart;render();const n=$('dmq2');if(n){n.focus();n.setSelectionRange(p,p)}}},true);
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='dmf'){st.dmf=t.value;render();return}
- if(t.id==='dnncc'||t.id==='dnnm'||t.id==='dnngay'){donRead();const p=$('dnncc')&&$('dnncc').parentNode.querySelector('.pt');if(p)p.textContent=M.DT[don.ncc]||'';if(don.isNew&&$('dnso'))$('dnso').value=don.so;DK_COT.forEach(([k])=>{const e=$('dk_'+k);if(e&&don.dk&&e.value!==don.dk[k])e.value=don.dk[k]});return}
+ if(t.id==='dnncc'||t.id==='dnnm'||t.id==='dnngay'){donRead();const p=$('dnncc')&&$('dnncc').parentNode.querySelector('.pt');if(p)p.textContent=M.DT[don.ncc]||'';if(don.isNew&&$('dnso'))$('dnso').value=don.so;DK_COT.forEach(([k])=>{const e=$('dk_'+k);if(e&&don.dk&&e.value!==don.dk[k])e.value=don.dk[k]});['HINH_THUC_TT','TY_LE_COC','SO_NGAY_NO'].forEach(k=>{const e=$('ht_'+k);if(e&&don.ht&&e.value!==don.ht[k])e.value=don.ht[k]});return}
  const tr=t.closest&&t.closest('[data-dl]');if(!tr||!don)return;donRead();const l=don.lines[+tr.dataset.dl],it=M.byMa[l.ma]||{};
  if(t.classList.contains('dm')){tr.querySelector('.bt').textContent=(it.ten||(l.ma?'Không có mã này':''))+(it.dvt?' · '+it.dvt:'');t.classList.toggle('err',!!l.ma&&!it.ten);const n=tr.querySelector('.ds');if(n&&it.ten)n.focus()}
  const tt=(+l.sl||0)*(+l.gia||0);tr.children[4].textContent=tt?tien(tt):'';
@@ -2563,7 +2570,7 @@ function vMuaDon(){const all=muaLoc(MU().L),q=(st.dmq2||'').toLowerCase().trim()
 
 // ---------- Chi tiết PO: dòng hàng, các lần giao, ghi nhận giao ----------
 let poG=null;
-function moPO(so){const d=MU().by[so];if(!d)return toast('Không thấy PO '+so,true);poG={so,them:false};drawPO()}
+function moPO(so){const d=MU().by[so];if(!d)return toast('Không thấy PO '+so,true);poG={so,them:false};ttF=null;drawPO()}
 function drawPO(){const d=MU().by[poG.so];if(!d)return closeSheet();const ed=canEdit('DON_MUA'),tm=M.byMa;
  const lc=d.L.filter(l=>!l.du);
  openSheet(`<div class="meta">${esc(NHOM_MUA[d.nhom]||'Đơn mua')} · ${esc(NM_TEN[d.nm]||d.nm)}</div><h2>${esc(d.so)} ${muPill(d.tt,d.so)}${d.tre?' <span class="pill bad">trễ hẹn</span>':''}</h2>
@@ -2578,6 +2585,7 @@ function drawPO(){const d=MU().by[poG.so];if(!d)return closeSheet();const ed=can
   <div style="overflow-x:auto"><table><thead><tr><th>Mã hàng</th><th style="text-align:right">Còn thiếu</th><th style="text-align:right;width:130px">SL giao lần này</th></tr></thead><tbody>${(lc.length?lc:d.L).map(l=>`<tr><td><span class="code">${esc(l.ma)}</span><div class="meta">${esc(muHang(l.ma))}</div></td><td class="n">${fmt(l.con)}</td><td><input type="number" step="any" min="0" class="pg_sl" data-id="${esc(l.id)}" data-ma="${esc(l.ma)}" value="${l.con||''}" style="text-align:right"></td></tr>`).join('')}</tbody></table></div>
   <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="pgluu">Lưu lần giao</button><button class="btn ghost" id="pghuy">Thôi</button></div></div>`
   :`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn sm" id="pgthem">+ Ghi nhận hàng giao</button></div>`):''}
+ ${ttKhung(d)}
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">${ed?`<button class="btn ghost sm" data-donmo="${esc(d.so)}">✏️ Sửa PO</button>`:''}<button class="btn ghost sm" data-in="po" data-id="${esc(d.so)}">🖨 In đơn đặt hàng</button>${canEdit('PHIEU')&&d.tt!=='Đã nhập kho đủ'&&d.tt!=='Huỷ'&&d.nm==='NM1'?`<button class="btn ghost sm" data-goto="kho.lap" data-lnv="NHAP_MUA" data-ctv="${esc(d.so)}">📥 Lập phiếu nhập kho theo PO</button>`:''}</div>`)}
 async function luuGiao(so,list){const r=await RUN('luuNhom','DON_MUA_GIAO',so,list);const T=DB.t.DON_MUA_GIAO=DB.t.DON_MUA_GIAO||{h:r.h,v:[]};if(!T.h.length)T.h=r.h;const j=T.h.indexOf('SO_DON');T.v=T.v.filter(x=>String(x[j])!==so).concat(r.rows);_mu=null;return r}
 function lanCu(so){return MU().by[so].lan.map(g=>({ID:g.ID,SO_DON:g.SO_DON,ID_DONG:g.ID_DONG,MA_HANG:g.MA_HANG,LAN:g.LAN,NGAY:g.NGAY,SL:g.SL,NGUON:g.NGUON,GHI_CHU:g.GHI_CHU}))}
@@ -2646,6 +2654,57 @@ function vMuaDc(){const P=M.phieu.filter(p=>p.lnv==='NHAP_MUA'),G=rows('DON_MUA_
 // ---------- gắn vào khung app ----------
 const MUA_V={tq:tqMua2,don:vMuaDon,giao:vMuaGiao,gia:vMuaGia,ncc:vMuaNcc,dc:vMuaDc};
 if(typeof TQ==='object')TQ['mua.tq']=tqMua2;
+
+// ---------- Thanh toán mua hàng (19/12/2026): đề nghị cọc/thanh toán gắn PO, Kế toán xác nhận đã chi ----------
+let ttF=null;
+const ttKT=()=>ME.admin||ME.vaitro==='Kế toán';
+const ttSo=r=>(r.LOAI==='Hoàn cọc'?-1:1)*(+r.SO_TIEN||0);
+function ttMua(so){const d=MU().by[so],A=rows('TT_MUA').filter(r=>String(r.SO_DON)===so),P=A.filter(r=>r.TRANG_THAI!=='Huỷ');
+ const ve=d?d.L.reduce((s,l)=>s+(l.du?l.dat:Math.min(l.nhan,l.dat))*l.gia,0):0,chi=P.filter(r=>r.TRANG_THAI==='Đã chi').reduce((s,r)=>s+ttSo(r),0),cho=P.filter(r=>r.TRANG_THAI==='Chờ chi').reduce((s,r)=>s+ttSo(r),0);
+ return {A,tri:d?d.tien:0,ve,chi,cho,no:Math.max(0,ve-chi),treo:Math.max(0,chi-ve),qh:P.filter(r=>r.TRANG_THAI==='Chờ chi'&&String(r.HAN_TT||'').slice(0,10)<NOW)}}
+function ttHt(r){const h=r&&r.HINH_THUC_TT;return h?h+(h==='Cọc trước'&&r.TY_LE_COC?' '+r.TY_LE_COC+'%':'')+(h==='Công nợ'&&r.SO_NGAY_NO?' '+r.SO_NGAY_NO+' ngày':''):''}
+function ttKhung(d){if(capOf('TT_MUA')<1||!giaXem('mua'))return '';const x=ttMua(d.so),ed=canEdit('TT_MUA')&&d.tt!=='Huỷ',r0=d.lines[0]||{},ht=ttHt(r0),f=ttF&&ttF.so===d.so?ttF:null;
+ const goiY=r0.HINH_THUC_TT==='Cọc trước'&&!x.A.some(r=>r.LOAI==='Đặt cọc'&&r.TRANG_THAI!=='Huỷ')&&+r0.TY_LE_COC>0?Math.round(x.tri*r0.TY_LE_COC/100):x.no;
+ return `<h3 style="margin-top:14px">Thanh toán <span class="hint">· ${ht?esc(ht):'chưa ghi hình thức thanh toán'}</span></h3>
+ <div class="kv"><div><span>Giá trị PO</span><b>${tien(x.tri)} đ</b></div><div><span>Hàng đã về (theo giá PO)</span><b>${tien(x.ve)} đ</b></div><div><span>Kế toán đã chi</span><b>${tien(x.chi)} đ</b></div><div><span>Đang chờ chi</span><b>${tien(x.cho)} đ</b></div><div><span>Hàng về chưa trả</span><b>${tien(x.no)} đ</b></div><div><span>Cọc treo (đã trả, hàng chưa về)</span><b>${x.treo?`<span class="pill warn">${tien(x.treo)} đ</span>`:'0 đ'}</b></div></div>
+ ${x.A.length?`<div style="overflow-x:auto;margin-top:8px"><table><thead><tr><th>Loại</th><th style="text-align:right">Số tiền</th><th>Hạn</th><th>Trạng thái</th><th>Người đề nghị</th><th>Nội dung / chứng từ</th><th></th></tr></thead><tbody>${x.A.map(r=>{const cho=r.TRANG_THAI==='Chờ chi',huyDuoc=cho&&(ttKT()||String(r.NGUOI_DN)===String(ME.ten||ME.email||''));
+  return `<tr${r.TRANG_THAI==='Huỷ'?' style="opacity:.55"':''}><td>${esc(r.LOAI)}</td><td class="n">${tien(r.SO_TIEN)}</td><td>${dmy(r.HAN_TT)}${cho&&String(r.HAN_TT||'').slice(0,10)<NOW?' <span class="pill bad">quá hạn</span>':''}</td>
+  <td><span class="pill ${r.TRANG_THAI==='Đã chi'?'ok':r.TRANG_THAI==='Huỷ'?'bad':'warn'}">${esc(r.TRANG_THAI==='Đã chi'&&r.LOAI==='Hoàn cọc'?'Đã nhận lại':r.TRANG_THAI)}</span></td><td class="meta">${esc(r.NGUOI_DN||'')}<div>${esc(String(r.LUC_DN||'').slice(0,16))}</div></td>
+  <td class="meta">${esc(r.NOI_DUNG||'')}${r.TEP?` · <a href="${esc(r.TEP)}" target="_blank" rel="noopener">hợp đồng/chứng từ</a>`:''}${r.SO_CT?`<div>CT ${esc(r.SO_CT)} · ${dmy(r.NGAY_CHI)} · ${esc(r.NGUOI_CHI||'')}</div>`:''}${r.LY_DO_HUY?`<div>Huỷ: ${esc(r.LY_DO_HUY)}</div>`:''}</td>
+  <td style="white-space:nowrap">${cho&&ttKT()&&canEdit('TT_MUA')?`<button type="button" class="btn sm" data-ttchi="${esc(r.ID)}">${r.LOAI==='Hoàn cọc'?'Đã nhận lại':'Đã chi'}</button> `:''}${huyDuoc&&canEdit('TT_MUA')?`<button type="button" class="btn ghost sm" data-tthuy="${esc(r.ID)}">Huỷ</button>`:''}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="nod">Chưa có đề nghị cọc / thanh toán nào cho PO này.</div>'}
+ ${f&&f.chi?`<div class="panel" style="margin-top:10px"><h3>Xác nhận đã chi</h3><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))"><label>Số chứng từ (UNC / phiếu chi)<input id="tt_soct"></label><label>Ngày chi<input type="date" id="tt_ngchi" value="${NOW}"></label></div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn" data-ttchiok="${esc(f.chi)}">Lưu</button><button class="btn ghost" data-ttthoi="1">Thôi</button></div></div>`:''}
+ ${f&&f.huy?`<div class="panel" style="margin-top:10px"><h3>Huỷ đề nghị</h3><div class="form"><label>Lý do huỷ<input id="tt_lydo"></label></div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn" data-tthuyok="${esc(f.huy)}">Huỷ đề nghị</button><button class="btn ghost" data-ttthoi="1">Thôi</button></div></div>`:''}
+ ${f&&f.moi?`<div class="panel" style="margin-top:10px"><h3>Đề nghị cọc / thanh toán</h3><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+  <label>Loại<select id="tt_loai">${['Đặt cọc','Thanh toán','Hoàn cọc'].map(t=>`<option ${t===(r0.HINH_THUC_TT==='Cọc trước'&&!x.A.some(r=>r.LOAI==='Đặt cọc'&&r.TRANG_THAI!=='Huỷ')?'Đặt cọc':'Thanh toán')?'selected':''}>${t}</option>`).join('')}</select></label>
+  <label>Số tiền (đ)<input type="number" step="any" min="0" id="tt_tien" value="${goiY||''}"></label><label>Hạn thanh toán<input type="date" id="tt_han" value="${NOW}"></label>
+  <label style="grid-column:1/-1">Nội dung<input id="tt_nd" placeholder="VD: cọc 20% theo hợp đồng số ..."></label><label style="grid-column:1/-1">Link hợp đồng / chứng từ (nếu có)<input id="tt_tep" placeholder="https://..."></label></div>
+  <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" data-ttmoiok="1">Gửi đề nghị</button><button class="btn ghost" data-ttthoi="1">Thôi</button></div></div>`
+  :ed&&!f?`<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm" data-ttmoi="1">+ Đề nghị cọc / thanh toán</button></div>`:''}`}
+function ttXong(r,msg){if(r&&r.t&&r.t.TT_MUA)DB.t.TT_MUA=r.t.TT_MUA;ttF=null;render();if(poG&&$('sheetHost').innerHTML)drawPO();toast(msg)}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-ttmoi],[data-ttchi],[data-tthuy],[data-ttthoi],[data-ttmoiok],[data-ttchiok],[data-tthuyok],[data-ttpo]');if(!t)return;e.preventDefault();e.stopPropagation();
+ const so=poG&&poG.so;if(t.dataset.busy)return;
+ if(t.dataset.ttpo){moPO(t.dataset.ttpo);return}
+ if(t.dataset.ttmoi){ttF={so,moi:1};drawPO();return}if(t.dataset.ttchi){ttF={so,chi:t.dataset.ttchi};drawPO();return}if(t.dataset.tthuy){ttF={so,huy:t.dataset.tthuy};drawPO();return}if(t.dataset.ttthoi){ttF=null;drawPO();return}
+ t.dataset.busy='1';const sai=er=>{toast(er.message,true);t.dataset.busy=''};
+ if(t.dataset.ttmoiok)RUN('ttMuaDeNghi',{so,loai:$('tt_loai').value,tien:$('tt_tien').value,han:$('tt_han').value,nd:$('tt_nd').value,tep:$('tt_tep').value}).then(r=>ttXong(r,'Đã gửi đề nghị. Kế toán sẽ xác nhận khi chi.')).catch(sai);
+ else if(t.dataset.ttchiok)RUN('ttMuaChi',t.dataset.ttchiok,$('tt_soct').value,$('tt_ngchi').value).then(r=>ttXong(r,'Đã xác nhận.')).catch(sai);
+ else if(t.dataset.tthuyok)RUN('ttMuaHuy',t.dataset.tthuyok,$('tt_lydo').value).then(r=>ttXong(r,'Đã huỷ đề nghị.')).catch(sai)},true);
+// Tab "Thanh toán NCC": cọc treo, chờ chi, quá hạn theo nhà cung cấp
+function vMuaTt(){if(!giaXem('mua'))return '<div class="empty">Tài khoản này không được xem giá mua.</div>';
+ const L=muaLoc(MU().L).filter(d=>d.ttGoc!=='Huỷ'),by={},cho=[],kt=ttKT();
+ L.forEach(d=>{const x=ttMua(d.so);if(!x.A.length&&!(d.lines[0]||{}).HINH_THUC_TT)return;const n=by[d.ncc]=by[d.ncc]||{ncc:d.ncc,po:0,chi:0,cho:0,treo:0,no:0,qh:0};n.po++;n.chi+=x.chi;n.cho+=x.cho;n.treo+=x.treo;n.no+=x.no;n.qh+=x.qh.length;
+  x.A.filter(r=>r.TRANG_THAI==='Chờ chi').forEach(r=>cho.push({r,d}))});
+ const N=Object.values(by).sort((a,b)=>b.treo-a.treo||b.cho-a.cho),T=k=>N.reduce((s,n)=>s+n[k],0);
+ cho.sort((a,b)=>String(a.r.HAN_TT).localeCompare(String(b.r.HAN_TT)));
+ return `<div class="hbar"><h2>Thanh toán nhà cung cấp</h2></div>${muaChips(false)}
+ ${tiles([tile('Cọc treo',soGon(T('treo'))+' đ','đã trả, hàng chưa về',T('treo')?'warn':'ok'),tile('Chờ Kế toán chi',soGon(T('cho'))+' đ',cho.length+' đề nghị',null),tile('Quá hạn chưa chi',fmt(T('qh')),'đề nghị',T('qh')?'bad':'ok'),tile('Hàng về chưa trả',soGon(T('no'))+' đ','theo PO có theo dõi thanh toán',null)])}
+ <div class="note" style="margin-top:10px">Mỗi khoản cọc / thanh toán phải lập đề nghị trong PO (mở PO › <b>+ Đề nghị cọc / thanh toán</b>). ${kt?'Kế toán chỉ chi khi có đề nghị ở đây, chi xong bấm <b>Đã chi</b> và ghi số chứng từ.':'Kế toán chỉ chi khi có đề nghị trên ERP.'} PO cũ chưa ghi hình thức thanh toán chỉ hiện ở đây khi đã có đề nghị.</div>
+ <h3 style="margin-top:14px">Đề nghị đang chờ chi <span class="hint">· ${cho.length}</span></h3>
+ ${cho.length?`<div style="overflow-x:auto"><table><thead><tr><th>PO</th><th>Nhà cung cấp</th><th>Loại</th><th style="text-align:right">Số tiền</th><th>Hạn</th><th>Người đề nghị</th></tr></thead><tbody>${cho.map(({r,d})=>`<tr data-ttpo="${esc(d.so)}" style="cursor:pointer"><td class="code">${esc(d.so)}</td><td>${esc(muNcc(d.ncc))}</td><td>${esc(r.LOAI)}</td><td class="n">${tien(r.SO_TIEN)}</td><td>${dmy(r.HAN_TT)}${String(r.HAN_TT||'').slice(0,10)<NOW?' <span class="pill bad">quá hạn</span>':''}</td><td class="meta">${esc(r.NGUOI_DN||'')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="nod">Không có đề nghị nào đang chờ.</div>'}
+ <h3 style="margin-top:14px">Theo nhà cung cấp</h3>
+ ${N.length?`<div style="overflow-x:auto"><table><thead><tr><th>Nhà cung cấp</th><th style="text-align:right">PO</th><th style="text-align:right">Đã chi</th><th style="text-align:right">Chờ chi</th><th style="text-align:right">Cọc treo</th><th style="text-align:right">Hàng về chưa trả</th></tr></thead><tbody>${N.map(n=>`<tr><td>${esc(muNcc(n.ncc))}</td><td class="n">${fmt(n.po)}</td><td class="n">${tien(n.chi)}</td><td class="n">${tien(n.cho)}</td><td class="n">${n.treo?`<b>${tien(n.treo)}</b>`:'0'}</td><td class="n">${tien(n.no)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="nod">Chưa có PO nào có theo dõi thanh toán.</div>'}`}
+MUA_V.tt=vMuaTt;
+if(!TABS.mua.some(t=>t[0]==='tt')){const i=TABS.mua.findIndex(t=>t[0]==='giao');TABS.mua.splice(i<0?TABS.mua.length:i+1,0,['tt','Thanh toán NCC'])}
 const _renderMua=render;
 render=function(){if(!DB||!M)return _renderMua();
  if(st.mod==='mua'&&(ME.admin||canSee('mua'))&&MUA_V[st.tab.mua]){$('khoChips').style.display='none';mods();tabs();let h;try{h=MUA_V[st.tab.mua]()}catch(er){console.error(er);h=`<div class="note">Lỗi hiển thị: ${esc(er.message)}</div>`}$('view').innerHTML=h;save();return}
