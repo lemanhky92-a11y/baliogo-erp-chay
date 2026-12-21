@@ -556,6 +556,26 @@ SRV.huyDon = function(so){
     return npOut_(S, i);
   } finally { lock.releaseLock(); }
 };
+// Rút lại duyệt: người vừa duyệt một bước được rút lại khi bước sau chưa ai duyệt (duyệt nhầm), đơn quay về bước của mình để duyệt hoặc từ chối lại.
+SRV.rutDuyetDon = function(so){
+  var x = npCtx_(), me = x.me, lock = lock_();
+  try{
+    var S = npSheet_(), h = S.h, i = -1; for(var k=1;k<S.v.length;k++) if(String(S.v[k][0]) === String(so)){ i = k; break; }
+    if(i < 0) throw new Error('Không thấy đơn ' + so);
+    var r = S.v[i], C = function(n){ return h.indexOf(n); }, g = function(n){ return String(r[C(n)] || ''); }, tt = r[C('TRANG_THAI')];
+    var cu = tt === NP_TT.NS ? 'TP' : tt === NP_TT.GD ? 'NS' : '', sau = cu === 'TP' ? 'NS' : 'GD';
+    if(!cu || g(cu + '_DUYET').indexOf('✓ ') !== 0 || g(sau + '_DUYET')) throw new Error('Đơn ' + so + ' không rút lại được: chỉ rút lại khi bước sau chưa duyệt.');
+    var duoc = me.admin || (cu === 'TP' ? truongCua_(x, String(r[C('MA_NV')])) === me.manv : CAP[me.quyen.ns] >= 2);
+    if(!duoc) throw new Error('Chỉ người đã duyệt bước này mới rút lại được.');
+    var nowS = Utilities.formatDate(new Date(), x.tz, 'yyyy-MM-dd HH:mm');
+    r[C(cu + '_DUYET')] = ''; r[C(cu + '_LUC')] = ''; r[C('TRANG_THAI')] = NP_TT[cu];
+    if(C('Y_KIEN') >= 0) r[C('Y_KIEN')] = (r[C('Y_KIEN')] ? r[C('Y_KIEN')] + ' | ' : '') + me.ten + ': rút lại duyệt lúc ' + nowS;
+    ['TU_GIO','DEN_GIO'].forEach(function(c){ var k = C(c); if(k >= 0) S.sh.getRange(i+1, k+1).setNumberFormat('@'); });
+    S.sh.getRange(i+1, 1, 1, h.length).setValues([r]);
+    bust_();
+    return npOut_(S, i);
+  } finally { lock.releaseLock(); }
+};
 // ---------- DUYỆT PHIẾU: đơn mua, đơn bán, phiếu xuất kho (gửi -> Trưởng phòng -> Ban giám đốc) ----------
 var DUYET_TT = {TP:'Chờ TP duyệt', GD:'Chờ BGĐ duyệt', OK:'Đã duyệt', KO:'Từ chối', XL:'Chờ xem lại'};
 var DUYET_LOAI = {po:'Đơn mua', db:'Đơn bán', px:'Phiếu xuất kho', sp:'Sửa phiếu kho', hp:'Huỷ phiếu kho'};
@@ -1891,6 +1911,7 @@ var NK_LENH = {
   guiDonNghi: function(a, r){ var o = a[0] || {}; return {hd:'Thêm', bang:'Đơn từ', ph:'ns', dt:(r && r.row ? r.row[0] : '') || '', mt:[o.LOAI_DON, o.TU_NGAY].filter(Boolean).join(' · ')}; },
   duyetDon: function(a){ return {hd:a[1] ? 'Duyệt' : 'Từ chối', bang:'Đơn từ', ph:'ns', dt:a[0]}; },
   huyDon: function(a){ return {hd:'Huỷ', bang:'Đơn từ', ph:'ns', dt:a[0]}; },
+  rutDuyetDon: function(a){ return {hd:'Rút lại duyệt', bang:'Đơn từ', ph:'ns', dt:a[0]}; },
   capPin: function(a){ return {hd:'Cấp PIN', bang:'Tài khoản PIN', ph:'admin', dt:a[0]}; },
   khoaPin: function(a){ return {hd:'Khoá tài khoản', bang:'Tài khoản PIN', ph:'admin', dt:a[0]}; },
   doiPin: function(){ return {hd:'Đổi PIN', bang:'Tài khoản PIN', ph:'admin'}; },
