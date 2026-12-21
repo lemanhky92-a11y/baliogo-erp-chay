@@ -3230,9 +3230,9 @@ function moChungTuBC(x){const i=x.indexOf(':'),t=x.slice(0,i),id=x.slice(i+1);
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-bcct],[data-bcmo],[data-bcback],[data-bcctcsv]');if(!t)return;const ds=t.dataset;
  if(ds.bcback){e.preventDefault();e.stopPropagation();const c=_bcCT;if(c){const keep=_bcX;_bcX=c.snap;moChiTietBC(...c.args);_bcX=keep}return}
  if(ds.bcmo){e.preventDefault();e.stopPropagation();return moChungTuBC(ds.bcmo)}
- if(ds.bcctcsv){e.preventDefault();e.stopPropagation();const c=_bcCT;if(!c)return;const q=v=>{v=v==null?'':String(v);return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ if(ds.bcctcsv){e.preventDefault();e.stopPropagation();const c=_bcCT;if(!c)return;const q=v=>{v=v==null?'':String(v);return /[",\n;\t]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const lines=[['Chứng từ'].concat(c.C.map(x=>x[1]))].concat(c.R.map(r=>[r._so||''].concat(c.C.map(x=>x[2]==='d'&&x[0]==='ngay'&&r.ngay?dmy(r.ngay):r[x[0]]??''))));
-  const b=new Blob(['\ufeff'+'sep=,\r\n'+lines.map(l=>l.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(c.def.ten||'bao-cao')+' - '+c.ten+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);return}
+  const b=csvBlob(lines.map(l=>l.map(q))),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(c.def.ten||'bao-cao')+' - '+c.ten+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);return}
  if(ds.bcct!=null&&$('view').contains(t)){e.preventDefault();e.stopPropagation();const td=e.target.closest('[data-bcc]');moChiTietBC(ds.bcct,ds.bcc!=null?ds.bcc:td&&t.contains(td)?td.dataset.bcc:null)}},true);
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-bcmo]')){e.preventDefault();moChungTuBC(e.target.dataset.bcmo)}});
 const _renderBC=render;
@@ -3360,14 +3360,16 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-tonxuat]')
  const all=t.dataset.tonxuat==='all';let its=M.items.filter(i=>inK(i.kho));
  if(!all){const f=st.f;if(f==='co')its=its.filter(i=>i.ton>0.001);else if(f==='am')its=its.filter(i=>i.ton<-0.001);else if(f==='hsd')its=its.filter(i=>i.kho==='HC'&&i.ton>0&&(i.days==null||i.days<=90));else if(f==='ps')its=its.filter(i=>i.n||i.x);else if(f==='min')its=its.filter(i=>i.min>0&&i.ton<i.min);const q=(st.q||'').trim().toLowerCase();if(q)its=its.filter(i=>(i.ma+' '+i.ten+' '+(i.nhan||'')).toLowerCase().includes(q))}
  its.sort((a,b)=>a.kho===b.kho?String(a.ma).localeCompare(b.ma):String(a.kho).localeCompare(b.kho));
- const q=v=>{v=v==null?'':String(v);return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ const q=v=>{v=v==null?'':String(v);return /[",\n;\t]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
  const L=[['Kho','Mã hàng','Tên hàng','Nhãn','ĐVT','Tồn','Tồn tối thiểu','Vị trí']].concat(its.map(i=>[KN(i.kho),i.ma,i.ten,i.nhan||'',i.dvt||'',Math.round((i.ton||0)*1000)/1000,i.min||'',i.vt||'']));
- const b=new Blob(['\ufeff'+'sep=,\r\n'+L.map(l=>l.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ton-kho-'+(all?'tat-ca-ma':'dang-loc')+'-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('Đã tải '+its.length+' mã. Mở bằng Excel.')});
+ const b=csvBlob(L.map(l=>l.map(q))),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ton-kho-'+(all?'tat-ca-ma':'dang-loc')+'-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('Đã tải '+its.length+' mã. Mở bằng Excel.')});
 function chepChu(s){const ok=()=>toast('Đã sao chép.');if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(s).then(ok).catch(()=>chepCu(s));chepCu(s)}
 function chepCu(s){const t=document.createElement('textarea');t.value=s;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();let k=false;try{k=document.execCommand('copy')}catch(e){}t.remove();toast(k?'Đã sao chép.':'Trình duyệt không cho sao chép tự động. Bôi đen rồi Ctrl+C.',!k)}
-function taiCSV(ten,b){const q=c=>{const s=c==null?'':String(c);return /[",;\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
- const L=[b.cot.map(q).join(',')].concat(b.hang.map(r=>r.map(q).join(',')));if(b.tong)L.push(b.tong.map(q).join(','));
- const blob=new Blob(['﻿'+'sep=,\r\n'+L.join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=ten.replace(/[\\/:*?"<>|]+/g,'-').slice(0,80)+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('Đã tải file. Mở bằng Excel.')}
+// Excel bỏ qua BOM UTF-8 khi có dòng sep=, nên lỗi font; dùng UTF-16LE + tab để Excel mở đúng tiếng Việt và đúng cột
+function csvBlob(L){const t='\ufeff'+L.map(l=>l.join('\t')).join('\r\n'),u=new Uint16Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);return new Blob([u],{type:'text/csv;charset=utf-16le'})}
+function taiCSV(ten,b){const q=c=>{const s=c==null?'':String(c);return /[",;\n\t]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+ const L=[b.cot.map(q)].concat(b.hang.map(r=>r.map(q)));if(b.tong)L.push(b.tong.map(q));
+ const blob=csvBlob(L),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=ten.replace(/[\\/:*?"<>|]+/g,'-').slice(0,80)+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('Đã tải file. Mở bằng Excel.')}
 function chuChiaSe(P){const lk=linkXem(P.xem);return `${P.tieu}\n${P.text||''}${lk?`\n\nXem trên ERP: ${lk}`:''}`.trim()}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-shx],[data-sh],[data-shk],[data-shc]');if(!t||!SH)return;e.preventDefault();e.stopPropagation();const P=SH.P;
  if(t.dataset.shc){const k=t.dataset.shc,C=SH.chat;if(C.chon[k])delete C.chon[k];else C.chon[k]=1;return vChatDs()}
@@ -3614,8 +3616,8 @@ function vMRP(){const R=MRP(),by={};R.L.forEach(x=>(by[x.ncc||'']=by[x.ncc||'']|
  ${L.map(x=>`<tr><td>${esc(x.ten)}<div class="meta code">${esc(x.ma)}</div></td><td class="meta">${esc(x.lydo)}${x.tu.length?'<br>cho '+x.tu.slice(0,2).map(m=>esc((M.byMa[m]||{}).ten||m)).join(', ')+(x.tu.length>2?'…':''):''}</td><td class="n">${fmt(Math.ceil(x.can))}</td><td class="n">${fmt(x.min)}</td><td class="n">${fmt(x.ton)}</td><td class="n">${fmt(x.ve)}</td><td class="n"><b>${fmt(x.de)}</b> ${esc(x.dvt)}</td>${gm?`<td class="n">${x.gia?fmt(x.gia):'—'}</td>`:''}</tr>`).join('')}</tbody></table></div></section>`).join(''):'<div class="empty" style="margin-top:12px">Chưa có mã nào cần đặt thêm.</div>'}`}
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-mrppo],[data-mrpcsv]');if(!t)return;e.preventDefault();const R=MRP();
  if(t.dataset.mrppo){const L=R.L.filter(x=>x.ncc===t.dataset.mrppo);openDon(null);don.ncc=t.dataset.mrppo;don.gc='Đề xuất từ nhu cầu NVL '+dmy(NOW);don.lines=L.map(x=>({ma:x.ma,sl:x.de,gia:x.gia||'',gc:x.lydo}));drawDon();toast('Đã điền PO nháp. Kiểm tra số lượng, giá, ngày giao rồi bấm Lưu đơn.');return}
- const q=v=>{v=v==null?'':String(v);return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};const lines=[['NCC','Mã hàng','Tên hàng','ĐVT','Lý do','Cần cho SX','Tồn tối thiểu','Tồn kho','Đang về','Đề xuất mua']].concat(R.L.map(x=>[M.DT[x.ncc]||x.ncc,x.ma,x.ten,x.dvt,x.lydo,Math.ceil(x.can),x.min,x.ton,x.ve,x.de]));
- const b=new Blob(['﻿'+'sep=,\r\n'+lines.map(l=>l.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='de-xuat-mua_'+NOW+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)});
+ const q=v=>{v=v==null?'':String(v);return /[",\n;\t]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};const lines=[['NCC','Mã hàng','Tên hàng','ĐVT','Lý do','Cần cho SX','Tồn tối thiểu','Tồn kho','Đang về','Đề xuất mua']].concat(R.L.map(x=>[M.DT[x.ncc]||x.ncc,x.ma,x.ten,x.dvt,x.lydo,Math.ceil(x.can),x.min,x.ton,x.ve,x.de]));
+ const b=csvBlob(lines.map(l=>l.map(q))),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='de-xuat-mua_'+NOW+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)});
 {const g=render;render=function(){if(DB&&M&&st.mod==='mua'&&st.tab.mua==='nc'){$('khoChips').style.display='none';mods();tabs();let h;try{h=vMRP()}catch(er){console.error(er);h=`<div class="note">Lỗi hiển thị: ${esc(er.message)}</div>`}$('view').innerHTML=h;save();return}return g.apply(this,arguments)}}
 
 // ---------- DỌN DANH MỤC (Hệ thống) ----------
@@ -3865,9 +3867,9 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.id||!/^nk(tu|den|a
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='nkq'){NK.q=e.target.value;render()}});
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-nktai],[data-nkcsv]');if(!t)return;e.preventDefault();
  if(t.dataset.nktai){NK.data=null;NK.key='';nkTai(true);return render()}
- const L=nkLoc(),q=v=>{v=v==null?'':String(v);return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ const L=nkLoc(),q=v=>{v=v==null?'':String(v);return /[",\n;\t]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
  const lines=[['Thời gian','Người dùng','Tài khoản','Vai trò','Hành động','Phân hệ','Loại tài liệu','Tài liệu','Chi tiết']].concat(L.map(x=>[x.luc,x.ai,x.tk,x.vt,x.hd,nkPhTen(x.ph),x.bang,x.dt,x.mt]));
- const b=new Blob(['﻿'+'sep=,\r\n'+lines.map(l=>l.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`lich-su-nguoi-dung_${NK.tu}_${NK.den}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)});
+ const b=csvBlob(lines.map(l=>l.map(q))),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`lich-su-nguoi-dung_${NK.tu}_${NK.den}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)});
 
 // ===== DUYỆT PHIẾU: nút Gửi duyệt + quy trình Trưởng phòng -> Ban giám đốc =====
 // Gắn trên: đơn mua (data-in="po"), đơn bán (data-in="db"), phiếu xuất kho (data-in="ph" chiều Xuất)
@@ -7078,9 +7080,9 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
  if(ds.vhmo){e.preventDefault();e.stopPropagation();return vhMoCTu(ds.vhmo)}
  if(ds.vhct){e.preventDefault();e.stopPropagation();return vhMoCT(ds.vhct)}
  if(ds.vhback){e.preventDefault();e.stopPropagation();return vhMoCT(ds.vhback)}
- if(ds.vhcsv){const T=_vhT[ds.vhcsv];if(!T)return;const q=v=>{v=v==null?'':String(v);return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ if(ds.vhcsv){const T=_vhT[ds.vhcsv];if(!T)return;const q=v=>{v=v==null?'':String(v);return /[",\n;\t]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const lines=[T.cot.map(c=>c[0])].concat(T.hang.map(r=>r.map(v=>typeof v==='number'?Math.round(v*100)/100:v)));
-  const b=new Blob([String.fromCharCode(0xFEFF)+'sep=,\r\n'+lines.map(l=>l.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
+  const b=csvBlob(lines.map(l=>l.map(q))),a=document.createElement('a');
   a.href=URL.createObjectURL(b);a.download=T.ten+' '+vhKhoang(vhK()).join('_')+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}},true);
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-vhmo],[data-vhct]')&&st.mod==='vh'){e.preventDefault();e.target.click()}});
 
