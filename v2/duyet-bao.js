@@ -1,0 +1,24 @@
+// Báo người phê duyệt bằng thông báo đẩy: có việc mới chờ duyệt thì báo ngay, sau 1 tiếng chưa duyệt thì nhắc lại 1 lần.
+// Đơn từ duyệt xong thì gửi tin vào nhóm chat "Quản lý Baliago".
+module.exports=function(pool,R,chat){
+ const NHOM_QL=12; // id nhóm chat "Quản lý Baliago"
+ const N=R.noiBo,mo='/?pd=1';
+ const gio=()=>new Date(Date.now()+7*3600e3).toISOString().replace(/^(\d+)-(\d+)-(\d+)T(\d+:\d+).*/,'$3/$2/$1 $4');
+ let dang=false;
+ return async function vong(){if(dang)return;dang=true;try{
+  await pool.query('create table if not exists chat_duyet_bao(k text primary key,luc timestamptz default now(),nhac timestamptz)');
+  const ds=await R.chay(()=>N.choDuyetDs());
+  const cu=new Map((await pool.query('select k,luc,nhac from chat_duyet_bao')).rows.map(r=>[r.k,r]));
+  const lanDau=!(await pool.query("select 1 from chat_cfg where k='duyet_bao_bat'")).rows.length; // lần đầu bật: việc đang chờ sẵn không báo
+  for(const x of ds){const c=cu.get(x.k);
+   if(!c){await pool.query('insert into chat_duyet_bao(k,nhac) values($1,$2) on conflict do nothing',[x.k,lanDau?new Date():null]);
+    if(!lanDau)await chat.day(x.nhan,{t:'📝 Phê duyệt mới: '+x.tieu,b:(x.gui?x.gui+' gửi. ':'')+x.buoc+'. Bấm để mở ERP và duyệt.',g:'pd-'+x.k,u:mo});}
+   else if(!c.nhac&&Date.now()-new Date(c.luc).getTime()>=3600e3){await pool.query('update chat_duyet_bao set nhac=now() where k=$1',[x.k]);
+    await chat.day(x.nhan,{t:'⏰ Nhắc phê duyệt: '+x.tieu,b:'Đã chờ hơn 1 tiếng ('+x.buoc+'). Bấm để mở ERP và duyệt.',g:'pd-'+x.k,u:mo});}
+  }
+  const con=new Set(ds.map(x=>x.k)),xoa=[...cu.keys()].filter(k=>!con.has(k)); // duyệt/thu hồi rồi thì bỏ, gửi lại sẽ báo lại
+  if(xoa.length)await pool.query('delete from chat_duyet_bao where k=any($1)',[xoa]);
+  if(lanDau)await pool.query("insert into chat_cfg(k,v) values('duyet_bao_bat',now()::text) on conflict do nothing");
+  for(const d of await R.chay(()=>N.npChoGuiNhom())){await chat.guiHeThong(NHOM_QL,d.text);await R.chay(()=>N.npDaGuiNhom(d.so,'Đã gửi nhóm Quản lý Baliago · '+gio()));}
+ }catch(e){console.error('Báo phê duyệt',e.message)}finally{dang=false}};
+};

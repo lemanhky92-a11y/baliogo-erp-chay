@@ -554,6 +554,7 @@ function capNhatNOW(){if(NOW&&NOW!==homNay())NOW=homNay()}
 document.addEventListener('visibilitychange',capNhatNOW);setInterval(capNhatNOW,300000);
 let st={mod:'kho',tab:{kho:'tong',mua:'ncc',sx:'lsx',kt:'doichieu',ns:'nd'},kho:'ALL',q:'',f:'co',lim:120,plim:40,imuc:'Cao',dm:'DM_HANG',pq:'',pf:'ALL',kq:'',kf:'lech',ky:''};
 try{const s=JSON.parse(localStorage.getItem('erpKC')||'{}');Object.assign(st,{mod:s.mod||st.mod,kho:s.kho||st.kho});if(s.tab)Object.assign(st.tab,s.tab)}catch(e){}
+if(/[?&]pd=1/.test(location.search)){st.mod='toi';st.tab.toi='pd';st.pdsub='tt';st.pdg='todo';history.replaceState(null,'',location.pathname)} // bấm thông báo phê duyệt
 const save=()=>{try{localStorage.setItem('erpKC',JSON.stringify({mod:st.mod,kho:st.kho,tab:st.tab}))}catch(e){}};
 function rows(n){const t=(DB&&DB.t[n])||{h:[],v:[]};return t.v.map(r=>{const o={};t.h.forEach((c,i)=>o[c]=r[i]);return o})}
 function toast(msg,err){const d=document.createElement('div');d.className='toastbar'+(err?' err':'');d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),err?6000:3500)}
@@ -1480,7 +1481,7 @@ function vToiDon(){const nam=NOW.slice(0,4),me=ME.manv,L=rows('NGHI_PHEP').filte
  ${me?'':'<div class="note">Tài khoản của anh/chị chưa gắn mã nhân viên nên chưa tự xin nghỉ được. Quản lý gắn ở Nhân sự > Phân quyền.</div>'}
  <div class="kpis"><div class="kpi"><div class="l">Phép năm ${nam}</div><div class="v">${fmt(Math.max(0,PHEP_NAM-dung))}</div><div class="s">còn lại / ${PHEP_NAM} ngày · đã dùng ${fmt(dung)}</div></div>
  <div class="kpi ${cho?'alert':''}"><div class="l">Đơn đang chờ duyệt</div><div class="v">${cho}</div></div><div class="kpi"><div class="l">Tổng số đơn</div><div class="v">${L.length}</div></div></div>
- <div class="note"><b>Các bước duyệt:</b> Nhân viên gửi đơn → Trưởng bộ phận duyệt → HCNS xác nhận và trừ phép → Giám đốc duyệt nếu nghỉ trên ${NP_GD_TREN} ngày hoặc người xin là trưởng bộ phận. Duyệt xong, app tự nhắn Zalo báo Ban lãnh đạo. Ai đến lượt sẽ thấy đơn ở mục "Chờ tôi duyệt". Đơn đi muộn/về sớm, công tác đi cùng các bước này.</div>
+ <div class="note"><b>Các bước duyệt:</b> Nhân viên gửi đơn → Trưởng bộ phận duyệt → HCNS xác nhận và trừ phép → Giám đốc duyệt nếu nghỉ trên ${NP_GD_TREN} ngày hoặc người xin là trưởng bộ phận. Duyệt xong, app tự gửi tin báo vào nhóm chat Quản lý Baliago. Ai đến lượt sẽ thấy đơn ở mục "Chờ tôi duyệt". Đơn đi muộn/về sớm, công tác đi cùng các bước này.</div>
  ${L.length?`<div class="donlist">${L.map(r=>donCard(r,buocCua(r)?`<div style="margin-top:8px"><button class="btn ghost sm" data-nphuy="${esc(r.SO_DON)}">Huỷ đơn</button></div>`:'')).join('')}</div>`:'<div class="empty">Chưa có đơn nào.</div>'}`}
 
 const NP_LD=[['Nghỉ phép','Xin nghỉ phép'],['Đi muộn về sớm','Đi muộn / về sớm'],['Công tác','Đi công tác'],['Làm việc tại nhà','Làm việc tại nhà'],['Tăng ca','Xin tăng ca'],['Nghỉ bù','Xin nghỉ bù'],['Nghỉ không lương','Nghỉ không lương'],['Thôi việc','Xin thôi việc']];

@@ -416,8 +416,8 @@ var NP_LOAI_DON = {'Nghỉ phép':1, 'Đi muộn về sớm':1, 'Công tác':1, 
 var NP_GIO_ = {'Đi muộn về sớm':1, 'Tăng ca':1}, NP_MOT_ = {'Đi muộn về sớm':1, 'Tăng ca':1, 'Thôi việc':1};
 function npGio_(a, b){ var m = /^(\d{1,2}):(\d{2})/, x = m.exec(a), y = m.exec(b); if(!x || !y) return 0; var p = (+y[1]*60 + +y[2]) - (+x[1]*60 + +x[2]); return p > 0 ? Math.round(p / 6) / 10 : 0; }
 function npNgayCT_(tu, den){ var a = new Date(tu + 'T00:00:00'), b = new Date(den + 'T00:00:00'); if(isNaN(a) || isNaN(b) || b < a) throw new Error('Ngày không hợp lệ: đến ngày phải sau hoặc bằng từ ngày.'); return Math.round((b - a) / 864e5) + 1; }
-// Đơn duyệt xong: báo Ban lãnh đạo qua Zalo (người nhận có chọn DON, nếu chưa ai chọn thì gửi người loại Sếp)
-function npBaoBld_(h, r, x, nowS, nowFull){
+// Nội dung tin báo Ban lãnh đạo khi đơn duyệt xong
+function npTinBld_(h, r, x, nowS, nowFull){
   var o = {}; h.forEach(function(c, j){ o[c] = r[j]; });
   var n = x.nv.v.filter(function(v){ return String(v[0]) === String(o.MA_NV); })[0], ten = n ? n[col_(x.nv,'HO_TEN')] : o.MA_NV;
   var pbMa = n ? n[col_(x.nv,'MA_PB')] : '', pbR = x.pb.v.filter(function(v){ return v[0] === pbMa; })[0], pbTen = pbR ? (pbR[col_(x.pb,'TEN_PB')] || pbMa) : (pbMa || '');
@@ -438,16 +438,20 @@ function npBaoBld_(h, r, x, nowS, nowFull){
   var nguoi = [o.TP_DUYET, o.NS_DUYET, o.GD_DUYET].filter(String).map(function(v){ return String(v).replace(/^[✓✗] /,''); });
   L.push('Người duyệt: ' + (nguoi.join(', ') || o.NGUOI_DUYET || ''));
   L.push('Thời gian duyệt: ' + (nowFull || nowS));
-  try{
-    if(!zTok_()) return 'Chưa báo: bot Zalo chưa có token · ' + nowS;
-    var ds = zNhanDs_().v.filter(function(v){ return v.TRANG_THAI === 'Đang nhận'; }), chon = ds.filter(function(v){ return /(^|[,; ])DON([,; ]|$)/i.test(String(v.BAO_CAO||'')); });
-    if(!chon.length) chon = ds.filter(function(v){ return v.LOAI === 'Sếp'; });
-    if(!chon.length) return 'Chưa báo: chưa chọn người nhận thông báo đơn ở Bot Zalo · ' + nowS;
-    var ok = chon.filter(function(v){ return zGui_(String(v.CHAT_ID), L.join('\n')); }).map(function(v){ return v.TEN || v.CHAT_ID; });
-    zLog_('Báo BLĐ đơn ' + o.SO_DON + ' cho ' + ok.join(', '));
-    return ok.length ? 'Đã báo Zalo: ' + ok.join(', ') + ' · ' + nowS : 'Gửi Zalo lỗi · ' + nowS;
-  }catch(e){ return 'Gửi Zalo lỗi: ' + e.message + ' · ' + nowS; }
+  return L.join('\n');
 }
+// Đơn duyệt xong: đánh dấu chờ gửi; máy chủ Node (v2/duyet-bao.js) gửi tin vào nhóm chat Quản lý Baliago rồi ghi lại kết quả
+function npBaoBld_(h, r, x, nowS, nowFull){ return 'Chờ gửi nhóm Quản lý Baliago · ' + (nowFull || nowS); }
+function npChoGuiNhom_(){
+  var S = npSheet_(), h = S.h, j = h.indexOf('BAO_BLD'), t = h.indexOf('TRANG_THAI'), out = [], x = null;
+  for(var i = 1; i < S.v.length; i++){
+    var bao = String(S.v[i][j] || ''); if(S.v[i][t] !== NP_TT.OK || bao.indexOf('Chờ gửi nhóm') !== 0) continue;
+    x = x || {nv:read_('NHAN_VIEN', tz_()), pb:read_('DM_PHONG_BAN', tz_())};
+    out.push({so:String(S.v[i][0]), text:npTinBld_(h, S.v[i], x, '', bao.split(' · ').pop())});
+  }
+  return out;
+}
+function npDaGuiNhom_(so, kq){ var S = npSheet_(), j = S.h.indexOf('BAO_BLD'); for(var i = 1; i < S.v.length; i++) if(String(S.v[i][0]) === String(so)){ S.sh.getRange(i+1, j+1).setValue(kq); bust_(); return; } }
 // Đơn mua duyệt xong: bắn thông tin vào nhóm Mua hàng (người nhận Zalo có mã POD)
 function poBaoMua_(doiTuong, nguoiGui, ykien, nowS){
   try{
@@ -697,6 +701,35 @@ SRV.guiLaiDuyet = function(loai, doiTuong, ghiChu){
     return duyetOut_(S, i);
   } finally { lock.releaseLock(); }
 };
+// ---------- Báo người phê duyệt: máy chủ Node (v2/duyet-bao.js) gọi mỗi phút để biết việc nào đang chờ ai duyệt ----------
+function choDuyetDs_(){
+  var tz = tz_(), x = {nv:read_('NHAN_VIEN', tz), pb:read_('DM_PHONG_BAN', tz)}, nd = read_('NGUOI_DUNG', tz), pq = read_('PHAN_QUYEN', tz), giu = _ME_LAST;
+  var ng = nd.v.map(function(r){ var m = String(r[col_(nd,'MA_NV')] || ''); return m ? finish_({email:String(r[col_(nd,'EMAIL')] || '').toLowerCase(), manv:m, ten:r[col_(nd,'HO_TEN')], vaitro:r[col_(nd,'VAI_TRO')] || 'Nhân viên'}, pq) : null; }).filter(Boolean);
+  _ME_LAST = giu;
+  var ma = function(f){ return ng.filter(f).map(function(m){ return m.manv; }); };
+  var bgd = ma(laBGD_), ql = ma(function(m){ return m.admin; }), hcns = ma(function(m){ return !m.admin && CAP[m.quyen.ns] >= 2; });
+  var tpPB = function(pb){ var p = x.pb.v.filter(function(r){ return String(r[0]) === pb; })[0]; return p ? String(p[col_(x.pb,'TRUONG_PB')] || '') : ''; };
+  var ten = function(m){ var n = x.nv.v.filter(function(r){ return String(r[0]) === String(m); })[0]; return n ? String(n[col_(x.nv,'HO_TEN')] || m) : String(m); };
+  var out = [], D = read_('DUYET', tz), c = function(n){ return D.h.indexOf(n); };
+  D.v.forEach(function(r){
+    var tt = String(r[c('TRANG_THAI')] || ''), gui = String(r[c('MA_NV_GUI')] || ''), nhan;
+    if(tt === DUYET_TT.TP){ var tp = (gui && truongCua_(x, gui)) || tpPB(String(r[c('MA_PB')] || '')); nhan = tp ? [tp] : bgd; }
+    else if(tt === DUYET_TT.GD) nhan = bgd;
+    else if(tt === DUYET_TT.XL) nhan = [String(r[c('TRA_LAI_CHO')] || '')];
+    else return;
+    out.push({k:r[0] + ':' + tt, tieu:String(r[c('TIEU_DE')] || r[0]), gui:String(r[c('NGUOI_GUI')] || '').split(' · ')[0], buoc:tt, nhan:nhan});
+  });
+  var N = read_('NGHI_PHEP', tz), n = function(k){ return N.h.indexOf(k); };
+  N.v.forEach(function(r){
+    var tt = String(r[n('TRANG_THAI')] || ''), m = String(r[n('MA_NV')] || ''), nhan;
+    if(tt === NP_TT.TP){ var tp = truongCua_(x, m); nhan = tp ? [tp] : ql; }
+    else if(tt === NP_TT.NS || tt === 'Chờ duyệt') nhan = hcns.length ? hcns : ql;
+    else if(tt === NP_TT.GD) nhan = ql;
+    else return;
+    out.push({k:'np:' + r[0] + ':' + tt, tieu:(r[n('LOAI_DON')] || 'Nghỉ phép') + ' ' + r[0] + ' · ' + ten(m), gui:String(r[n('NGUOI_GUI')] || '').split(' · ')[0], buoc:tt, nhan:nhan});
+  });
+  return out;
+}
 // ---------- NHIỆM VỤ: giao đi / nhận từ cấp trên ----------
 // Định danh: mã NV nếu có, nếu không (tài khoản Gmail chưa gắn mã, như Ban giám đốc) thì dùng @email
 function nvId_(me){ return String(me.manv || (me.email ? '@' + me.email : '')); }
