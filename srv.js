@@ -4062,15 +4062,15 @@ SRV.ttMuaHuy = function(id, lyDo){
     return {ok:true, t:{TT_MUA: read_('TT_MUA', tz)}};
   } finally { lock.releaseLock(); }
 };
-// 21/12/2026: đơn bán MỚI mà số đơn đã có người khác lưu trước (hai máy cùng tính ra một số) thì cấp số kế tiếp, không ghi đè đơn cũ.
+// 21/12/2026: đơn bán / đơn mua MỚI mà số đơn đã có người khác lưu trước (hai máy cùng tính ra một số) thì cấp số kế tiếp, không ghi đè đơn cũ.
 (function(){ var f = SRV.luuNhom; SRV.luuNhom = function(table, so, objs, moi){
-  if(table === 'DON_BAN' && moi && objs && objs.length){
+  if((table === 'DON_BAN' || table === 'DON_MUA') && moi && objs && objs.length){
     var lock = lock_();
     try{
-      var T = read_('DON_BAN', tz_()), j = T.h.indexOf('SO_DON'), co = {}; T.v.forEach(function(r){ co[String(r[j])] = 1; });
+      var T = read_(table, tz_()), j = T.h.indexOf('SO_DON'), co = {}; T.v.forEach(function(r){ co[String(r[j])] = 1; });
       if(co[String(so)]){
-        var m = /^(.*-)(\d+)$/.exec(String(so)); if(!m) throw new Error('Số đơn ' + so + ' đã có người lưu trước. Tải lại trang rồi lập lại.');
-        var n = 0; Object.keys(co).forEach(function(s){ if(s.indexOf(m[1]) === 0){ var k = Number(s.slice(m[1].length)); if(k > n) n = k; } });
+        var m = /^(.*?)(\d+)$/.exec(String(so)); if(!m) throw new Error('Số đơn ' + so + ' đã có người lưu trước. Tải lại trang rồi lập lại.');
+        var n = 0; Object.keys(co).forEach(function(s){ if(s.indexOf(m[1]) === 0){ var t = s.slice(m[1].length); if(/^\d+$/.test(t) && Number(t) > n) n = Number(t); } });
         var moiSo = m[1] + ('00' + (n + 1)).slice(-Math.max(3, m[2].length));
         objs.forEach(function(o){ if(String(o.SO_DON) === String(so)) o.SO_DON = moiSo; if(o.ID && String(o.ID).indexOf(so + '-') === 0) o.ID = moiSo + String(o.ID).slice(String(so).length); });
         so = moiSo;
