@@ -208,5 +208,12 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
    if(!r.length)throw new Error('Không có quyền xem file này.');await choXem(r[0].phong_id,me,b);return{ten:r[0].ten,loai:r[0].loai,b64:r[0].du_lieu.toString('base64')};}
  };
  let don=false;const doDon=()=>pool.query("update chat_tin set tep_id=null,tep_ten=coalesce(tep_ten,'')||' (file đã xoá do quá 6 tháng)' where tep_id in (select id from chat_tep where luc<now()-interval '180 days')").then(()=>pool.query("delete from chat_tep where luc<now()-interval '180 days'")).catch(e=>console.error('dọn chat',e.message));
- return async function(h,tok,b){await khoiTao();if(!don){don=true;setTimeout(doDon,60e3);setInterval(doDon,24*3600e3);}const f=H[h];if(!f)throw new Error('Không có lệnh này.');return f(await toi(tok),b||{},tok);};
+ const api=async function(h,tok,b){await khoiTao();if(!don){don=true;setTimeout(doDon,60e3);setInterval(doDon,24*3600e3);}const f=H[h];if(!f)throw new Error('Không có lệnh này.');return f(await toi(tok),b||{},tok);};
+ // dùng cho báo phê duyệt (v2/duyet-bao.js): đẩy thông báo tới danh sách mã NV; tin hệ thống vào một nhóm
+ api.day=async(dsMa,pl)=>{await khoiTao();const ma=[...new Set(dsMa.filter(Boolean).map(String))];if(!ma.length)return 0;
+  const subs=(await pool.query('select endpoint,p256dh,auth from chat_push where ma=any($1)',[ma])).rows,s=JSON.stringify(pl);
+  await Promise.all(subs.map(x=>wp.sendNotification({endpoint:x.endpoint,keys:{p256dh:x.p256dh,auth:x.auth}},s,{TTL:3600}).catch(e=>{if(e.statusCode===404||e.statusCode===410)return pool.query('delete from chat_push where endpoint=$1',[x.endpoint])})));return subs.length;};
+ api.guiHeThong=async(phong,text)=>{await khoiTao();const me={ma:'ERP',ten:'Thông báo ERP'};
+  const r=await q('insert into chat_tin(phong_id,tu,tu_ten,noi_dung) values($1,$2,$3,$4) returning id',[phong,me.ma,me.ten,text]);await bao(phong,me,text,null,null,r[0].id);return r[0].id;};
+ return api;
 };

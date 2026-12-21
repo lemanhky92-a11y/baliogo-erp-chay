@@ -82,5 +82,6 @@ http.createServer(async(req,res)=>{
  await R.nap();})().then(()=>{san=true;console.log('ERP v2 sẵn sàng:',R.sheets.size,'bảng');
   // Bot Zalo 5 phút/lần: MẶC ĐỊNH TẮT, chỉ bật (ZALO_TICK=1) đúng đêm chuyển, sau khi đã tắt bộ hẹn giờ bên Google, kẻo hai nơi cùng gửi tin.
   if(process.env.ZALO_CN!=='0')zcn.khoiPhuc().then(ok=>ok&&console.log('Zalo cá nhân đã nối lại')).catch(e=>console.error('Zalo cá nhân',e.message));
+  {const bd=require('./duyet-bao.js')(pool,R,chat);setTimeout(bd,30e3);setInterval(bd,60e3);} // báo + nhắc người phê duyệt
   if(process.env.ZALO_TICK==='1'&&R.zaloTick)setInterval(()=>R.chay(R.zaloTick).catch(e=>console.error('Zalo',e.message)),5*60e3);
  }).catch(e=>{console.error('Nạp dữ liệu lỗi',e);process.exit(1);});
