@@ -247,6 +247,7 @@ function nangCap_(){
   qcSeed_(ss);
   daSeed_(ss);
   ngSeed_(ss);
+  try{ sxLanGoc_(); }catch(e){} // 24/12: ghi lịch sử KHSX 14 (sx_srv.js)
   var cc = ss.getSheetByName('CO_CAU_LUONG');
   if(cc && cc.getLastRow() > 1){
     var cv = cc.getDataRange().getValues(), ch = cv[0], iM = ch.indexOf('MA_NV'), K = ['CACH_TINH','GIA_OT_THUONG','GIA_OT_CN','GIA_OT_LE','GIA_OT_DEM','TY_LE_BH'].map(function(k){ return ch.indexOf(k); }), doi = false;

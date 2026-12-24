@@ -20,6 +20,10 @@ function sxCtChot_(ma){ var C = sxDoc_('SX_CONG_THUC'), iM = C.h.indexOf('MA_BTP
 ['LSX_TP','SX_SAN_LUONG','SX_BTP','SX_CONG_THUC','SX_YEU_CAU'].forEach(function(n){ MOD_OF[n] = 'sx'; if(TABLES.indexOf(n) < 0) TABLES.push(n); });
 if(SCHEMA < 15) SCHEMA = 15; // không hạ SCHEMA đã đặt ở srv.js
 if(SCHEMA < 49) SCHEMA = 49; // 21/12/2026: thêm PHOI_M3, PHOI_NGUON cho LENH_SX
+// 24/12/2026: KHSX đã ra thì chỉ điều chỉnh, không huỷ. Mỗi lần lưu có thay đổi kế hoạch = một "lần" (KHSX_LAN), giữ nguyên bản đầy đủ + lý do.
+BANG_MOI.KHSX_LAN = ['ID','NHA_MAY','SO_KHSX','NGAY_KH','LAN','LUC','NGUOI','LY_DO','GHI_CHU','SAU_CHOT','THAY_DOI','DU_LIEU'];
+MOD_OF.KHSX_LAN = 'sx'; if(TABLES.indexOf('KHSX_LAN') < 0) TABLES.push('KHSX_LAN');
+if(SCHEMA < 50) SCHEMA = 50;
 function sxDoc_(n){ var ss = ss_(), sh = ss.getSheetByName(n); if(!sh) throw new Error('Chưa có bảng ' + n + '. Tải lại trang để hệ thống tự nâng cấp.'); var v = sh.getDataRange().getValues(); return {sh:sh, h:v[0], v:v.slice(1).filter(function(r){ return r.join('') !== ''; })}; }
 function sxS_(c){ return c instanceof Date ? Utilities.formatDate(c, tz_(), 'yyyy-MM-dd') : c; }
 function sxGhi_(T, rows){
@@ -94,12 +98,45 @@ function sxMaBon_(nm, so, ngay){
   return {ma:(nm === 'Bawin' ? 'BW' : 'BL') + String(y).slice(2) + '-' + so, so:so};
 }
 // Lưu một kế hoạch sản xuất (KHSX số N): nhiều bồn, mỗi bồn nhiều thành phẩm
+// Chụp nội dung một KHSX (các bồn chưa huỷ) để lưu thành một lần
+function sxKhNhom_(L, nm, soKH, ngay){ var iN = L.h.indexOf('NHA_MAY'), iS = L.h.indexOf('SO_KHSX'), iD = L.h.indexOf('NGAY'), o = [];
+  L.v.forEach(function(r, i){ if(String(r[iN] || 'Bali') === nm && String(r[iS] || '') === soKH && String(sxS_(r[iD]) || '').slice(0, 10) === ngay) o.push(i); }); return o; }
+function sxKhChup_(L, T, idx){ var g = function(r, c){ var k = L.h.indexOf(c); return k < 0 ? '' : r[k]; }, tg = function(r, c){ return r[T.h.indexOf(c)]; }, ds = [];
+  idx.forEach(function(i){ var r = L.v[i]; if(String(g(r, 'TRANG_THAI')) === 'Huỷ') return; var ma = String(r[0]);
+    ds.push({ma:ma, so:String(g(r, 'SO_BON') || ma), bon:String(g(r, 'BON') || ''), btp:String(g(r, 'MA_BTP') || ''), tenBtp:String(g(r, 'TEN_BTP') || ''), m3:Number(g(r, 'M3')) || 0, phoi:Number(g(r, 'PHOI_M3')) || 0,
+      tps:T.v.filter(function(t){ return String(t[1]) === ma; }).map(function(t){ return {tp:String(tg(t, 'MA_HANG_TP')), ten:String(tg(t, 'TEN_TP') || ''), thung:Number(tg(t, 'SL_THUNG_KH')) || 0, can:Number(tg(t, 'SL_CAN_KH')) || 0, giao:String(tg(t, 'GIAO_TP') || ''), pl:String(tg(t, 'SO_PL') || '')}; })}); });
+  return ds.sort(function(a, b){ return a.so < b.so ? -1 : a.so > b.so ? 1 : 0; }); }
+// KHSX 14 (Bali, 22/12) bị sửa thẳng trước khi có chức năng điều chỉnh; bản ra ban đầu đã chụp lại sáng 24/12.
+// Chạy một lần khi nâng cấp SCHEMA 50: bản chụp = lần 1, bản hiện tại = lần 2 (chưa ghi lý do).
+var SX_LAN_GOC_ = {'Bali|KHSX 14|2026-12-22': [{"ma":"BL26-12B084","so":"12B084","bon":"Bồn 1","btp":"BTPNGI607","tenBtp":"Túi nước giặt Bali Victoria hương Dnee","m3":10,"phoi":0,"tps":[{"tp":"TP3NGI1102","ten":"Túi nước giặt bali victoria nhãn quyến rũ 3l ( hương dnee)","thung":825,"can":1650,"giao":"24.12","pl":"PL03"}]},{"ma":"BL26-12B085","so":"12B085","bon":"Bồn 2","btp":"BTPNGI358","tenBtp":"Nước giặt xả cao cấp Baliogo hương NTC 724-Tulip","m3":10,"phoi":0,"tps":[{"tp":"TP3NGI0718X6","ten":"Nước giặt xả cao cấp BALI nhãn hoa Tulip 2 lít (tem đỏ, can đỏ) (6 can/thùng)","thung":825,"can":4950,"giao":"24.12","pl":"PL CŨ BALI HƯNG YÊN"}]},{"ma":"BL26-12B086","so":"12B086","bon":"Bồn 3","btp":"BTPNGI431","tenBtp":"Túi nước giặt xả cao cấp Bali Gold Plus xanh","m3":10,"phoi":0,"tps":[{"tp":"TP3NGI1044","ten":"Túi nước giặt xả cao cấp Bali Gold Plus xanh _hương hoa cỏ gỗ 3,0lit X 4 TÚI/ THÙNG","thung":825,"can":3300,"giao":"24.12","pl":"PL CŨ BALI HƯNG YÊN"}]},{"ma":"BL26-12B087","so":"12B087","bon":"Bồn 8","btp":"BTPNGI170","tenBtp":"Nước giặt xả xanh FAMY","m3":3,"phoi":0,"tps":[{"tp":"TP3NGI0460","ten":"Nước giặt xả Famy nhãn Đại Dương 10kg can trần","thung":309,"can":309,"giao":"24.12","pl":"PL37"}]},{"ma":"BL26-12B088","so":"12B088","bon":"Bồn 9","btp":"BTPNGI532","tenBtp":"Túi nước giặt xả cao cấp  Bomi-Xtra nhãn hương hoa Quyến rũ (túi hồng-CNN)","m3":3,"phoi":0,"tps":[{"tp":"TP3NGI0993","ten":"Túi nước giặt xả cao cấp Bomi-Xtra nhãn hương hoa Quyến rũ 2,0lit (túi hồng-CNN) x 2 túi/ thùng","thung":742,"can":1484,"giao":"24.12","pl":"PL18 BOMI"}]},{"ma":"BL26-12B089","so":"12B089","bon":"Bồn 10","btp":"BTPNGI613","tenBtp":"Nước giặt LACIR MATIC nhãn Cô Tấm","m3":3,"phoi":0,"tps":[{"tp":"TP3NGI1104","ten":"Nước giặt xả Lacir Matic linh lan ( nhà của tấm ) 3,6 kg","thung":146,"can":876,"giao":"24.12","pl":"PL01"}]}]};
+function sxLanGoc_(){ var LN = sxDoc_('KHSX_LAN'), L = sxDoc_('LENH_SX'), T = sxDoc_('LSX_TP'), iID = LN.h.indexOf('ID'), them = [];
+  Object.keys(SX_LAN_GOC_).forEach(function(k){ var p = k.split('|'), du = SX_LAN_GOC_[k], nay, doi, x = {NHA_MAY:p[0], SO_KHSX:p[1], NGAY_KH:p[2]};
+    if(LN.v.some(function(r){ return String(r[iID]).indexOf(k + '|') === 0; })) return;
+    nay = sxKhChup_(L, T, sxKhNhom_(L, p[0], p[1], p[2])); doi = sxKhSo_(du, nay);
+    them.push(rowOut_(LN.h, Object.assign({ID:k + '|1', LAN:1, LUC:p[2], LY_DO:'Ra kế hoạch', GHI_CHU:'Bản chụp lại sáng 24/12', DU_LIEU:JSON.stringify(du)}, x), null));
+    if(doi.length) them.push(rowOut_(LN.h, Object.assign({ID:k + '|2', LAN:2, LUC:'2026-12-24', LY_DO:'Chưa ghi lý do', GHI_CHU:'Sửa thẳng trên kế hoạch, trước khi có chức năng điều chỉnh', THAY_DOI:doi.join('\n'), DU_LIEU:JSON.stringify(nay)}, x), null)); });
+  if(them.length) sxGhi_(LN, LN.v.concat(them)); }
+// So hai lần: chỉ tính thay đổi kế hoạch (bồn, BTP, khối, thành phẩm, số lượng, ngày giao); phụ lục, bồn khuấy, giờ không tính
+function sxKhSo_(a, b){ var o = [], A = {}, B = {}; a.forEach(function(x){ A[x.ma] = x; }); b.forEach(function(x){ B[x.ma] = x; });
+  a.forEach(function(x){ if(!B[x.ma]) o.push('Bỏ bồn ' + x.so + ' (' + (x.btp || '') + ', ' + x.m3 + ' m³)'); });
+  b.forEach(function(y){ var x = A[y.ma]; if(!x){ o.push('Thêm bồn ' + y.so + ' (' + (y.btp || '') + ', ' + y.m3 + ' m³, ' + y.tps.map(function(t){ return t.tp + ' ' + t.thung + ' thùng'; }).join('; ') + ')'); return; }
+    var d = []; if(x.btp !== y.btp) d.push('BTP ' + x.btp + ' → ' + y.btp); if(x.m3 !== y.m3) d.push(x.m3 + ' → ' + y.m3 + ' m³'); if(x.phoi !== y.phoi) d.push('phối ' + x.phoi + ' → ' + y.phoi + ' m³');
+    var TA = {}, TB = {}; x.tps.forEach(function(t){ TA[t.tp] = t; }); y.tps.forEach(function(t){ TB[t.tp] = t; });
+    x.tps.forEach(function(t){ if(!TB[t.tp]) d.push('bỏ ' + t.tp + ' (' + t.thung + ' thùng)'); });
+    y.tps.forEach(function(t){ var u = TA[t.tp]; if(!u) d.push('thêm ' + t.tp + ' ' + t.thung + ' thùng'); else { if(u.thung !== t.thung || u.can !== t.can) d.push(t.tp + ' ' + u.thung + ' → ' + t.thung + ' thùng'); if(u.giao !== t.giao) d.push(t.tp + ' giao ' + (u.giao || '–') + ' → ' + (t.giao || '–')); } });
+    if(d.length) o.push('Bồn ' + y.so + ': ' + d.join(', ')); });
+  return o; }
 SRV.sxLuuKH = function(o){
   var me = can_('LENH_SX', 'Sửa'); if(!o || !o.ngay) throw new Error('Thiếu ngày ra kế hoạch.'); if(!o.bons || !o.bons.length) throw new Error('Kế hoạch chưa có bồn nào.');
   var nm = o.nm === 'Bawin' ? 'Bawin' : 'Bali', lock = lock_();
   try{
     var L = sxDoc_('LENH_SX'), T = sxDoc_('LSX_TP'), co = {}, ds = []; L.v.forEach(function(r, i){ co[String(r[0])] = i; });
     var soKH = String(o.soKH || '').trim(), mKH = /(\d+)/.exec(soKH);
+    var LN = sxDoc_('KHSX_LAN'), lh = function(c){ return LN.h.indexOf(c); }, cu = o.cu || {soKH:soKH, ngay:o.ngay}, cuS = String(cu.soKH || ''), cuD = String(cu.ngay || '').slice(0, 10);
+    var cuaKH = function(r){ return String(r[lh('NHA_MAY')]) === nm && String(r[lh('SO_KHSX')]) === cuS && String(sxS_(r[lh('NGAY_KH')]) || '').slice(0, 10) === cuD; };
+    var lans = LN.v.filter(cuaKH).sort(function(a, b){ return Number(a[lh('LAN')]) - Number(b[lh('LAN')]); }), idx0 = sxKhNhom_(L, nm, cuS, cuD), truoc = sxKhChup_(L, T, idx0);
+    var SLm = {}, PKm = {}; sxDoc_('SX_SAN_LUONG').v.forEach(function(r){ SLm[String(r[2])] = 1; }); (function(D){ var j = D.h.indexOf('MA_LSX'); D.v.forEach(function(r){ if(r[j]) PKm[String(r[j])] = 1; }); })(sxDoc_('DONG_PHIEU'));
+    var daChay = truoc.some(function(x){ return SLm[x.ma] || PKm[x.ma]; });
     o.bons.forEach(function(b){
       var k = sxMaBon_(nm, b.so, o.ngay), tps = (b.tps || []).filter(function(t){ return t.tp; }); if(!tps.length) throw new Error('Bồn ' + k.so + ' chưa có thành phẩm.');
       if(b.moi && co[k.ma] != null) throw new Error('Bồn ' + k.so + ' đã có trong hệ thống. Đổi số bồn khác.');
@@ -116,9 +153,22 @@ SRV.sxLuuKH = function(o){
       tps.forEach(function(t, j){ T.v.push(rowOut_(T.h, {ID:k.ma + ':' + (j+1), MA_LSX:k.ma, MA_HANG_TP:t.tp, MA_TP_SX:t.tp, TEN_TP:t.ten || '', QUY_CACH:t.qc || '', CAN_THUNG:Number(t.ct) || '', LIT_CAN:Number(t.lit) || '', SL_THUNG_KH:Number(t.thung) || 0, SL_CAN_KH:t.can, GIAO_TP:t.giao || '', SO_PL:String(t.pl || '').trim().toUpperCase()}, null)); });
       ds.push(k.ma);
     });
-    sxGhi_(L, L.v); sxGhi_(T, T.v); bust_();
+    // Bồn của kế hoạch cũ không còn trong bản điều chỉnh: chuyển Huỷ (không xoá) để giữ lịch sử
+    var iTT = L.h.indexOf('TRANG_THAI'), iSo = L.h.indexOf('SO_KHSX'), iNg = L.h.indexOf('NGAY'), iKH = L.h.indexOf('MA_KHSX');
+    if(o.cu) idx0.forEach(function(i){ var r = L.v[i], ma = String(r[0]); if(ds.indexOf(ma) >= 0) return;
+      if(String(r[iTT]) !== 'Huỷ'){ if(SLm[ma] || PKm[ma]) throw new Error('Bồn ' + (r[L.h.indexOf('SO_BON')] || ma) + ' đã có sản lượng hoặc phiếu kho, không bỏ khỏi kế hoạch được.'); r[iTT] = 'Huỷ'; }
+      r[iSo] = soKH; r[iNg] = o.ngay; if(iKH >= 0) r[iKH] = mKH ? (ma.slice(0, 4) + '-KH' + ('0' + mKH[1]).slice(-2)) : ''; });
+    var sau = sxKhChup_(L, T, sxKhNhom_(L, nm, soKH, String(o.ngay).slice(0, 10))), me2 = meNow_(), luc = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm');
+    LN.v.forEach(function(r){ if(cuaKH(r)){ r[lh('SO_KHSX')] = soKH; r[lh('NGAY_KH')] = o.ngay; r[lh('ID')] = nm + '|' + soKH + '|' + o.ngay + '|' + r[lh('LAN')]; } });
+    var lan = function(n, x){ x.ID = nm + '|' + soKH + '|' + o.ngay + '|' + n; x.NHA_MAY = nm; x.SO_KHSX = soKH; x.NGAY_KH = o.ngay; x.LAN = n; var r = rowOut_(LN.h, x, null); LN.v.push(r); return r; };
+    if(!lans.length && truoc.length) lans = [lan(1, {LUC:'', NGUOI:'', LY_DO:'Ra kế hoạch', GHI_CHU:'Bản trước điều chỉnh, ghi lại khi điều chỉnh lần đầu', SAU_CHOT:'', THAY_DOI:'', DU_LIEU:JSON.stringify(truoc)})];
+    if(!lans.length) lan(1, {LUC:luc, NGUOI:me2.ten || '', LY_DO:'Ra kế hoạch', GHI_CHU:'', SAU_CHOT:'', THAY_DOI:'', DU_LIEU:JSON.stringify(sau)});
+    else { var cuoi = lans[lans.length-1], doi = sxKhSo_(JSON.parse(cuoi[lh('DU_LIEU')] || '[]'), sau);
+      if(doi.length){ var lyDo = String(o.lyDo || '').trim(); if(!lyDo) throw new Error('Kế hoạch có thay đổi (' + doi[0] + (doi.length > 1 ? '...' : '') + '). Chọn lý do điều chỉnh rồi lưu lại.');
+        lan(Number(cuoi[lh('LAN')]) + 1, {LUC:luc, NGUOI:me2.ten || '', LY_DO:lyDo, GHI_CHU:String(o.ghiChu || '').trim(), SAU_CHOT:daChay ? 'Có' : '', THAY_DOI:doi.join('\n'), DU_LIEU:JSON.stringify(sau)}); } }
+    sxGhi_(L, L.v); sxGhi_(T, T.v); sxGhi_(LN, LN.v); bust_();
     try{ nkGhi_([{hd:'Lưu', ph:'sx', bang:'LENH_SX', dt:(soKH || '') + ' · ' + ds.length + ' bồn'}]); }catch(e){}
-    var r = sxOut_(['LENH_SX','LSX_TP']); r.ds = ds; return r;
+    var r = sxOut_(['LENH_SX','LSX_TP','KHSX_LAN']); r.ds = ds; return r;
   } finally { lock.releaseLock(); }
 };
 SRV.sxXoaBon = function(ma){
@@ -126,7 +176,8 @@ SRV.sxXoaBon = function(ma){
   try{
     var S = sxDoc_('SX_SAN_LUONG'); if(S.v.some(function(r){ return String(r[2]) === String(ma); })) throw new Error('Bồn này đã có sản lượng chiết rót, không xoá được. Chuyển trạng thái Huỷ nếu cần.');
     var D = sxDoc_('DONG_PHIEU'), j = D.h.indexOf('MA_LSX'); if(D.v.some(function(r){ return String(r[j]) === String(ma); })) throw new Error('Bồn này đã có phiếu kho, không xoá được.');
-    var L = sxDoc_('LENH_SX'), T = sxDoc_('LSX_TP');
+    var L = sxDoc_('LENH_SX'), T = sxDoc_('LSX_TP'), iS = L.h.indexOf('SO_KHSX');
+    if(L.v.some(function(r){ return String(r[0]) === String(ma) && String(r[iS] || '').trim(); })) throw new Error('Bồn này thuộc kế hoạch sản xuất. Vào Kế hoạch sản xuất, bấm "Điều chỉnh" rồi bỏ bồn để giữ lịch sử.');
     sxGhi_(L, L.v.filter(function(r){ return String(r[0]) !== String(ma); })); sxGhi_(T, T.v.filter(function(r){ return String(r[1]) !== String(ma); })); bust_();
     return sxOut_(['LENH_SX','LSX_TP']);
   } finally { lock.releaseLock(); }
