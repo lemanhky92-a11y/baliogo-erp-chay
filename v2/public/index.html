@@ -1466,7 +1466,7 @@ function stepper(r){const sn=+r.SO_NGAY||0,canGD=sn>NP_GD_TREN||laTruong(String(
  if(!ko&&!huy){const bb=String(r.BAO_BLD||''),p=bb.split(' · ');S.push(['Thông báo BLĐ',xong?(bb?p[0]:''):'tự gửi Zalo khi duyệt xong',xong?(!bb?'skip':/^Đã báo/.test(bb)?'ok':'cur'):'todo',p[1]||''])}
  return `<ol class="steps">${S.map(([t,ai,c,luc])=>`<li class="${c}"><i></i><b>${esc(t)}</b>${ai?`<span>${esc(ai)}</span>`:''}${luc?`<span class="hint">${esc(String(luc))}</span>`:''}</li>`).join('')}</ol>`}
 
-function npKhoang(r){const g=x=>x?esc(x)+' ':'';if(npMot(r.LOAI_DON))return esc(r.TU_NGAY||'')+(r.TU_GIO?' · '+esc(r.TU_GIO)+'–'+esc(r.DEN_GIO||''):'')+'';if(false)return esc(r.TU_NGAY||'')+' · '+esc(r.TU_GIO||'')+'–'+esc(r.DEN_GIO||'');return g(r.TU_GIO)+esc(r.TU_NGAY||'')+(r.DEN_NGAY&&(r.DEN_NGAY!==r.TU_NGAY||r.DEN_GIO)?' → '+g(r.DEN_GIO)+esc(r.DEN_NGAY):'')}
+function npKhoang(r){const g=x=>x?esc(x)+' ':'';if(npMot(r.LOAI_DON))return esc(dmy(r.TU_NGAY))+(r.TU_GIO?' · '+esc(r.TU_GIO)+'–'+esc(r.DEN_GIO||''):'')+'';if(false)return esc(r.TU_NGAY||'')+' · '+esc(r.TU_GIO||'')+'–'+esc(r.DEN_GIO||'');return g(r.TU_GIO)+esc(dmy(r.TU_NGAY))+(r.DEN_NGAY&&(r.DEN_NGAY!==r.TU_NGAY||r.DEN_GIO)?' → '+g(r.DEN_GIO)+esc(dmy(r.DEN_NGAY)):'')}
 function donCard(r,nut){const n=nvMap()[String(r.MA_NV)]||{};
  return `<div class="panel don"><div class="hbar" style="margin-bottom:6px"><div><b style="color:var(--ink)">${esc(n.HO_TEN||r.MA_NV)}</b> <span class="hint">· ${esc(r.MA_NV)} · ${esc(r.SO_DON)}</span></div>${ttPill(r.TRANG_THAI)}</div>
  <div class="meta"><span class="pill">${esc(r.LOAI_DON||'Nghỉ phép')}</span><b style="color:var(--ink)">${esc(r.LOAI_NGHI||'')}</b>${r.NOI_DEN?`<span>${r.LOAI_DON==='Nghỉ bù'?'bù cho ':'đi '}${esc(r.NOI_DEN)}</span>`:''}<span>${npKhoang(r)}</span><span>${npGio(r.LOAI_DON)?fmt(+r.SO_GIO||0)+' giờ':r.LOAI_DON==='Thôi việc'?'':fmt(+r.SO_NGAY||0)+' ngày'}</span>${r.BAN_GIAO?`<span>bàn giao: ${esc(r.BAN_GIAO)}</span>`:''}</div>
@@ -1501,9 +1501,9 @@ function formDon(ho,ld){ld=ld||'Nghỉ phép';const me=ME.manv;const loai=ld==='
  <label style="grid-column:1/-1">${ld==='Nghỉ phép'?'Loại nghỉ':'Hình thức'}<select id="np_loai">${loai.map(l=>`<option>${esc(l)}</option>`).join('')}</select></label>
  ${ld==='Công tác'?'<label style="grid-column:1/-1">Nơi đến<input id="np_noi" maxlength="150" placeholder="Ví dụ: Nhà máy đối tác ở Bắc Ninh" required></label>':ld==='Nghỉ bù'?'<label style="grid-column:1/-1">Bù cho ngày đã làm thêm<input id="np_noi" maxlength="150" placeholder="Ví dụ: làm Chủ nhật 09/11, làm lễ 02/09…"></label>':''}
  <label>${npGio(ld)?'Ngày':ld==='Thôi việc'?'Ngày làm việc cuối cùng':'Từ ngày'}<input type="date" id="np_tu" value="${NOW}" required></label>
- <label>Từ giờ<input class="gio24" inputmode="numeric" maxlength="5" placeholder="HH:MM" id="np_tg" value="${ld==='Đi muộn về sớm'?'07:30':ld==='Công tác'?'07:30':ld==='Tăng ca'?'17:30':''}"></label>
+ <label>Từ giờ<input class="gio24" inputmode="numeric" maxlength="5" placeholder="HH:MM (24h)" id="np_tg" value="${ld==='Đi muộn về sớm'?'07:30':ld==='Công tác'?'07:30':ld==='Tăng ca'?'17:30':''}"></label>
  <label id="np_denl" ${npMot(ld)?'style="display:none"':''}>Đến ngày<input type="date" id="np_den" value="${NOW}" required></label>
- <label>Đến giờ<input class="gio24" inputmode="numeric" maxlength="5" placeholder="HH:MM" id="np_dg" value="${ld==='Đi muộn về sớm'?'09:00':ld==='Công tác'?'17:00':ld==='Tăng ca'?'20:30':''}"></label>
+ <label>Đến giờ<input class="gio24" inputmode="numeric" maxlength="5" placeholder="HH:MM (24h)" id="np_dg" value="${ld==='Đi muộn về sớm'?'09:00':ld==='Công tác'?'17:00':ld==='Tăng ca'?'20:30':''}"></label>
  <label style="grid-column:1/-1">${(NP_LYDO[ld]||['Lý do'])[0]}<input id="np_ly" maxlength="300" placeholder="${(NP_LYDO[ld]||[0,'Ví dụ: việc gia đình, khám bệnh…'])[1]}"></label>
  <label style="grid-column:1/-1">Bàn giao công việc cho${ld==='Thôi việc'?' (bắt buộc)':''}<input id="np_bg" maxlength="120" placeholder="Tên người nhận bàn giao (nếu có)"></label>
  </form><div id="np_info" class="note" style="margin-top:12px"></div>
@@ -1552,6 +1552,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-npmoi],[da
  else if(t.id==='npgui'){const k=npTinh(),o={MA_NV:$('np_nv').value.trim(),LOAI_DON:k.ld,LOAI_NGHI:$('np_loai').value,TU_NGAY:$('np_tu').value,DEN_NGAY:$('np_den').value,TU_GIO:$('np_tg').value,DEN_GIO:$('np_dg').value,NOI_DEN:$('np_noi')?$('np_noi').value.trim():'',LY_DO:$('np_ly').value.trim(),BAN_GIAO:$('np_bg').value.trim()};
   if(!o.MA_NV||!nvMap()[o.MA_NV])return toast('Chọn đúng người làm đơn.',true);
   if(npGio(k.ld)&&!k.sg)return toast('Giờ chưa hợp lệ: đến giờ phải sau từ giờ.',true);
+  if(!npGio(k.ld)&&o.TU_GIO&&o.DEN_GIO&&o.TU_NGAY===o.DEN_NGAY&&!k.sg)return toast('Giờ chưa hợp lệ: đến giờ phải sau từ giờ (nhập kiểu 24 giờ, ví dụ 16:30).',true);
   if(k.ld==='Thôi việc'&&!o.BAN_GIAO)return toast('Đơn thôi việc phải ghi người nhận bàn giao.',true);
   if(k.ld==='Công tác'&&!o.NOI_DEN)return toast('Nhập nơi đi công tác.',true);
   if(!npMot(k.ld)&&!k.sn)return toast('Ngày chưa hợp lệ.',true);
@@ -5416,7 +5417,7 @@ function bgGio(v){v=String(v||'').trim().replace(/[hH.]/g,':');let m=/^(\d{1,2})
 document.addEventListener('focusout',e=>{const el=e.target;if(!el.classList||!el.classList.contains('gio24'))return;
  if(!el.value.trim())return;const g=bgGio(el.value);if(g===null){el.value='';el.classList.add('bad');if(typeof toast==='function')toast('Giờ không hợp lệ. Nhập theo kiểu 24 giờ, ví dụ 07:30 hoặc 17:45.',true)}else{el.value=g;el.classList.remove('bad')}});
 document.addEventListener('input',e=>{const el=e.target;if(!el.classList||!el.classList.contains('gio24'))return;
- const d=el.value.replace(/[^\d]/g,'').slice(0,4);if(/^\d{3,4}$/.test(d)&&!el.value.includes(':'))el.value=d.slice(0,d.length-2).padStart(2,'0')+':'+d.slice(-2)});
+ const d=el.value.replace(/[^\d]/g,'').slice(0,4);if(/^\d{4}$/.test(d)&&!el.value.includes(':'))el.value=d.slice(0,d.length-2).padStart(2,'0')+':'+d.slice(-2)});
 })();
 
 // ===== PHỤ LỤC HỢP ĐỒNG (20/11/2026) =====
