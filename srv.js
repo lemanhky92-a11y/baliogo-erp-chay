@@ -1898,7 +1898,7 @@ function nkB_(t){ return NK_TEN_BANG[t] || t || ''; }
 function nkPh_(t){ return MOD_OF[t] || ''; }
 // mô tả hành động theo từng lệnh ghi (không ghi nội dung nhạy cảm: PIN, token, số lương…)
 var NK_LENH = {
-  saveRow: function(a, r){ var t = a[0], o = a[1] || {}; return {hd:a[2] ? 'Thêm' : 'Sửa', bang:nkB_(t), ph:nkPh_(t), dt:(r && r.row ? r.row[0] : '') || '', mt:t === 'PHAN_QUYEN' || t === 'NGUOI_DUNG' ? ['VAI_TRO','KD','KHO','MUA','SX','KT','NS','LUONG','GIA_MUA','GIA_BAN'].filter(function(k){ return k in o; }).map(function(k){ return k + '=' + o[k]; }).join(', ') : Object.keys(o).length + ' trường'}; },
+  saveRow: function(a, r){ var t = a[0], o = a[1] || {}; return {hd:a[2] ? 'Thêm' : 'Sửa', bang:nkB_(t), ph:nkPh_(t), dt:(r && r.row ? r.row[0] : '') || '', mt:t === 'PHAN_QUYEN' || t === 'NGUOI_DUNG' ? ['VAI_TRO','KD','KHO','MUA','SX','KT','NS','LUONG','GIA_MUA','GIA_BAN'].filter(function(k){ return k in o; }).map(function(k){ return k + '=' + o[k]; }).join(', ') : (t === 'DM_HANG' && typeof NK_DOI_ !== 'undefined' && NK_DOI_) ? NK_DOI_ : Object.keys(o).length + ' trường'}; },
   deleteRow: function(a){ return {hd:'Xoá', bang:nkB_(a[0]), ph:nkPh_(a[0]), dt:a[1]}; },
   appendRows: function(a, r){ return {hd:'Thêm', bang:nkB_(a[0]), ph:nkPh_(a[0]), dt:(r && r.n || 0) + ' dòng', mt:'Dán nhiều dòng'}; },
   luuNhom: function(a){ var n = (a[2] || []).length; return {hd:n ? 'Sửa' : 'Xoá', bang:nkB_(a[0]), ph:nkPh_(a[0]), dt:a[1], mt:n + ' dòng'}; },
