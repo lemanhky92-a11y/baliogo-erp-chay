@@ -1510,7 +1510,8 @@ function formDon(ho,ld){ld=ld||'Nghỉ phép';const me=ME.manv;const loai=ld==='
  </form><div id="np_info" class="note" style="margin-top:12px"></div>
  <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="npgui">Gửi đơn</button><button class="btn ghost" id="cx2">Huỷ</button></div>`);npInfo()}
 function npTinh(){const ld=$('npf').dataset.ld,loai=$('np_loai').value,tu=$('np_tu').value,den=$('np_den').value,sg=gioOk($('np_tg').value,$('np_dg').value);
- return {ld,loai,sg,sn:npMot(ld)?0:ld==='Công tác'?ngayCT(tu,den):soNgay(loai,tu,den)}}
+ return {ld,loai,sg,sn:npMot(ld)?0:ld==='Công tác'?ngayCT(tu,den):(n=>n===1&&tu===den&&npNua($('np_tg').value,$('np_dg').value)?.5:n)(soNgay(loai,tu,den))}}
+function npNua(a,b){const m=/^(\d{1,2}):(\d{2})/,x=m.exec(a||''),y=m.exec(b||'');if(!x||!y)return false;const p=+x[1]*60+ +x[2],q=+y[1]*60+ +y[2];if(q<=p)return false;const g=q-p-Math.max(0,Math.min(q,780)-Math.max(p,720));return g>0&&g<=270}
 function npInfo(){const i=$('np_info');if(!i)return;const ma=($('np_nv').value||'').trim(),loai=$('np_loai').value,tu=$('np_tu').value,ld=$('npf').dataset.ld;
  if(loai==='Phép nửa ngày'||/nửa ngày/i.test(loai)||npMot(ld)){$('np_den').value=tu;$('np_denl').style.display='none'}else $('np_denl').style.display='';
  const {sn,sg}=npTinh(),n=nvMap()[ma],tp=truongCua(ma),tpN=nvMap()[tp];const t=$('np_nvt');if(t)t.textContent=n?n.HO_TEN:'';
@@ -1521,7 +1522,7 @@ function npInfo(){const i=$('np_info');if(!i)return;const ma=($('np_nv').value||
   :ld==='Làm việc tại nhà'?(sn?`<b>${fmt(sn)} ngày làm việc tại nhà</b> (tính công đủ, không trừ phép).`:'<b>Ngày chưa hợp lệ</b>.')
   :ld==='Công tác'?(sn?`<b>${fmt(sn)} ngày công tác</b>${sg&&sn===1?' · '+fmt(sg)+' giờ':''}.`:'<b>Ngày chưa hợp lệ</b>.')
   :ld==='Nghỉ bù'||ld==='Nghỉ không lương'?(sn?`<b>${fmt(sn)} ngày ${ld==='Nghỉ bù'?'nghỉ bù (không trừ phép năm)':'nghỉ không lương'}</b>.`:'<b>Ngày chưa hợp lệ</b>.')
-  :`<b>${sn?fmt(sn)+' ngày nghỉ':'Ngày chưa hợp lệ'}</b>${sn&&loai!=='Phép nửa ngày'?' (không tính Chủ nhật)':''}. ${/Phép/.test(loai)?`Phép năm còn <b>${fmt(con)}</b> ngày${sn>con?' · <span style="color:var(--bad)">vượt số phép còn lại, phần vượt tính nghỉ không lương</span>':''}. `:''}`;
+  :`<b>${sn?fmt(sn)+' ngày nghỉ':'Ngày chưa hợp lệ'}</b>${sn===.5&&loai!=='Phép nửa ngày'?' (nghỉ trong ngày tối đa 4,5 giờ làm, đã trừ nghỉ trưa 12:00–13:00, tính nửa ngày)':sn&&loai!=='Phép nửa ngày'?' (không tính Chủ nhật)':''}. ${/Phép/.test(loai)?`Phép năm còn <b>${fmt(con)}</b> ngày${sn>con?' · <span style="color:var(--bad)">vượt số phép còn lại, phần vượt tính nghỉ không lương</span>':''}. `:''}`;
  i.innerHTML=`${dong}<br>Đơn sẽ đi qua: ${buoc.join(' → ')}.`}
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#npf'))npInfo()},true);
 document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('#npf'))npInfo()},true);
@@ -1738,7 +1739,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-ccmode],[d
   if(d.ccfill==='8')ds.forEach(n=>{const vao=String(n.NGAY_VAO||''),nghi=String(n.NGAY_NGHI||'');for(let i=1;i<=nd;i++){const ngay=ky+'-'+String(i).padStart(2,'0');if(laCN(ky,i)||le.has(i)||cur(n.MA_NV,i)!==''||ngay>NOW||(vao&&ngay<vao)||(nghi&&ngay>nghi))continue;ccSet(tb,ky,n.MA_NV,i,n.TRANG_THAI==='Thử việc'?'TV':'8');c++}});
   if(d.ccfill==='le')ds.forEach(n=>le.forEach(i=>{ccSet(tb,ky,n.MA_NV,i,'L');c++}));
   if(d.ccfill==='np'){const map={'Phép năm':'P','Phép nửa ngày':'P/2','Ốm':'Ô','Nghỉ chế độ':'CĐ','Không lương':'KL','Nghỉ không lương':'KL','Nghỉ không lương nửa ngày':'KL','Việc riêng có lương':'P'};
-   rows('NGHI_PHEP').filter(r=>r.TRANG_THAI==='Đã duyệt'&&['','Nghỉ phép','Nghỉ không lương'].includes(r.LOAI_DON||'')).forEach(r=>{const a=String(r.TU_NGAY||''),b=String(r.DEN_NGAY||a);for(let i=1;i<=nd;i++){const ngay=ky+'-'+String(i).padStart(2,'0');if(ngay<a||ngay>b||laCN(ky,i))continue;ccSet(tb,ky,String(r.MA_NV),i,map[r.LOAI_NGHI]||'P');c++}})}
+   rows('NGHI_PHEP').filter(r=>r.TRANG_THAI==='Đã duyệt'&&['','Nghỉ phép','Nghỉ không lương'].includes(r.LOAI_DON||'')).forEach(r=>{const a=String(r.TU_NGAY||''),b=String(r.DEN_NGAY||a);for(let i=1;i<=nd;i++){const ngay=ky+'-'+String(i).padStart(2,'0');if(ngay<a||ngay>b||laCN(ky,i))continue;ccSet(tb,ky,String(r.MA_NV),i,(v=>v==='P'&&+r.SO_NGAY===0.5?'P/2':v)(map[r.LOAI_NGHI]||'P'));c++}})}
   toast(c?`Đã điền ${c} ô. Kiểm tra rồi bấm Lưu.`:'Không có ô nào cần điền.');render();return}
  if(d.ccpaste){openSheet(`<div class="meta">${ccMode==='cong'?'Chấm công':'Tăng ca'} ${kyTen2(ky)}</div><h2>Dán từ Excel</h2><div class="note">Copy từ Excel các cột: <b>Mã NV</b> rồi ngày 1, 2, 3… (mỗi người 1 dòng). Có thể copy nguyên vùng từ sheet Chấm công cũ, bỏ cột tên.</div><textarea id="ccptxt" placeholder="1004	8	8	L	…"></textarea><div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="ccpok">Đưa vào lưới</button><button class="btn ghost" id="cx2">Huỷ</button></div>`);return}
  if(t.id==='ccpok'){const nd=soNgayThang(ky),N=NS();let n=0,bo=[];$('ccptxt').value.split(/\r?\n/).forEach(line=>{const c=line.split('\t');const m=String(c[0]||'').trim();if(!m)return;if(!N.byNV[m]){bo.push(m);return}for(let i=1;i<=nd&&i<c.length;i++){const v=String(c[i]).trim().toUpperCase();if(v!=='')ccSet(tb,ky,m,i,v)}n++});closeSheet();render();toast(`Đã đưa ${n} người vào lưới${bo.length?', bỏ '+bo.length+' mã không có trong danh sách ('+bo.slice(0,5).join(', ')+')':''}. Bấm Lưu để ghi.`,!!bo.length);return}

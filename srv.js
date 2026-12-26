@@ -415,6 +415,7 @@ function soNgay_(loai, tu, den){
 }
 var NP_LOAI_DON = {'Nghỉ phép':1, 'Đi muộn về sớm':1, 'Công tác':1, 'Làm việc tại nhà':1, 'Tăng ca':1, 'Nghỉ bù':1, 'Nghỉ không lương':1, 'Thôi việc':1};
 var NP_GIO_ = {'Đi muộn về sớm':1, 'Tăng ca':1}, NP_MOT_ = {'Đi muộn về sớm':1, 'Tăng ca':1, 'Thôi việc':1};
+function npNuaNgay_(a, b){ var m = /^(\d{1,2}):(\d{2})/, x = m.exec(a || ''), y = m.exec(b || ''); if(!x || !y) return false; var p = +x[1]*60 + +x[2], q = +y[1]*60 + +y[2]; if(q <= p) return false; var g = q - p - Math.max(0, Math.min(q, 780) - Math.max(p, 720)); return g > 0 && g <= 270; }
 function npGio_(a, b){ var m = /^(\d{1,2}):(\d{2})/, x = m.exec(a), y = m.exec(b); if(!x || !y) return 0; var p = (+y[1]*60 + +y[2]) - (+x[1]*60 + +x[2]); return p > 0 ? Math.round(p / 6) / 10 : 0; }
 function npNgayCT_(tu, den){ var a = new Date(tu + 'T00:00:00'), b = new Date(den + 'T00:00:00'); if(isNaN(a) || isNaN(b) || b < a) throw new Error('Ngày không hợp lệ: đến ngày phải sau hoặc bằng từ ngày.'); return Math.round((b - a) / 864e5) + 1; }
 // Đơn duyệt xong: báo Ban lãnh đạo qua Zalo (người nhận có chọn DON, nếu chưa ai chọn thì gửi người loại Sếp)
@@ -505,6 +506,7 @@ SRV.guiDonNghi = function(o){
   if(ld === 'Công tác' && !String(o.NOI_DEN||'').trim()) throw new Error('Nhập nơi đi công tác.');
   var n = NP_MOT_[ld] ? 0 : ld === 'Công tác' ? npNgayCT_(tu, den) : soNgay_(o.LOAI_NGHI, tu, den);
   if(!NP_MOT_[ld] && ld !== 'Công tác' && !n) throw new Error('Khoảng ngày chọn chỉ có Chủ nhật.');
+  if(n === 1 && tu === den && ld !== 'Công tác' && npNuaNgay_(tg, dg)) n = 0.5; // nghỉ trong 1 ngày có giờ, tối đa 4,5 giờ làm (trừ nghỉ trưa 12:00–13:00) = nửa ngày
   var tt = (!tp || tp === maNV || (hoNguoiKhac && tp === me.manv)) ? NP_TT.NS : NP_TT.TP;
   var lock = lock_();
   try{
