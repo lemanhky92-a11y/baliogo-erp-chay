@@ -25,6 +25,20 @@ BANG_MOI.KHSX_LAN = ['ID','NHA_MAY','SO_KHSX','NGAY_KH','LAN','LUC','NGUOI','LY_
 MOD_OF.KHSX_LAN = 'sx'; if(TABLES.indexOf('KHSX_LAN') < 0) TABLES.push('KHSX_LAN');
 if(SCHEMA < 50) SCHEMA = 50;
 if(SCHEMA < 51) SCHEMA = 51; // 26/12/2026: chạy npSuaNuaNgay_ (srv.js) một lần
+// 26/12/2026 anh Kỳ duyệt: sửa một lần dòng bồn 12B044 (đã khoá): TP3NGI1103 túi 200ml không đóng thùng (quy cách 1), 4.950 túi, 0,2 lít/túi; ghi lần điều chỉnh KHSX 08 + nhật ký
+if(SCHEMA < 52) SCHEMA = 52;
+function sxSua12B044_(){ var T = sxDoc_('LSX_TP'), h = T.h, c = function(k){ return h.indexOf(k); }, r = null;
+  T.v.forEach(function(x){ if(String(x[c('ID')]) === 'BL26-12B044:2' && String(x[c('MA_HANG_TP')]) === 'TP3NGI1103' && Number(x[c('CAN_THUNG')]) === 2 && Number(x[c('SL_THUNG_KH')]) === 4950) r = x; });
+  if(!r) return;
+  r[c('QUY_CACH')] = '1 túi/thùng'; r[c('CAN_THUNG')] = 1; r[c('LIT_CAN')] = 0.2; r[c('SL_CAN_KH')] = 4950;
+  sxGhi_(T, T.v);
+  var L = sxDoc_('LENH_SX'), k = 'Bali|KHSX 08|2026-12-12', LN = sxDoc_('KHSX_LAN'), iID = LN.h.indexOf('ID'), iLan = LN.h.indexOf('LAN'), lan = 0;
+  LN.v.forEach(function(x){ if(String(x[iID]).indexOf(k + '|') === 0) lan = Math.max(lan, Number(x[iLan]) || 0); });
+  var td = 'Bồn 12B044: TP3NGI1103 2 túi/thùng, 3 lít/túi, 9.900 túi → 1 túi/thùng (không đóng thùng), 0,2 lít/túi, 4.950 túi', nay = [];
+  try{ nay = sxKhChup_(L, sxDoc_('LSX_TP'), sxKhNhom_(L, 'Bali', 'KHSX 08', '2026-12-12')); }catch(e){}
+  sxGhi_(LN, LN.v.concat([rowOut_(LN.h, {ID:k + '|' + (lan + 1), NHA_MAY:'Bali', SO_KHSX:'KHSX 08', NGAY_KH:'2026-12-12', LAN:lan + 1, LUC:Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm'), NGUOI:'Trợ lý ERP (anh Kỳ duyệt 26/12)', LY_DO:'Kế hoạch lập sai', GHI_CHU:'Anh Hà báo 26/12: kế hoạch 4.950 túi nhưng ERP nhân đôi do quy cách sai; bồn đã khoá nên sửa thẳng theo duyệt của Quản lý', SAU_CHOT:'Có', THAY_DOI:td, DU_LIEU:JSON.stringify(nay)}, null)]));
+  try{ nkGhi_([{nguoi:'Trợ lý ERP (anh Kỳ duyệt 26/12)', tk:'he-thong', vt:'Hệ thống', hd:'Sửa', ph:'sx', bang:'Kế hoạch sản xuất', dt:'BL26-12B044', mt:td + ' · lý do: Kế hoạch lập sai'}]); }catch(e){}
+}
 function sxDoc_(n){ var ss = ss_(), sh = ss.getSheetByName(n); if(!sh) throw new Error('Chưa có bảng ' + n + '. Tải lại trang để hệ thống tự nâng cấp.'); var v = sh.getDataRange().getValues(); return {sh:sh, h:v[0], v:v.slice(1).filter(function(r){ return r.join('') !== ''; })}; }
 function sxS_(c){ return c instanceof Date ? Utilities.formatDate(c, tz_(), 'yyyy-MM-dd') : c; }
 function sxGhi_(T, rows){

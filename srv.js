@@ -248,6 +248,7 @@ function nangCap_(){
   daSeed_(ss);
   ngSeed_(ss);
   try{ sxLanGoc_(); }catch(e){} // 24/12: ghi lịch sử KHSX 14 (sx_srv.js)
+  try{ sxSua12B044_(); }catch(e){} // 26/12: sửa một lần bồn 12B044 (sx_srv.js, anh Kỳ duyệt)
   try{ npSuaNuaNgay_(); }catch(e){} // 26/12: 22 đơn nghỉ nửa ngày đã duyệt bị tính 1 ngày (anh Kỳ duyệt sửa về 0,5)
   var cc = ss.getSheetByName('CO_CAU_LUONG');
   if(cc && cc.getLastRow() > 1){
