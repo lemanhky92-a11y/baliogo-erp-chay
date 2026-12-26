@@ -3012,7 +3012,7 @@ SRV.doiSoPO = function(cu, moi){
 COT_THEM.QC_KIEM = (COT_THEM.QC_KIEM || []).concat(['SUA_CHO','SUA_NGUOI','SUA_NGAY','SUA_LY_DO','LICH_SU']);
 MAC_DINH['QC-QA'] = {kd:'Xem', kt:'Không', mua:'Xem', kho:'Xem', sx:'Xem', ns:'Không', luong:'Không', qc:'Xoá'};
 MAC_DINH['QA'] = {kd:'Xem', kt:'Không', mua:'Xem', kho:'Xem', sx:'Xem', ns:'Không', luong:'Không', qc:'Xoá'};
-var QC_SUA_COT = ['XU_LY','NGAY','SL_GIAO','SL_MAU','SL_LOI','KET_QUA','CHI_TIET','GHI_CHU','SO_LO','XUAT_XU','NSX','HSD','COA','MSDS','SHELF_PCT'];
+var QC_SUA_COT = ['XU_LY','NGAY','SL_GIAO','SL_MAU','SL_LOI','KET_QUA','CHI_TIET','GHI_CHU','SO_LO','XUAT_XU','NSX','HSD','COA','MSDS','SHELF_PCT','SO_PO'];
 function qcDong_(id){
   var sh = ss_().getSheetByName('QC_KIEM'); if(!sh) throw new Error('Chưa có bảng phiếu kiểm.');
   var v = sh.getDataRange().getValues(), h = v[0];

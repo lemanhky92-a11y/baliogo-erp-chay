@@ -3725,7 +3725,7 @@ function qcSuaHtml(q){let h='',t=null;try{t=q.SUA_CHO?JSON.parse(q.SUA_CHO):null
  if(ls.length)h+=`<details style="margin-top:10px"><summary><b>Lịch sử sửa / bổ sung (${ls.length})</b></summary>${ls.slice().reverse().map(x=>`<div class="meta" style="margin-top:6px"><span class="pill ${x.loai==='Đã duyệt'?'ok':'bad'}">${esc(x.loai)}</span> ${esc(String(x.luc||'').slice(11,16))} ${dmy(String(x.luc||'').slice(0,10))} · ${esc(x.nguoiSua||'')} sửa, ${esc(x.nguoiDuyet||'')} duyệt<br>Lý do: ${esc(x.ly||'')}${x.ghi?'<br>QA: '+esc(x.ghi):''}${x.truoc?`<br>Bản trước: ${esc(x.truoc.KET_QUA||'')} · lô ${fmt(+x.truoc.SL_GIAO||0)} · mẫu ${fmt(+x.truoc.SL_MAU||0)} · lỗi ${fmt(+x.truoc.SL_LOI||0)}${x.truoc.GHI_CHU?' · '+esc(x.truoc.GHI_CHU):''}`:''}</div>`).join('')}</details>`;
  return h}
 function moQcSua(id){const q=QC().L.find(x=>x.ID===id);if(!q)return;const ct={};q.ct.forEach(c=>{ct[c.id]={tt:c.tt||'',dat:c.dat}});
- QF={sua:id,so:q.SO_PO||'',ma:q.MA_HANG,ncc:q.MA_DOI_TAC||'',nhom:q.NHOM||'CA',giao:q.giao,ngay:q.ngay,mau:q.mau,loi:q.loi,kq:q.KET_QUA,xl:q.XU_LY||'',gc:q.GHI_CHU||'',solo:q.SO_LO||'',xx:q.XUAT_XU||'',nsx:String(q.NSX||'').slice(0,10),hsd:String(q.HSD||'').slice(0,10),coa:q.COA||'',msds:q.MSDS||'',ct,ctL:q.ct.map(c=>({ID:c.id,TEN_CHI_TIEU:c.ten,YEU_CAU:c.yc||'',KIEU:'Chữ',MIN:'',MAX:'',DON_VI:''}))};veQcForm()}
+ QF={sua:id,so:q.SO_PO||'',so0:q.SO_PO||'',ma:q.MA_HANG,ncc:q.MA_DOI_TAC||'',nhom:q.NHOM||'CA',giao:q.giao,ngay:q.ngay,mau:q.mau,loi:q.loi,kq:q.KET_QUA,xl:q.XU_LY||'',gc:q.GHI_CHU||'',solo:q.SO_LO||'',xx:q.XUAT_XU||'',nsx:String(q.NSX||'').slice(0,10),hsd:String(q.HSD||'').slice(0,10),coa:q.COA||'',msds:q.MSDS||'',ct,ctL:q.ct.map(c=>({ID:c.id,TEN_CHI_TIEU:c.ten,YEU_CAU:c.yc||'',KIEU:'Chữ',MIN:'',MAX:'',DON_VI:''}))};veQcForm()}
 function vQcCt(){return `<section class="panel" style="margin-bottom:14px"><div class="hbar" style="margin:0"><div><b>Bắt buộc QC đạt trước khi nhập kho</b><div class="meta">Bật: phiếu nhập mua chỉ lưu được khi từng mã đã có phiếu kiểm Đạt / Đạt có điều kiện cho PO đó. Tắt: chỉ hiện cảnh báo ở màn lập phiếu.</div></div>
  ${ME.admin?`<button class="btn ${qcBB()?'ghost':''} sm" data-qcbb="${qcBB()?'Không':'Có'}">${qcBB()?'Tắt bắt buộc':'Bật bắt buộc'}</button>`:`<span class="pill ${qcBB()?'ok':'warn'}">${qcBB()?'Đang bật':'Đang tắt'}</span>`}</div></section>`+vGrid('QC_CHI_TIEU')}
 // ---------- phiếu kiểm ----------
@@ -3736,7 +3736,7 @@ function veQcForm(){const f=QF,ct=qcCtL(f),a=aql(f.giao),it=M.byMa[f.ma]||{},ts=
  openSheet(`<div class="meta">${f.sua?'Sửa / bổ sung phiếu '+esc(f.sua)+' · gửi QA duyệt mới có hiệu lực':'Kiểm tra chất lượng đầu vào'}</div><h2 style="margin-top:4px">${f.ma?esc(it.ten||f.ma):'Phiếu kiểm mới'}</h2>${ts?`<div class="note" style="margin:8px 0">Thông số mua: ${ts}</div>`:''}
  <form id="qcf" autocomplete="off"><div class="form">
  <label>Ngày kiểm<input type="date" id="qcngay" value="${esc(f.ngay)}"></label>
- <label>Số PO<input id="qcso" value="${esc(f.so)}" placeholder="để trống nếu không có PO" ${f.so||f.sua?'readonly':''}></label>
+ <label>Số PO<input id="qcso" value="${esc(f.so)}" placeholder="để trống nếu không có PO" ${f.sua?(MU().by[f.so0]?'readonly':''):f.so?'readonly':''}>${f.sua&&!MU().by[f.so0]?'<span class="meta">Số PO cũ không khớp đơn mua nào, sửa lại cho đúng.</span>':''}</label>
  <label>Mã hàng<input id="qcma" data-pick="hang" value="${esc(f.ma)}" ${f.so||f.sua?'readonly':''}></label>
  <label>Nhà cung cấp<input id="qcncc" list="dtl2" value="${esc(f.ncc)}" ${f.so||f.sua?'readonly':''}><datalist id="dtl2">${M.dt.map(x=>`<option value="${esc(x.MA_DOI_TAC)}">${esc(x.TEN_DOI_TAC)}</option>`).join('')}</datalist></label>
  <label>Nhóm chỉ tiêu<select id="qcnhom" ${f.sua?'disabled':''}>${Object.entries(QC_NHOM).map(([k,t])=>`<option value="${k}" ${f.nhom===k?'selected':''}>${t}</option>`).join('')}</select></label>
@@ -3776,6 +3776,7 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
   const id='QC'+NOW.slice(2,4)+NOW.slice(5,7)+NOW.slice(8,10)+'-'+String(Date.now()).slice(-4);
   const o={ID:id,NGAY:f.ngay,SO_PO:f.so,MA_HANG:f.ma,MA_DOI_TAC:f.ncc,NHOM:f.nhom,SL_GIAO:+f.giao||0,SL_MAU:+f.mau||0,SL_LOI:+f.loi||0,KET_QUA:f.kq,XU_LY:f.xl,CHI_TIET:JSON.stringify(ct.map(c=>({id:c.ID,ten:c.TEN_CHI_TIEU,yc:c.YEU_CAU,tt:(f.ct[c.ID]||{}).tt||'',dat:(f.ct[c.ID]||{}).dat}))),NGUOI_KIEM:ME.ten||'',ID_PHIEU:'',GHI_CHU:f.gc};if(f.nhom==='HC'){o.SO_LO=f.solo;o.XUAT_XU=f.xx;o.NSX=f.nsx;o.HSD=f.hsd;o.COA=f.coa;o.MSDS=f.msds;if(f.nsx&&f.hsd){const tot=new Date(f.hsd)-new Date(f.nsx),con=new Date(f.hsd)-new Date(f.ngay);if(tot>0)o.SHELF_PCT=Math.max(0,Math.round(con/tot*100))}if(f.hsd&&f.hsd<f.ngay)return toast('Hoá chất đã quá hạn sử dụng.',true)}
   if(f.sua){if(!String(f.ly||'').trim())return toast('Ghi lý do sửa / bổ sung.',true);const thay={};['XU_LY','NGAY','SL_GIAO','SL_MAU','SL_LOI','KET_QUA','CHI_TIET','GHI_CHU','SO_LO','XUAT_XU','NSX','HSD','COA','MSDS','SHELF_PCT'].forEach(k=>{if(o[k]!==undefined)thay[k]=o[k]});
+   if(f.so!==f.so0&&!MU().by[f.so0]){const k=Object.keys(MU().by).find(x=>x.toUpperCase()===f.so.toUpperCase());if(!k)return toast('Không thấy số PO '+f.so+' trong Đơn mua. Kiểm tra lại số PO.',true);thay.SO_PO=k}
    t.disabled=true;t.textContent='Đang gửi…';RUN('qcDeXuatSua',f.sua,thay,f.ly).then(r=>{patchRow(r);_qc=null;closeSheet();render();toast('Đã gửi QA duyệt bản sửa '+f.sua+'. Phiếu giữ nội dung cũ đến khi QA duyệt.')}).catch(er=>{toast(er.message,true);t.disabled=false;t.textContent='Gửi QA duyệt bản sửa'});return}
   if(o.XU_LY==='Chờ giao đủ PO'){o.NGUOI_PT=o.NGUOI_PT||ME.ten||'';if(!String(o.GHI_CHU||'').trim())o.GHI_CHU='Hàng về thiếu so với PO, chờ NCC giao đủ.'}else if(/^Chờ/.test(o.XU_LY)){if(!String(o.GHI_CHU||'').trim()){return toast('Phiếu chờ xử lý phải ghi chú rõ lý do chờ (thiếu gì, cần ai quyết định).',true)}o.NGUOI_PT=o.NGUOI_PT||ME.ten||'';o.HAN_XL=qc3Han(o.XU_LY==='Chờ NCC bổ sung'?7:3)}
   t.disabled=true;t.textContent='Đang lưu…';RUN('saveRow','QC_KIEM',o,true).then(r=>{patchRow(r);qc3Gop(r);closeSheet();render();toast(`Đã lưu ${id}: ${o.KET_QUA}.`+(o.KET_QUA==='Không đạt'?' Báo phòng Mua xử lý với NCC.':''))}).catch(er=>{toast(er.message,true);t.disabled=false;t.textContent='Lưu phiếu kiểm'})}},true);
@@ -7565,6 +7566,20 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
  if(t.dataset.kter){st.kter=t.dataset.kter;return render()}
  const ky=st.ktek||($('kteky')||{}).value,q=(st.kteq||'').trim().toLowerCase(),E=kteLap(ky).E.filter(e=>!q||[e.so,e.loai,e.no,e.co,e.dt,M.DT[e.dt]||'',e.dg].join(' ').toLowerCase().includes(q));
  taiCSV('So ERP tu lap '+ky,{cot:['Ngày','Chứng từ','Loại','Mã đối tượng','Tên đối tượng','Mã trên MISA','TK Nợ','TK Có','Số tiền','Diễn giải','Nguồn giá'],hang:E.map(e=>[dmy(e.ngay),e.so,e.loai,e.dt,M.DT[e.dt]||'',e.misa,e.no,e.co,e.t,e.dg,e.gia])})},true);
+
+// ===== Kinh doanh theo nhà máy (26/12/2026) =====
+// Nhà máy của đơn bán/phụ lục: ô "Nhà máy sản xuất" trên phụ lục; nếu trống thì theo yêu cầu SX đã gửi (SX_YEU_CAU.SO_YC), rồi theo phiếu xuất bán của Kho.
+// Không xác định được thì để trống, chỉ hiện ở "Cả hai nhà máy" (không tự gán).
+let _kdYcK=null,_kdYc={},_kdPxK=null,_kdPx={},_kdLoc=false;
+function kdNm(o){const j=plPJ(o).nm;if(j==='NM2')return 'Bawin';if(j==='NM1')return 'Bali';
+ if(_kdYcK!==DB){_kdYcK=DB;_kdYc={};rows('SX_YEU_CAU').forEach(y=>{const k=String(y.SO_YC||'').trim().toUpperCase();if(k)(_kdYc[k]=_kdYc[k]||new Set()).add(nmOf(y.NHA_MAY))})}
+ const a=_kdYc[String(o.pl||'').trim().toUpperCase()]||_kdYc[String(o.so).toUpperCase()];if(a&&a.size===1)return [...a][0];
+ if(_kdPxK!==M){_kdPxK=M;_kdPx={};M.phieu.forEach(p=>{if(p.tt==='Huỷ'||p.lnv!=='XUAT_BAN'||!p.ct)return;const k=String(p.ct).toUpperCase();(_kdPx[k]=_kdPx[k]||new Set()).add(p.nm)})}
+ const b=_kdPx[String(o.so).toUpperCase()];if(b&&b.size===1)return [...b][0];return ''}
+{const g=banList;banList=function(){const L=g.apply(this,arguments);if(!_kdLoc||!nmChon())return L;return L.filter(o=>kdNm(o)===nmChon())}}
+{const g=render;render=function(){_kdLoc=!!(DB&&M&&st.mod==='kd');let r;try{r=g.apply(this,arguments)}finally{_kdLoc=false}
+ try{if(DB&&M&&st.mod==='kd'&&nmChon()&&$('view')&&!$('kdnm')){const n=banList().filter(o=>!kdNm(o)).length;if(n)$('view').insertAdjacentHTML('afterbegin',`<div id="kdnm" class="note" style="margin-bottom:10px">Đang xem Kinh doanh của nhà máy ${esc(nmChon())}. ${fmt(n)} đơn chưa ghi nhà máy (chưa gửi yêu cầu SX, chưa xuất kho) nên chỉ hiện ở "Cả hai nhà máy".</div>`)}}catch(e){console.error(e)}
+ return r}}
 </script><style>
 .pdwrap{margin:-4px}.pdtop{display:flex;gap:22px;border-bottom:1px solid var(--line);padding:0 6px;margin-bottom:10px}.pdtop button{background:none;border:0;padding:10px 2px;font-size:15px;color:var(--ink);cursor:pointer;border-bottom:2px solid transparent}.pdtop button.on{color:#E2231F;border-bottom-color:#E2231F;font-weight:600}
 .pdmain{display:grid;grid-template-columns:minmax(300px,340px) 1fr;gap:12px;min-height:70vh}@media(max-width:900px){.pdmain{grid-template-columns:1fr}}
