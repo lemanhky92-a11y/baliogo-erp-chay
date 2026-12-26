@@ -248,6 +248,7 @@ function nangCap_(){
   daSeed_(ss);
   ngSeed_(ss);
   try{ sxLanGoc_(); }catch(e){} // 24/12: ghi lịch sử KHSX 14 (sx_srv.js)
+  try{ npSuaNuaNgay_(); }catch(e){} // 26/12: 22 đơn nghỉ nửa ngày đã duyệt bị tính 1 ngày (anh Kỳ duyệt sửa về 0,5)
   var cc = ss.getSheetByName('CO_CAU_LUONG');
   if(cc && cc.getLastRow() > 1){
     var cv = cc.getDataRange().getValues(), ch = cv[0], iM = ch.indexOf('MA_NV'), K = ['CACH_TINH','GIA_OT_THUONG','GIA_OT_CN','GIA_OT_LE','GIA_OT_DEM','TY_LE_BH'].map(function(k){ return ch.indexOf(k); }), doi = false;
@@ -415,6 +416,16 @@ function soNgay_(loai, tu, den){
 }
 var NP_LOAI_DON = {'Nghỉ phép':1, 'Đi muộn về sớm':1, 'Công tác':1, 'Làm việc tại nhà':1, 'Tăng ca':1, 'Nghỉ bù':1, 'Nghỉ không lương':1, 'Thôi việc':1};
 var NP_GIO_ = {'Đi muộn về sớm':1, 'Tăng ca':1}, NP_MOT_ = {'Đi muộn về sớm':1, 'Tăng ca':1, 'Thôi việc':1};
+// 26/12/2026 anh Kỳ duyệt: sửa một lần 22 đơn Phép năm đã duyệt, nghỉ trong ngày ≤ 4,5 giờ làm nhưng ERP cũ tính 1 ngày → 0,5; chỉ sửa đơn còn ghi 1 ngày, ghi nhật ký từng đơn
+var NP_SUA_NUA_ = ['NP0172','NP0186','NP0187','NP0191','NP0195','NP0211','NP0212','NP0216','NP0224','NP0238','NP0239','NP0241','NP0242','NP0246','NP0247','NP0262','NP0264','NP0269','NP0284','NP0287','NP0288','NP0289'];
+function npSuaNuaNgay_(){ var S = npSheet_(), h = S.h, iS = h.indexOf('SO_DON'), iN = h.indexOf('SO_NGAY'), iT = h.indexOf('TRANG_THAI'), nk = [];
+  if(iS < 0 || iN < 0) return;
+  for(var r = 1; r < S.v.length; r++){ var so = String(S.v[r][iS]);
+    if(NP_SUA_NUA_.indexOf(so) < 0 || Number(S.v[r][iN]) !== 1 || String(S.v[r][iT]) !== 'Đã duyệt') continue;
+    S.sh.getRange(r + 1, iN + 1).setValue(0.5);
+    nk.push({nguoi:'Trợ lý ERP (anh Kỳ duyệt 26/12)', tk:'he-thong', vt:'Hệ thống', hd:'Sửa', ph:'ns', bang:'Đơn từ', dt:so, mt:'SO_NGAY: 1 → 0.5 (nghỉ trong ngày ≤ 4,5 giờ làm, ERP cũ tính sai 1 ngày)'}); }
+  if(nk.length) try{ nkGhi_(nk); }catch(e){}
+}
 function npNuaNgay_(a, b){ var m = /^(\d{1,2}):(\d{2})/, x = m.exec(a || ''), y = m.exec(b || ''); if(!x || !y) return false; var p = +x[1]*60 + +x[2], q = +y[1]*60 + +y[2]; if(q <= p) return false; var g = q - p - Math.max(0, Math.min(q, 780) - Math.max(p, 720)); return g > 0 && g <= 270; }
 function npGio_(a, b){ var m = /^(\d{1,2}):(\d{2})/, x = m.exec(a), y = m.exec(b); if(!x || !y) return 0; var p = (+y[1]*60 + +y[2]) - (+x[1]*60 + +x[2]); return p > 0 ? Math.round(p / 6) / 10 : 0; }
 function npNgayCT_(tu, den){ var a = new Date(tu + 'T00:00:00'), b = new Date(den + 'T00:00:00'); if(isNaN(a) || isNaN(b) || b < a) throw new Error('Ngày không hợp lệ: đến ngày phải sau hoặc bằng từ ngày.'); return Math.round((b - a) / 864e5) + 1; }

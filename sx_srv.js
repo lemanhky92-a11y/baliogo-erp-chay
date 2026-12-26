@@ -24,6 +24,7 @@ if(SCHEMA < 49) SCHEMA = 49; // 21/12/2026: thêm PHOI_M3, PHOI_NGUON cho LENH_S
 BANG_MOI.KHSX_LAN = ['ID','NHA_MAY','SO_KHSX','NGAY_KH','LAN','LUC','NGUOI','LY_DO','GHI_CHU','SAU_CHOT','THAY_DOI','DU_LIEU'];
 MOD_OF.KHSX_LAN = 'sx'; if(TABLES.indexOf('KHSX_LAN') < 0) TABLES.push('KHSX_LAN');
 if(SCHEMA < 50) SCHEMA = 50;
+if(SCHEMA < 51) SCHEMA = 51; // 26/12/2026: chạy npSuaNuaNgay_ (srv.js) một lần
 function sxDoc_(n){ var ss = ss_(), sh = ss.getSheetByName(n); if(!sh) throw new Error('Chưa có bảng ' + n + '. Tải lại trang để hệ thống tự nâng cấp.'); var v = sh.getDataRange().getValues(); return {sh:sh, h:v[0], v:v.slice(1).filter(function(r){ return r.join('') !== ''; })}; }
 function sxS_(c){ return c instanceof Date ? Utilities.formatDate(c, tz_(), 'yyyy-MM-dd') : c; }
 function sxGhi_(T, rows){
