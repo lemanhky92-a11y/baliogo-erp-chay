@@ -119,6 +119,10 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
   async 'xoa-tv'(me,b){await lamThanhVien(b.phong,me);const p=(await q('select loai,tao_boi from chat_phong where id=$1',[b.phong]))[0];if(!p||p.loai!=='nhom')throw new Error('Chỉ xoá được thành viên của nhóm.');
    const tuRoi=String(b.ma)===me.ma;if(!tuRoi&&!me.admin&&p.tao_boi!==me.ma)throw new Error('Chỉ quản trị viên hoặc người tạo nhóm mới xoá được thành viên.');
    await pool.query('delete from chat_tv where phong_id=$1 and ma=$2',[b.phong,String(b.ma)]);return{ok:true};},
+  async 'doi-ten'(me,b){await lamThanhVien(b.phong,me);const p=(await q('select loai,tao_boi from chat_phong where id=$1',[b.phong]))[0];if(!p||p.loai!=='nhom')throw new Error('Chỉ đổi được tên nhóm.');
+   if(!me.admin&&p.tao_boi!==me.ma)throw new Error('Chỉ quản trị viên hoặc người tạo nhóm mới đổi được tên nhóm.');
+   const ten=String(b.ten||'').trim().slice(0,100);if(!ten)throw new Error('Nhập tên nhóm.');
+   await pool.query('update chat_phong set ten=$1 where id=$2',[ten,b.phong]);return{ok:true,ten};},
   async 'tv-ds'(me,b){const r=(await pool.query('select ma from chat_tv where phong_id=$1',[b.phong])).rows.map(x=>x.ma);if(r.indexOf(me.ma)<0)throw new Error('Bạn không ở trong nhóm này.');return nv().filter(x=>r.indexOf(x.ma)>=0);},
   async phong(me){
    const ten=Object.fromEntries(nv().map(x=>[x.ma,x.ten]));
