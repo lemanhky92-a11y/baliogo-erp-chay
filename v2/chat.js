@@ -24,7 +24,9 @@ module.exports=function(pool,R){
  create table if not exists chat_push(endpoint text primary key,ma text,p256dh text,auth text,luc timestamptz default now());
  create table if not exists chat_mk(ma text primary key,salt text,h text,luc timestamptz default now());
  create table if not exists chat_khoa(phong_id int references chat_phong(id) on delete cascade,ma text,luc timestamptz default now(),primary key(phong_id,ma));
- create index if not exists chat_tin_phong on chat_tin(phong_id,id);`;
+ create index if not exists chat_tin_phong on chat_tin(phong_id,id);
+ alter table chat_phong add column if not exists giai_tan timestamptz;alter table chat_phong add column if not exists giai_tan_boi text;
+ create table if not exists chat_tv_giai_tan(phong_id int,ma text,doc_den bigint,primary key(phong_id,ma));`;
  let san=null;const khoiTao=()=>san||(san=pool.query(sql).then(async()=>{
   let r=await pool.query("select v from chat_cfg where k='vapid'");
   if(!r.rows.length){const k=wp.generateVAPIDKeys();await pool.query("insert into chat_cfg(k,v) values('vapid',$1) on conflict do nothing",[JSON.stringify(k)]);r=await pool.query("select v from chat_cfg where k='vapid'");}
@@ -52,11 +54,12 @@ module.exports=function(pool,R){
    let ok=!!k&&k.length>=24&&x.length===y.length&&cr.timingSafeEqual(x,y);
    if(!ok&&t.length>=32){const h=cr.createHash('sha256').update(t).digest('hex');ok=(await pool.query('select 1 from chat_bot where h=$1',[h])).rows.length>0}
    if(!ok)throw new Error('Chưa đăng nhập ERP.');
-   await pool.query("insert into chat_tv(phong_id,ma) select id,'BOT' from chat_phong where loai='nhom' on conflict do nothing");
+   await pool.query("insert into chat_tv(phong_id,ma) select id,'BOT' from chat_phong where loai='nhom' and giai_tan is null on conflict do nothing");
    return{ma:'BOT',ten:'Mạnh Kỳ',admin:false};}
 const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
   const u=await R.goi(tok,'chatToi',[],'');cache.set(tok,{u,h:Date.now()+60e3});return u;}
  const q=(t,p)=>pool.query(t,p).then(r=>r.rows);
+ const NHOM_HE_THONG=[12,45]; // nhóm ERP tự gửi thông báo (xem duyet-bao.js): Quản lý Baliago, Cán bộ BAWIN
  async function lamThanhVien(p,me){const r=await q('select 1 from chat_tv where phong_id=$1 and ma=$2',[p,me.ma]);if(!r.length)throw new Error('Bạn không ở trong cuộc trò chuyện này.');}
  // KHOÁ MẬT KHẨU: mỗi người tự đặt 1 mật khẩu chat, rồi khoá những cuộc trò chuyện mình muốn. Khoá chỉ có hiệu lực với chính người đó.
  // Mở khoá được 1 "vé" ngắn hạn giữ trong bộ nhớ máy chủ (30 phút không dùng thì hết, tải lại trang phải nhập lại).
@@ -123,6 +126,15 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
    if(!me.admin&&p.tao_boi!==me.ma)throw new Error('Chỉ quản trị viên hoặc người tạo nhóm mới đổi được tên nhóm.');
    const ten=String(b.ten||'').trim().slice(0,100);if(!ten)throw new Error('Nhập tên nhóm.');
    await pool.query('update chat_phong set ten=$1 where id=$2',[ten,b.phong]);return{ok:true,ten};},
+  // Giải tán nhóm (28/12): không xoá tin/tệp; chuyển danh sách thành viên sang chat_tv_giai_tan nên nhóm biến mất với mọi người, khôi phục được bằng cách chép ngược lại.
+  async 'giai-tan'(me,b){await lamThanhVien(b.phong,me);const p=(await q('select loai,tao_boi from chat_phong where id=$1',[b.phong]))[0];if(!p||p.loai!=='nhom')throw new Error('Chỉ giải tán được nhóm.');
+   if(!me.admin&&p.tao_boi!==me.ma)throw new Error('Chỉ quản trị viên hoặc người tạo nhóm mới giải tán được nhóm.');
+   if(NHOM_HE_THONG.includes(Number(b.phong)))throw new Error('Nhóm này đang nhận thông báo tự động của ERP (đơn từ duyệt xong), không giải tán được.');
+   const cl=await pool.connect();try{await cl.query('begin');
+    await cl.query('insert into chat_tv_giai_tan(phong_id,ma,doc_den) select phong_id,ma,doc_den from chat_tv where phong_id=$1 on conflict do nothing',[b.phong]);
+    await cl.query('delete from chat_tv where phong_id=$1',[b.phong]);
+    await cl.query('update chat_phong set giai_tan=now(),giai_tan_boi=$2 where id=$1',[b.phong,me.ma]);await cl.query('commit');}
+   catch(e){await cl.query('rollback');throw e}finally{cl.release()}return{ok:true};},
   async 'tv-ds'(me,b){const r=(await pool.query('select ma from chat_tv where phong_id=$1',[b.phong])).rows.map(x=>x.ma);if(r.indexOf(me.ma)<0)throw new Error('Bạn không ở trong nhóm này.');return nv().filter(x=>r.indexOf(x.ma)>=0);},
   async phong(me){
    const ten=Object.fromEntries(nv().map(x=>[x.ma,x.ten]));
