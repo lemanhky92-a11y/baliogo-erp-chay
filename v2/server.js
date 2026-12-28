@@ -8,6 +8,7 @@ const R=rt(pool,['srv.js','sx_srv.js','da_srv.js','antoan_srv.js','nk_srv.js'].m
 const nhan=require('./gas/napnhanh.js')(pool);
 const zcn=require('./zalo-cn.js')(pool,TOKEN||url);
 const chat=require('./chat.js')(pool,R);
+const bangtin=require('./bangtin.js')(pool,R,chat);
 const qAdmin=new Map();
 const laAdmin=async tok=>{if(!tok)return false;const c=qAdmin.get(tok);if(c&&c>Date.now())return true;try{await R.goi(tok,'zaloTrangThai',[],'');qAdmin.set(tok,Date.now()+60e3);return true;}catch(e){return false;}};
 const shim=fs.readFileSync(path.join(__dirname,'gas','shim-client.js'),'utf8');
@@ -48,6 +49,11 @@ http.createServer(async(req,res)=>{
   if(u==='/xlsx_lib.js'&&req.method==='GET'){res.writeHead(200,{'content-type':'application/javascript; charset=utf-8','cache-control':'no-cache'});return res.end(fs.readFileSync(path.join(__dirname,'public','xlsx_lib.js'),'utf8'));}
   if(u==='/sw.js'&&req.method==='GET'){res.writeHead(200,{'content-type':'application/javascript','cache-control':'no-cache','service-worker-allowed':'/'});return res.end(fs.readFileSync(path.join(__dirname,'public','sw.js')));}
   if(u==='/chat'&&req.method==='GET'){res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});return res.end(fs.readFileSync(path.join(__dirname,'public','chat.html'),'utf8'));}
+  if(u==='/bang-tin'&&req.method==='GET'){res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});return res.end(fs.readFileSync(path.join(__dirname,'public','bang-tin.html'),'utf8'));}
+  if(req.method==='POST'&&u.startsWith('/bang-tin/api/')){
+   if(!san)return send(res,503,{loi:'Máy chủ đang khởi động, thử lại sau ít giây.'});
+   try{const b=JSON.parse(await doc(req)||'{}');return send(res,200,await bangtin(u.slice(14),decodeURIComponent(String(req.headers['x-erp-token']||'')),b));}catch(e){return send(res,200,{loi:String(e&&e.message||e)});}
+  }
   if(req.method==='POST'&&u.startsWith('/chat/api/')){
    if(!san)return send(res,503,{loi:'Máy chủ đang khởi động.'});
    try{const b=JSON.parse(await doc(req)||'{}');const kq=await chat(u.slice(10),decodeURIComponent(String(req.headers['x-erp-token']||'')),b);return send(res,200,kq);}

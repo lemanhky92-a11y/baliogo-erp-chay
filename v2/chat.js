@@ -229,6 +229,7 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
  api.day=async(dsMa,pl)=>{await khoiTao();const ma=[...new Set(dsMa.filter(Boolean).map(String))];if(!ma.length)return 0;
   const subs=(await pool.query('select endpoint,p256dh,auth from chat_push where ma=any($1)',[ma])).rows,s=JSON.stringify(pl);
   await Promise.all(subs.map(x=>wp.sendNotification({endpoint:x.endpoint,keys:{p256dh:x.p256dh,auth:x.auth}},s,{TTL:3600}).catch(e=>{if(e.statusCode===404||e.statusCode===410)return pool.query('delete from chat_push where endpoint=$1',[x.endpoint])})));return subs.length;};
+ api.toi=async tok=>{await khoiTao();return toi(tok);}; // Bảng tin (bangtin.js) dùng chung đăng nhập với chat
  api.guiHeThong=async(phong,text)=>{await khoiTao();const me={ma:'ERP',ten:'Thông báo ERP'};
   const r=await q('insert into chat_tin(phong_id,tu,tu_ten,noi_dung) values($1,$2,$3,$4) returning id',[phong,me.ma,me.ten,text]);await bao(phong,me,text,null,null,r[0].id);return r[0].id;};
  return api;
