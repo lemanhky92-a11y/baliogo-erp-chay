@@ -205,7 +205,7 @@ var COT_THEM = {
   LENH_SX: ['NHA_MAY'],
   NGHI_PHEP: ['NGUOI_GUI','BAN_GIAO','TP_DUYET','TP_LUC','NS_DUYET','NS_LUC','GD_DUYET','GD_LUC','Y_KIEN','LOAI_DON','TU_GIO','DEN_GIO','SO_GIO','NOI_DEN','BAO_BLD'],
   NHAN_VIEN: ['SO_TK','NGAN_HANG'],
-  NGUOI_DUNG: ['MA_NV'], PHAN_QUYEN: ['MA_NV','KD','GIA_MUA','GIA_BAN','QC'], DM_PHONG_BAN: ['CAP_TREN'], DM_DOI_TAC: ['KENH','DIEN_THOAI','DIA_CHI','MA_NCC_MUA','NGUOI_LIEN_HE','MST','VIET_TAT'],
+  NGUOI_DUNG: ['MA_NV'], PHAN_QUYEN: ['MA_NV','KD','GIA_MUA','GIA_BAN','QC'], DM_PHONG_BAN: ['CAP_TREN','TRUONG_BAWIN'], DM_DOI_TAC: ['KENH','DIEN_THOAI','DIA_CHI','MA_NCC_MUA','NGUOI_LIEN_HE','MST','VIET_TAT'],
   DON_MUA: ['NHA_MAY','NHOM_HANG','DUNG_SAI','PHU_LUC','NHAN_HANG','VAN_DE','SO_PO_GOC','NGUON','HAN_TT','DK_GIAO','CHUNG_TU','YC_CL','DK_VP'],
   BANG_LUONG: ['THUONG_HTSX','TN_TINH_THUE','NGUOI_PT'],
   CO_CAU_LUONG: ['CACH_TINH','GIA_OT_THUONG','GIA_OT_CN','GIA_OT_LE','GIA_OT_DEM','TY_LE_BH','CC_KIEU']
@@ -249,7 +249,8 @@ function nangCap_(){
   ngSeed_(ss);
   try{ sxLanGoc_(); }catch(e){} // 24/12: ghi lịch sử KHSX 14 (sx_srv.js)
   try{ sxSua12B044_(); }catch(e){} // 26/12: sửa một lần bồn 12B044 (sx_srv.js, anh Kỳ duyệt)
-  try{ npSuaNuaNgay_(); }catch(e){} // 26/12: 22 đơn nghỉ nửa ngày đã duyệt bị tính 1 ngày (anh Kỳ duyệt sửa về 0,5)
+  try{ npSuaNuaNgay_(); }catch(e){}
+  try{ npBawinChuyen_(); }catch(e){} // 28/12: đơn Bawin kẹt ở bước trưởng BP (trưởng phòng là người Bali) chuyển sang HCNS theo quy trình mới // 26/12: 22 đơn nghỉ nửa ngày đã duyệt bị tính 1 ngày (anh Kỳ duyệt sửa về 0,5)
   var cc = ss.getSheetByName('CO_CAU_LUONG');
   if(cc && cc.getLastRow() > 1){
     var cv = cc.getDataRange().getValues(), ch = cv[0], iM = ch.indexOf('MA_NV'), K = ['CACH_TINH','GIA_OT_THUONG','GIA_OT_CN','GIA_OT_LE','GIA_OT_DEM','TY_LE_BH'].map(function(k){ return ch.indexOf(k); }), doi = false;
@@ -301,11 +302,11 @@ SRV.boot = function(force){
   if(an.length){
     var np = t.NGHI_PHEP, nvt = t.NHAN_VIEN, pbt = t.DM_PHONG_BAN, pbs = {}, iPB = col_(nvt,'MA_PB');
     // trưởng bộ phận thấy đơn của người trong phòng mình
-    pbt.v.forEach(function(p){ if(String(p[col_(pbt,'TRUONG_PB')]) === me.manv && me.manv) pbs[p[0]] = 1; });
-    var nguoi = {}; nvt.v.forEach(function(x){ if(String(x[0]) === me.manv || pbs[x[iPB]]) nguoi[String(x[0])] = 1; });
+    pbt.v.forEach(function(p){ if(String(p[col_(pbt,'TRUONG_PB')]) === me.manv && me.manv) pbs[p[0]] = 1; else if(String(p[col_(pbt,'TRUONG_BAWIN')] || '') === me.manv && me.manv) pbs[p[0]] = 'bw'; }); // trưởng BP tại Bawin chỉ thấy người Bawin của phòng
+    var nguoi = {}, iNM = col_(nvt,'NHA_MAY'); nvt.v.forEach(function(x){ var b = pbs[x[iPB]]; if(String(x[0]) === me.manv || b === 1 || (b === 'bw' && String(x[iNM] || '') === 'Bawin')) nguoi[String(x[0])] = 1; });
     var giu = {};
     if(an.indexOf('NGHI_PHEP') >= 0) giu.NGHI_PHEP = {h:np.h, v:np.v.filter(function(x){ return nguoi[String(x[col_(np,'MA_NV')])]; })};
-    if(an.indexOf('NHAN_VIEN') >= 0){ var keep = ['MA_NV','HO_TEN','MA_PB','CHUC_VU','TRANG_THAI'].map(function(c){ return col_(nvt,c); });
+    if(an.indexOf('NHAN_VIEN') >= 0){ var keep = ['MA_NV','HO_TEN','MA_PB','CHUC_VU','TRANG_THAI','NHA_MAY'].map(function(c){ return col_(nvt,c); }).filter(function(i){ return i >= 0; });
       giu.NHAN_VIEN = {h:keep.map(function(i){ return nvt.h[i]; }), v:nvt.v.filter(function(x){ return nguoi[String(x[0])] || isTruong_(pbt, String(x[0])); }).map(function(x){ return keep.map(function(i){ return x[i]; }); })}; }
     an.forEach(function(n){ t[n] = giu[n] || {h:[], v:[], an:true}; });
     out = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(t), 'application/json')).getBytes());
@@ -491,6 +492,27 @@ function npCtx_(){
   var tz = tz_(), me = meNow_(); if(me.khach) throw new Error('Chưa đăng nhập.');
   return {me:me, tz:tz, nv:read_('NHAN_VIEN', tz), pb:read_('DM_PHONG_BAN', tz)};
 }
+// 28/12/2026 quy trình đơn từ nhà máy Bawin (Phương HCNS Bawin đề xuất): khối sản xuất Công nhân → Trưởng BP tại Bawin → HCNS → Ban lãnh đạo;
+// khối văn phòng và trưởng BP: Nhân viên → HCNS → Ban lãnh đạo. Trưởng BP tại Bawin ghi ở cột TRUONG_BAWIN của danh mục phòng ban (trống = bỏ qua bước trưởng BP).
+function laBawin_(x, maNV){ var n = x.nv.v.filter(function(r){ return String(r[0]) === String(maNV); })[0]; return !!n && String(n[col_(x.nv,'NHA_MAY')] || '') === 'Bawin'; }
+function npTruong_(x, maNV){
+  if(!laBawin_(x, maNV)) return truongCua_(x, maNV);
+  var n = x.nv.v.filter(function(r){ return String(r[0]) === String(maNV); })[0], p = x.pb.v.filter(function(r){ return r[0] === n[col_(x.nv,'MA_PB')]; })[0];
+  if(!p || String(p[col_(x.pb,'KHOI')] || 'Văn phòng') === 'Văn phòng') return '';
+  return String(p[col_(x.pb,'TRUONG_BAWIN')] || '');
+}
+var NP_BAWIN_TB_ = {CHIET_1:'00018', TEM_DATE:'00010', CO_DIEN_KI_THUAT_CHUYEN:'00104'}; // tổ trưởng Bawin theo chức vụ trong hồ sơ, chỉ ghi vào ô còn trống
+function npBawinChuyen_(){
+  var ss = ss_(), sp = ss.getSheetByName('DM_PHONG_BAN');
+  if(sp){ var pv = sp.getDataRange().getValues(), j = pv[0].indexOf('TRUONG_BAWIN'); if(j >= 0) for(var i = 1; i < pv.length; i++) if(NP_BAWIN_TB_[pv[i][0]] && !String(pv[i][j] || '')) sp.getRange(i + 1, j + 1).setValue(NP_BAWIN_TB_[pv[i][0]]); }
+  bust_();
+  var tz = tz_(), x = {nv:read_('NHAN_VIEN', tz), pb:read_('DM_PHONG_BAN', tz)}, S = npSheet_(), h = S.h, iT = h.indexOf('TRANG_THAI'), iM = h.indexOf('MA_NV'), nk = [];
+  for(var r = 1; r < S.v.length; r++){ var m = String(S.v[r][iM]);
+    if(S.v[r][iT] !== NP_TT.TP || !laBawin_(x, m) || npTruong_(x, m)) continue;
+    S.sh.getRange(r + 1, iT + 1).setValue(NP_TT.NS);
+    nk.push({nguoi:'Trợ lý ERP', tk:'he-thong', vt:'Hệ thống', hd:'Sửa', ph:'ns', bang:'Đơn từ', dt:String(S.v[r][0]), mt:'TRANG_THAI: Chờ trưởng BP duyệt → Chờ HCNS xác nhận (quy trình đơn từ Bawin: văn phòng không qua trưởng BP)'}); }
+  if(nk.length){ bust_(); try{ nkGhi_(nk); }catch(e){} }
+}
 function truongCua_(x, maNV){
   var n = x.nv.v.filter(function(r){ return String(r[0]) === maNV; })[0]; if(!n) return '';
   var p = x.pb.v.filter(function(r){ return r[0] === n[col_(x.nv,'MA_PB')]; })[0];
@@ -510,7 +532,7 @@ function npOut_(S, i){ var tz = tz_(); return {ok:true, table:'NGHI_PHEP', h:S.h
 SRV.guiDonNghi = function(o){
   var x = npCtx_(), me = x.me, maNV = String(o.MA_NV || me.manv || '');
   if(!maNV) throw new Error('Tài khoản chưa gắn mã nhân viên.');
-  var tp = truongCua_(x, maNV);
+  var tp = npTruong_(x, maNV);
   var hoNguoiKhac = maNV !== me.manv;
   if(hoNguoiKhac && !(me.admin || CAP[me.quyen.ns] >= 2 || (tp && tp === me.manv))) throw new Error('Anh/chị chỉ lập hộ đơn cho người trong phòng mình.');
   var ld = NP_LOAI_DON[o.LOAI_DON] ? o.LOAI_DON : 'Nghỉ phép';
@@ -545,7 +567,7 @@ SRV.duyetDon = function(so, dongY, yKien){
     var S = npSheet_(), h = S.h, i = -1; for(var k=1;k<S.v.length;k++) if(String(S.v[k][0]) === String(so)){ i = k; break; }
     if(i < 0) throw new Error('Không thấy đơn ' + so);
     var r = S.v[i], C = function(n){ return h.indexOf(n); }, tt = r[C('TRANG_THAI')], maNV = String(r[C('MA_NV')]);
-    var nowS = Utilities.formatDate(new Date(), x.tz, 'yyyy-MM-dd HH:mm'), nowFull = Utilities.formatDate(new Date(), x.tz, 'dd/MM/yyyy HH:mm:ss'), tp = truongCua_(x, maNV), ns = CAP[me.quyen.ns] >= 2;
+    var nowS = Utilities.formatDate(new Date(), x.tz, 'yyyy-MM-dd HH:mm'), nowFull = Utilities.formatDate(new Date(), x.tz, 'dd/MM/yyyy HH:mm:ss'), tp = npTruong_(x, maNV), ns = CAP[me.quyen.ns] >= 2;
     var buoc = tt === NP_TT.TP ? 'TP' : (tt === NP_TT.NS || tt === 'Chờ duyệt') ? 'NS' : tt === NP_TT.GD ? 'GD' : '';
     if(!buoc) throw new Error('Đơn ' + so + ' đã xử lý xong (' + tt + ').');
     var duoc = buoc === 'TP' ? (me.admin || (tp && tp === me.manv)) : buoc === 'NS' ? (me.admin || ns) : me.admin;
@@ -554,7 +576,7 @@ SRV.duyetDon = function(so, dongY, yKien){
     set(buoc + '_DUYET', (dongY ? '✓ ' : '✗ ') + me.ten); set(buoc + '_LUC', nowS);
     if(yKien) set('Y_KIEN', (r[C('Y_KIEN')] ? r[C('Y_KIEN')] + ' | ' : '') + me.ten + ': ' + yKien);
     var sn = Number(r[C('SO_NGAY')]) || 0, laTP = isTruong_(x.pb, maNV);
-    var moi = !dongY ? NP_TT.KO : buoc === 'TP' ? NP_TT.NS : buoc === 'NS' ? ((sn > NP_GD_TREN || laTP || String(r[C('LOAI_DON')]) === 'Thôi việc') && !me.admin ? NP_TT.GD : NP_TT.OK) : NP_TT.OK;
+    var moi = !dongY ? NP_TT.KO : buoc === 'TP' ? NP_TT.NS : buoc === 'NS' ? ((sn > NP_GD_TREN || laTP || String(r[C('LOAI_DON')]) === 'Thôi việc' || laBawin_(x, maNV)) && !me.admin ? NP_TT.GD : NP_TT.OK) : NP_TT.OK;
     set('TRANG_THAI', moi); if(moi === NP_TT.OK || moi === NP_TT.KO) set('NGUOI_DUYET', me.ten);
     if(moi === NP_TT.OK) set('BAO_BLD', npBaoBld_(h, r, x, nowS, nowFull));
     ['TU_GIO','DEN_GIO'].forEach(function(c){ var k = C(c); if(k >= 0) S.sh.getRange(i+1, k+1).setNumberFormat('@'); });
@@ -584,7 +606,7 @@ SRV.rutDuyetDon = function(so){
     var r = S.v[i], C = function(n){ return h.indexOf(n); }, g = function(n){ return String(r[C(n)] || ''); }, tt = r[C('TRANG_THAI')];
     var cu = tt === NP_TT.NS ? 'TP' : tt === NP_TT.GD ? 'NS' : '', sau = cu === 'TP' ? 'NS' : 'GD';
     if(!cu || g(cu + '_DUYET').indexOf('✓ ') !== 0 || g(sau + '_DUYET')) throw new Error('Đơn ' + so + ' không rút lại được: chỉ rút lại khi bước sau chưa duyệt.');
-    var duoc = me.admin || (cu === 'TP' ? truongCua_(x, String(r[C('MA_NV')])) === me.manv : CAP[me.quyen.ns] >= 2);
+    var duoc = me.admin || (cu === 'TP' ? npTruong_(x, String(r[C('MA_NV')])) === me.manv : CAP[me.quyen.ns] >= 2);
     if(!duoc) throw new Error('Chỉ người đã duyệt bước này mới rút lại được.');
     var nowS = Utilities.formatDate(new Date(), x.tz, 'yyyy-MM-dd HH:mm');
     r[C(cu + '_DUYET')] = ''; r[C(cu + '_LUC')] = ''; r[C('TRANG_THAI')] = NP_TT[cu];
@@ -742,6 +764,7 @@ function choDuyetDs_(){
   var ng = nd.v.map(function(r){ var m = String(r[col_(nd,'MA_NV')] || ''); return m ? finish_({email:String(r[col_(nd,'EMAIL')] || '').toLowerCase(), manv:m, ten:r[col_(nd,'HO_TEN')], vaitro:r[col_(nd,'VAI_TRO')] || 'Nhân viên'}, pq) : null; }).filter(Boolean);
   _ME_LAST = giu;
   var ma = function(f){ return ng.filter(f).map(function(m){ return m.manv; }); };
+  var nmND = {}; nd.v.forEach(function(r){ var k = String(r[col_(nd,'MA_NV')] || ''); if(k) nmND[k] = String(r[col_(nd,'NHA_MAY')] || ''); });
   var bgd = ma(laBGD_), ql = ma(function(m){ return m.admin; }), hcns = ma(function(m){ return !m.admin && CAP[m.quyen.ns] >= 2; });
   var tpPB = function(pb){ var p = x.pb.v.filter(function(r){ return String(r[0]) === pb; })[0]; return p ? String(p[col_(x.pb,'TRUONG_PB')] || '') : ''; };
   var ten = function(m){ var n = x.nv.v.filter(function(r){ return String(r[0]) === String(m); })[0]; return n ? String(n[col_(x.nv,'HO_TEN')] || m) : String(m); };
@@ -752,16 +775,16 @@ function choDuyetDs_(){
     else if(tt === DUYET_TT.GD) nhan = bgd;
     else if(tt === DUYET_TT.XL) nhan = [String(r[c('TRA_LAI_CHO')] || '')];
     else return;
-    out.push({k:r[0] + ':' + tt, tieu:String(r[c('TIEU_DE')] || r[0]), gui:String(r[c('NGUOI_GUI')] || '').split(' · ')[0], buoc:tt, nhan:nhan});
+    out.push({k:r[0] + ':' + tt, pk:'dt:' + r[0], tieu:String(r[c('TIEU_DE')] || r[0]), gui:String(r[c('NGUOI_GUI')] || '').split(' · ')[0], buoc:tt, nhan:nhan});
   });
   var N = read_('NGHI_PHEP', tz), n = function(k){ return N.h.indexOf(k); };
   N.v.forEach(function(r){
     var tt = String(r[n('TRANG_THAI')] || ''), m = String(r[n('MA_NV')] || ''), nhan;
-    if(tt === NP_TT.TP){ var tp = truongCua_(x, m); nhan = tp ? [tp] : ql; }
-    else if(tt === NP_TT.NS || tt === 'Chờ duyệt') nhan = hcns.length ? hcns : ql;
+    if(tt === NP_TT.TP){ var tp = npTruong_(x, m); nhan = tp ? [tp] : ql; }
+    else if(tt === NP_TT.NS || tt === 'Chờ duyệt'){ var nm = laBawin_(x, m) ? 'Bawin' : 'Bali', hc = hcns.filter(function(k){ return !nmND[k] || nmND[k] === nm; }); nhan = hc.length ? hc : ql; }
     else if(tt === NP_TT.GD) nhan = ql;
     else return;
-    out.push({k:'np:' + r[0] + ':' + tt, tieu:(r[n('LOAI_DON')] || 'Nghỉ phép') + ' ' + r[0] + ' · ' + ten(m), gui:String(r[n('NGUOI_GUI')] || '').split(' · ')[0], buoc:tt, nhan:nhan});
+    out.push({k:'np:' + r[0] + ':' + tt, pk:'np:' + r[0], tieu:(r[n('LOAI_DON')] || 'Nghỉ phép') + ' ' + r[0] + ' · ' + ten(m), gui:String(r[n('NGUOI_GUI')] || '').split(' · ')[0], buoc:tt, nhan:nhan});
   });
   return out;
 }

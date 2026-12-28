@@ -554,7 +554,7 @@ function capNhatNOW(){if(NOW&&NOW!==homNay())NOW=homNay()}
 document.addEventListener('visibilitychange',capNhatNOW);setInterval(capNhatNOW,300000);
 let st={mod:'kho',tab:{kho:'tong',mua:'ncc',sx:'lsx',kt:'doichieu',ns:'nd'},kho:'ALL',q:'',f:'co',lim:120,plim:40,imuc:'Cao',dm:'DM_HANG',pq:'',pf:'ALL',kq:'',kf:'lech',ky:''};
 try{const s=JSON.parse(localStorage.getItem('erpKC')||'{}');Object.assign(st,{mod:s.mod||st.mod,kho:s.kho||st.kho});if(s.tab)Object.assign(st.tab,s.tab)}catch(e){}
-if(/[?&]pd=1/.test(location.search)){st.mod='toi';st.tab.toi='pd';st.pdsub='tt';st.pdg='todo';history.replaceState(null,'',location.pathname)} // bấm thông báo phê duyệt
+if(/[?&]pd=1/.test(location.search)){const k=new URLSearchParams(location.search).get('k');st.mod='toi';st.tab.toi='pd';st.pdsub='tt';st.pdg='todo';if(k){st.pdk=k;st.pdtab='ct';st.__pdCuon=1}history.replaceState(null,'',location.pathname)} // bấm thông báo phê duyệt
 const save=()=>{try{localStorage.setItem('erpKC',JSON.stringify({mod:st.mod,kho:st.kho,tab:st.tab}))}catch(e){}};
 function rows(n){const t=(DB&&DB.t[n])||{h:[],v:[]};return t.v.map(r=>{const o={};t.h.forEach((c,i)=>o[c]=r[i]);return o})}
 function toast(msg,err){const d=document.createElement('div');d.className='toastbar'+(err?' err':'');d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),err?6000:3500)}
@@ -1169,7 +1169,7 @@ CFG.NGUOI_DUNG.cols[3][2]=['Quản lý','Nhân sự','Thủ kho','Kế toán','M
 const TT_NV=['Đang làm','Thử việc','Tạm nghỉ','Đã nghỉ'],LOAI_HD=['Lần 1 · Hợp đồng thử việc (đào tạo nghề, thỏa thuận thử việc…)','Lần 2 · Hợp đồng xác định thời hạn','Lần 3 · Hợp đồng xác định thời hạn','Lần 4 · Hợp đồng không xác định thời hạn','Thời vụ','Khoán việc'];
 const HS_COLS=[['SO_YEU_LY_LICH','Sơ yếu lý lịch'],['CCCD','Bản sao CCCD'],['BANG_CAP','Bằng cấp'],['GIAY_KHAM_SK','Khám sức khoẻ'],['ANH_3X4','Ảnh 3x4'],['DON_XIN_VIEC','Đơn xin việc'],['XAC_NHAN_CU_TRU','Xác nhận cư trú'],['CAM_KET_NOI_QUY','Cam kết nội quy']];
 Object.assign(CFG,{
- DM_PHONG_BAN:{t:'Phòng ban',lab:'TEN_PB',cols:[['MA_PB','Mã phòng ban'],['TEN_PB','Tên phòng ban'],['KHOI','Khối',['Văn phòng','Sản xuất, vận hành']],['DINH_BIEN','Định biên (người)','num'],['TRUONG_PB','Người phụ trách (mã NV)','nv'],['THU_TU','Thứ tự','num'],['GHI_CHU','Ghi chú']]},
+ DM_PHONG_BAN:{t:'Phòng ban',lab:'TEN_PB',cols:[['MA_PB','Mã phòng ban'],['TEN_PB','Tên phòng ban'],['KHOI','Khối',['Văn phòng','Sản xuất, vận hành']],['DINH_BIEN','Định biên (người)','num'],['TRUONG_PB','Người phụ trách (mã NV)','nv'],['TRUONG_BAWIN','Trưởng BP tại Bawin (mã NV, duyệt đơn từ)','nv'],['THU_TU','Thứ tự','num'],['GHI_CHU','Ghi chú']]},
  NHAN_VIEN:{t:'Nhân viên',lab:'HO_TEN',cols:[['MA_NV','Mã NV'],['HO_TEN','Họ và tên'],['MA_PB','Phòng ban','pb'],['BO_PHAN','Bộ phận'],['TO_DOI','Tổ đội'],['CHUC_VU','Chức vụ'],['KHOI','Khối',['Văn phòng','Sản xuất, vận hành']],['NHA_MAY','Nhà máy',['Bali','Bawin']],['TRANG_THAI','Trạng thái',TT_NV],['NGAY_VAO','Ngày vào làm','date'],['NGAY_NGHI','Ngày nghỉ việc','date'],['LOAI_HD','Loại hợp đồng hiện tại',LOAI_HD],['GIOI_TINH','Giới tính',['Nam','Nữ']],['NGAY_SINH','Ngày sinh','date'],['DIEN_THOAI','Điện thoại'],['EMAIL','Email'],['LUONG_TU_KY','Có lương từ kỳ'],['SO_TK','Số tài khoản ngân hàng'],['NGAN_HANG','Ngân hàng'],['GHI_CHU','Ghi chú']]},
  HOP_DONG:{t:'Hợp đồng lao động',lab:'MA_NV',cols:[['SO_HD','Số hợp đồng'],['MA_NV','Nhân viên (mã NV)','nv'],['LOAI_HD','Loại hợp đồng',LOAI_HD],['NGAY_KY','Ngày ký','date'],['HIEU_LUC','Hiệu lực từ','date'],['HET_HAN','Hết hạn','date'],['LUONG_HD','Lương theo HĐ','num'],['TINH_TRANG','Tình trạng',['Đang hiệu lực','Đã thanh lý','Chờ ký']],['LINK_BAN_KY','Link bản ký (Drive)'],['GHI_CHU','Ghi chú']]},
  NGHI_PHEP:{t:'Đơn từ',lab:'MA_NV',cols:[['SO_DON','Số đơn'],['NGAY_TAO','Ngày tạo','date'],['MA_NV','Nhân viên (mã NV)','nv'],['LOAI_DON','Loại đơn',['Nghỉ phép','Đi muộn về sớm','Công tác','Làm việc tại nhà','Tăng ca','Nghỉ bù','Nghỉ không lương','Thôi việc']],['LOAI_NGHI','Loại nghỉ',['Phép năm','Phép nửa ngày','Ốm','Nghỉ chế độ','Không lương','Việc riêng có lương']],['TU_NGAY','Từ ngày','date'],['DEN_NGAY','Đến ngày','date'],['SO_NGAY','Số ngày','num'],['LY_DO','Lý do'],['NGUON','Nguồn',['App','Giấy','Chấm công','Zalo']],['TRANG_THAI','Trạng thái',['Chờ duyệt','Đã duyệt','Từ chối']],['NGUOI_DUYET','Người duyệt'],['TU_GIO','Từ giờ'],['DEN_GIO','Đến giờ'],['SO_GIO','Số giờ','num'],['NOI_DEN','Nơi công tác'],['BAO_BLD','Thông báo BLĐ']]},
@@ -1447,7 +1447,9 @@ const NPT={TP:'Chờ trưởng BP duyệt',NS:'Chờ HCNS xác nhận',GD:'Chờ
 const isNsEdit=()=>ME.admin||CAPN[(ME.quyen||{}).ns]>=2;
 function pbTruong(){const o={};rows('DM_PHONG_BAN').forEach(p=>o[p.MA_PB]=String(p.TRUONG_PB||''));return o}
 function nvMap(){const o={};rows('NHAN_VIEN').forEach(n=>o[String(n.MA_NV)]=n);return o}
-function truongCua(ma){const n=nvMap()[ma];return n?(pbTruong()[n.MA_PB]||''):''}
+function laBawinNV(ma){const n=nvMap()[ma];return !!n&&String(n.NHA_MAY||'')==='Bawin'}
+// Đơn từ Bawin (28/12): khối văn phòng bỏ qua trưởng BP; khối sản xuất duyệt bởi trưởng BP tại Bawin (cột TRUONG_BAWIN); luôn qua Ban lãnh đạo
+function truongCua(ma){const n=nvMap()[ma];if(!n)return '';if(laBawinNV(ma)){const p=rows('DM_PHONG_BAN').find(x=>x.MA_PB===n.MA_PB);return !p||(p.KHOI||'Văn phòng')==='Văn phòng'?'':String(p.TRUONG_BAWIN||'')}return pbTruong()[n.MA_PB]||''}
 function laTruong(ma){return !!ma&&Object.values(pbTruong()).includes(String(ma))}
 function soNgay(loai,tu,den){if(loai==='Phép nửa ngày'||/nửa ngày/i.test(loai||''))return .5;if(!tu||!den)return 0;const a=new Date(tu+'T00:00:00'),b=new Date(den+'T00:00:00');if(isNaN(a)||isNaN(b)||b<a)return 0;let n=0;for(const d=new Date(a);d<=b;d.setDate(d.getDate()+1))if(d.getDay()!==0)n++;return n}
 function phepDaDung(ma,nam){return rows('NGHI_PHEP').filter(r=>String(r.MA_NV)===String(ma)&&String(r.TU_NGAY||'').startsWith(nam)&&r.TRANG_THAI==='Đã duyệt'&&(r.LOAI_NGHI==='Phép năm'||r.LOAI_NGHI==='Phép nửa ngày')).reduce((s,r)=>s+(+r.SO_NGAY||0),0)}
@@ -1458,14 +1460,14 @@ function choToi(){return rows('NGHI_PHEP').filter(toiDuyet).sort((a,b)=>String(a
 const ttPill=t=>`<span class="pill ${t===NPT.OK?'ok':t===NPT.KO||t===NPT.HUY?'bad':'warn'}">${esc(t||'')}</span>`;
 
 // sơ đồ các bước duyệt của 1 đơn
-function stepper(r){const sn=+r.SO_NGAY||0,canGD=sn>NP_GD_TREN||laTruong(String(r.MA_NV))||!!r.GD_DUYET;
+function stepper(r){const sn=+r.SO_NGAY||0,canGD=sn>NP_GD_TREN||laTruong(String(r.MA_NV))||laBawinNV(String(r.MA_NV))||!!r.GD_DUYET;
  const b=buocCua(r),xong=r.TRANG_THAI===NPT.OK,ko=r.TRANG_THAI===NPT.KO,huy=r.TRANG_THAI===NPT.HUY;
  const S=[['Gửi đơn',String(r.NGUOI_GUI||r.NGAY_TAO||'').split(' · ')[0],'ok',String(r.NGUOI_GUI||'').split(' · ')[1]||r.NGAY_TAO]];
  const st1=(k,ten)=>{const v=r[k+'_DUYET'];if(v)return [ten,String(v).replace(/^[✓✗] /,''),String(v).startsWith('✗')?'ko':'ok',r[k+'_LUC']];if(b===k)return [ten,ko||huy?'':'đang chờ','cur',''];return [ten,'',(xong||ko||huy)?'skip':'todo','']};
  if(r.TP_DUYET||b==='TP'||!(r.NS_DUYET||b==='NS'||b==='GD'||xong)||r.TRANG_THAI===NPT.TP)S.push(st1('TP','Trưởng bộ phận'));
  S.push(st1('NS','HCNS xác nhận'));if(canGD)S.push(st1('GD','Giám đốc'));
  S.push(['Kết quả',xong?'Đã duyệt':ko?'Từ chối':huy?'Đã huỷ':'',xong?'ok':ko||huy?'ko':'todo','']);
- if(!ko&&!huy){const bb=String(r.BAO_BLD||''),p=bb.split(' · ');S.push(['Thông báo BLĐ',xong?(bb?p[0]:''):'tự gửi Zalo khi duyệt xong',xong?(!bb?'skip':/^Đã báo/.test(bb)?'ok':'cur'):'todo',p[1]||''])}
+ if(!ko&&!huy){const bb=String(r.BAO_BLD||''),p=bb.split(' · ');S.push(['Thông báo BLĐ',xong?(bb?p[0]:''):'tự gửi nhóm Quản lý khi duyệt xong',xong?(!bb?'skip':/^Đã (báo|gửi)/.test(bb)?'ok':'cur'):'todo',p[1]||''])}
  return `<ol class="steps">${S.map(([t,ai,c,luc])=>`<li class="${c}"><i></i><b>${esc(t)}</b>${ai?`<span>${esc(ai)}</span>`:''}${luc?`<span class="hint">${esc(String(luc))}</span>`:''}</li>`).join('')}</ol>`}
 
 function npKhoang(r){const g=x=>x?esc(x)+' ':'';if(npMot(r.LOAI_DON))return esc(dmy(r.TU_NGAY))+(r.TU_GIO?' · '+esc(r.TU_GIO)+'–'+esc(r.DEN_GIO||''):'')+'';if(false)return esc(r.TU_NGAY||'')+' · '+esc(r.TU_GIO||'')+'–'+esc(r.DEN_GIO||'');return g(r.TU_GIO)+esc(dmy(r.TU_NGAY))+(r.DEN_NGAY&&(r.DEN_NGAY!==r.TU_NGAY||r.DEN_GIO)?' → '+g(r.DEN_GIO)+esc(dmy(r.DEN_NGAY)):'')}
@@ -1483,7 +1485,7 @@ function vToiDon(){const nam=NOW.slice(0,4),me=ME.manv,L=rows('NGHI_PHEP').filte
  ${me?'':'<div class="note">Tài khoản của anh/chị chưa gắn mã nhân viên nên chưa tự xin nghỉ được. Quản lý gắn ở Nhân sự > Phân quyền.</div>'}
  <div class="kpis"><div class="kpi"><div class="l">Phép năm ${nam}</div><div class="v">${fmt(Math.max(0,PHEP_NAM-dung))}</div><div class="s">còn lại / ${PHEP_NAM} ngày · đã dùng ${fmt(dung)}</div></div>
  <div class="kpi ${cho?'alert':''}"><div class="l">Đơn đang chờ duyệt</div><div class="v">${cho}</div></div><div class="kpi"><div class="l">Tổng số đơn</div><div class="v">${L.length}</div></div></div>
- <div class="note"><b>Các bước duyệt:</b> Nhân viên gửi đơn → Trưởng bộ phận duyệt → HCNS xác nhận và trừ phép → Giám đốc duyệt nếu nghỉ trên ${NP_GD_TREN} ngày hoặc người xin là trưởng bộ phận. Duyệt xong, app tự gửi tin báo vào nhóm chat Quản lý Baliago. Ai đến lượt sẽ thấy đơn ở mục "Chờ tôi duyệt". Đơn đi muộn/về sớm, công tác đi cùng các bước này.</div>
+ <div class="note"><b>Các bước duyệt:</b> Nhân viên gửi đơn → Trưởng bộ phận duyệt → HCNS xác nhận và trừ phép → Giám đốc duyệt nếu nghỉ trên ${NP_GD_TREN} ngày hoặc người xin là trưởng bộ phận. Nhà máy Bawin: khối sản xuất qua trưởng bộ phận tại Bawin, khối văn phòng gửi thẳng HCNS, mọi đơn đều qua Ban lãnh đạo. Duyệt xong, app tự gửi tin báo vào nhóm chat Quản lý Baliago. Ai đến lượt sẽ thấy đơn ở mục "Chờ tôi duyệt". Đơn đi muộn/về sớm, công tác đi cùng các bước này.</div>
  ${L.length?`<div class="donlist">${L.map(r=>donCard(r,buocCua(r)?`<div style="margin-top:8px"><button class="btn ghost sm" data-nphuy="${esc(r.SO_DON)}">Huỷ đơn</button></div>`:'')).join('')}</div>`:'<div class="empty">Chưa có đơn nào.</div>'}`}
 
 const NP_LD=[['Nghỉ phép','Xin nghỉ phép'],['Đi muộn về sớm','Đi muộn / về sớm'],['Công tác','Đi công tác'],['Làm việc tại nhà','Làm việc tại nhà'],['Tăng ca','Xin tăng ca'],['Nghỉ bù','Xin nghỉ bù'],['Nghỉ không lương','Nghỉ không lương'],['Thôi việc','Xin thôi việc']];
@@ -1517,7 +1519,7 @@ function npInfo(){const i=$('np_info');if(!i)return;const ma=($('np_nv').value||
  if(loai==='Phép nửa ngày'||/nửa ngày/i.test(loai)||npMot(ld)){$('np_den').value=tu;$('np_denl').style.display='none'}else $('np_denl').style.display='';
  const {sn,sg}=npTinh(),n=nvMap()[ma],tp=truongCua(ma),tpN=nvMap()[tp];const t=$('np_nvt');if(t)t.textContent=n?n.HO_TEN:'';
  const dung=ma?phepDaDung(ma,tu.slice(0,4)):0,con=PHEP_NAM-dung;
- const buoc=[];if(tp&&tp!==ma&&!(tp===ME.manv&&ma!==ME.manv))buoc.push('Trưởng bộ phận'+(tpN?' ('+tpN.HO_TEN+')':''));buoc.push('HCNS');if(sn>NP_GD_TREN||laTruong(ma)||ld==='Thôi việc')buoc.push('Giám đốc');buoc.push('Thông báo BLĐ qua Zalo');
+ const buoc=[];if(tp&&tp!==ma&&!(tp===ME.manv&&ma!==ME.manv))buoc.push('Trưởng bộ phận'+(tpN?' ('+tpN.HO_TEN+')':''));buoc.push('HCNS');if(sn>NP_GD_TREN||laTruong(ma)||ld==='Thôi việc'||laBawinNV(ma))buoc.push('Giám đốc');buoc.push('Thông báo nhóm Quản lý');
  const dong=npGio(ld)?(sg?`<b>${fmt(sg)} giờ${ld==='Tăng ca'?' tăng ca':''}</b> (${esc($('np_tg').value)}–${esc($('np_dg').value)}).`:'<b>Giờ chưa hợp lệ</b>: đến giờ phải sau từ giờ.')
   :ld==='Thôi việc'?'<b>Ngày làm việc cuối cùng: '+esc(dmy(tu))+'</b>. Đơn thôi việc luôn cần Giám đốc duyệt.'
   :ld==='Làm việc tại nhà'?(sn?`<b>${fmt(sn)} ngày làm việc tại nhà</b> (tính công đủ, không trừ phép).`:'<b>Ngày chưa hợp lệ</b>.')
@@ -7497,6 +7499,7 @@ window.vPd=vPd;
 TABS.toi=[['pd','Phê duyệt'],...TABS.toi.filter(t=>t[0]!=='pd')];
 if(!st.tab)st.tab={};
 {const g=render;render=function(){if(st.mod==='toi'&&!st.__pdi){st.__pdi=1;st.tab.toi='pd'}return g.apply(this,arguments)}}
+{const g=render;render=function(){const kq=g.apply(this,arguments);if(st.__pdCuon&&DB){const e=document.querySelector('.pdhead');if(e){st.__pdCuon=0;setTimeout(()=>e.scrollIntoView({block:'start'}),50)}}return kq}} // mở từ thông báo: cuộn tới phiếu để Duyệt/Từ chối ngay (điện thoại)
 document.addEventListener('click',e=>{const t=e.target.closest('[data-pdk],[data-pdg],[data-pdtab],[data-pdsub],[data-pdgo],[data-pdcsv]');if(!t)return;const d=t.dataset;
  if(d.pdk){st.pdk=d.pdk;st.pdtab='ct'}else if(d.pdg){st.pdg=d.pdg;st.pdk=''}else if(d.pdtab)st.pdtab=d.pdtab;else if(d.pdsub)st.pdsub=d.pdsub;
  else if(d.pdgo){const [m,tb]=d.pdgo.split(':');st.mod=m;st.tab[m]=tb}

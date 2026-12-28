@@ -27,6 +27,7 @@ if(SCHEMA < 50) SCHEMA = 50;
 if(SCHEMA < 51) SCHEMA = 51; // 26/12/2026: chạy npSuaNuaNgay_ (srv.js) một lần
 // 26/12/2026 anh Kỳ duyệt: sửa một lần dòng bồn 12B044 (đã khoá): TP3NGI1103 túi 200ml không đóng thùng (quy cách 1), 4.950 túi, 0,2 lít/túi; ghi lần điều chỉnh KHSX 08 + nhật ký
 if(SCHEMA < 52) SCHEMA = 52;
+if(SCHEMA < 53) SCHEMA = 53; // 28/12/2026: cột TRUONG_BAWIN (DM_PHONG_BAN) + chạy npBawinChuyen_ (srv.js) một lần
 function sxSua12B044_(){ var T = sxDoc_('LSX_TP'), h = T.h, c = function(k){ return h.indexOf(k); }, r = null;
   T.v.forEach(function(x){ if(String(x[c('ID')]) === 'BL26-12B044:2' && String(x[c('MA_HANG_TP')]) === 'TP3NGI1103' && Number(x[c('CAN_THUNG')]) === 2 && Number(x[c('SL_THUNG_KH')]) === 4950) r = x; });
   if(!r) return;

@@ -2,7 +2,7 @@
 // Đơn từ duyệt xong thì gửi tin vào nhóm chat "Quản lý Baliago".
 module.exports=function(pool,R,chat){
  const NHOM_QL=12; // id nhóm chat "Quản lý Baliago"
- const N=R.noiBo,mo='/?pd=1';
+ const N=R.noiBo,mo=x=>'/?pd=1'+(x.pk?'&k='+encodeURIComponent(x.pk):''); // bấm thông báo mở thẳng phiếu để Duyệt/Từ chối
  const gio=()=>new Date(Date.now()+7*3600e3).toISOString().replace(/^(\d+)-(\d+)-(\d+)T(\d+:\d+).*/,'$3/$2/$1 $4');
  let dang=false;
  return async function vong(){if(dang)return;dang=true;try{
@@ -12,9 +12,9 @@ module.exports=function(pool,R,chat){
   const lanDau=!(await pool.query("select 1 from chat_cfg where k='duyet_bao_bat'")).rows.length; // lần đầu bật: việc đang chờ sẵn không báo
   for(const x of ds){const c=cu.get(x.k);
    if(!c){await pool.query('insert into chat_duyet_bao(k,nhac) values($1,$2) on conflict do nothing',[x.k,lanDau?new Date():null]);
-    if(!lanDau)await chat.day(x.nhan,{t:'📝 Phê duyệt mới: '+x.tieu,b:(x.gui?x.gui+' gửi. ':'')+x.buoc+'. Bấm để mở ERP và duyệt.',g:'pd-'+x.k,u:mo});}
+    if(!lanDau)await chat.day(x.nhan,{t:'📝 Phê duyệt mới: '+x.tieu,b:(x.gui?x.gui+' gửi. ':'')+x.buoc+'. Bấm để mở phiếu và duyệt.',g:'pd-'+x.k,u:mo(x)});}
    else if(!c.nhac&&Date.now()-new Date(c.luc).getTime()>=3600e3){await pool.query('update chat_duyet_bao set nhac=now() where k=$1',[x.k]);
-    await chat.day(x.nhan,{t:'⏰ Nhắc phê duyệt: '+x.tieu,b:'Đã chờ hơn 1 tiếng ('+x.buoc+'). Bấm để mở ERP và duyệt.',g:'pd-'+x.k,u:mo});}
+    await chat.day(x.nhan,{t:'⏰ Nhắc phê duyệt: '+x.tieu,b:'Đã chờ hơn 1 tiếng ('+x.buoc+'). Bấm để mở phiếu và duyệt.',g:'pd-'+x.k,u:mo(x)});}
   }
   const con=new Set(ds.map(x=>x.k)),xoa=[...cu.keys()].filter(k=>!con.has(k)); // duyệt/thu hồi rồi thì bỏ, gửi lại sẽ báo lại
   if(xoa.length)await pool.query('delete from chat_duyet_bao where k=any($1)',[xoa]);
