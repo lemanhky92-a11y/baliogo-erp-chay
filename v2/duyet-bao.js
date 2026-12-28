@@ -1,7 +1,7 @@
 // Báo người phê duyệt bằng thông báo đẩy: có việc mới chờ duyệt thì báo ngay, sau 1 tiếng chưa duyệt thì nhắc lại 1 lần.
 // Đơn từ duyệt xong thì gửi tin vào nhóm chat "Quản lý Baliago".
 module.exports=function(pool,R,chat){
- const NHOM_QL=12; // id nhóm chat "Quản lý Baliago"
+ const NHOM={Bali:[12,'Quản lý Baliago'],Bawin:[45,'Cán bộ BAWIN']}; // 28/12 anh Kỳ: đơn Bali vào nhóm Quản lý Baliago, đơn Bawin vào nhóm Cán bộ BAWIN
  const N=R.noiBo,mo=x=>'/?pd=1'+(x.pk?'&k='+encodeURIComponent(x.pk):''); // bấm thông báo mở thẳng phiếu để Duyệt/Từ chối
  const gio=()=>new Date(Date.now()+7*3600e3).toISOString().replace(/^(\d+)-(\d+)-(\d+)T(\d+:\d+).*/,'$3/$2/$1 $4');
  let dang=false;
@@ -19,6 +19,6 @@ module.exports=function(pool,R,chat){
   const con=new Set(ds.map(x=>x.k)),xoa=[...cu.keys()].filter(k=>!con.has(k)); // duyệt/thu hồi rồi thì bỏ, gửi lại sẽ báo lại
   if(xoa.length)await pool.query('delete from chat_duyet_bao where k=any($1)',[xoa]);
   if(lanDau)await pool.query("insert into chat_cfg(k,v) values('duyet_bao_bat',now()::text) on conflict do nothing");
-  for(const d of await R.chay(()=>N.npChoGuiNhom())){await chat.guiHeThong(NHOM_QL,d.text);await R.chay(()=>N.npDaGuiNhom(d.so,'Đã gửi nhóm Quản lý Baliago · '+gio()));}
+  for(const d of await R.chay(()=>N.npChoGuiNhom())){const g=NHOM[d.nm]||NHOM.Bali;await chat.guiHeThong(g[0],d.text);await R.chay(()=>N.npDaGuiNhom(d.so,'Đã gửi nhóm '+g[1]+' · '+gio()));}
  }catch(e){console.error('Báo phê duyệt',e.message)}finally{dang=false}};
 };

@@ -1467,7 +1467,7 @@ function stepper(r){const sn=+r.SO_NGAY||0,canGD=sn>NP_GD_TREN||laTruong(String(
  if(r.TP_DUYET||b==='TP'||!(r.NS_DUYET||b==='NS'||b==='GD'||xong)||r.TRANG_THAI===NPT.TP)S.push(st1('TP','Trưởng bộ phận'));
  S.push(st1('NS','HCNS xác nhận'));if(canGD)S.push(st1('GD','Giám đốc'));
  S.push(['Kết quả',xong?'Đã duyệt':ko?'Từ chối':huy?'Đã huỷ':'',xong?'ok':ko||huy?'ko':'todo','']);
- if(!ko&&!huy){const bb=String(r.BAO_BLD||''),p=bb.split(' · ');S.push(['Thông báo BLĐ',xong?(bb?p[0]:''):'tự gửi nhóm Quản lý khi duyệt xong',xong?(!bb?'skip':/^Đã (báo|gửi)/.test(bb)?'ok':'cur'):'todo',p[1]||''])}
+ if(!ko&&!huy){const bb=String(r.BAO_BLD||''),p=bb.split(' · ');S.push(['Thông báo BLĐ',xong?(bb?p[0]:''):'tự gửi nhóm quản lý nhà máy khi duyệt xong',xong?(!bb?'skip':/^Đã (báo|gửi)/.test(bb)?'ok':'cur'):'todo',p[1]||''])}
  return `<ol class="steps">${S.map(([t,ai,c,luc])=>`<li class="${c}"><i></i><b>${esc(t)}</b>${ai?`<span>${esc(ai)}</span>`:''}${luc?`<span class="hint">${esc(String(luc))}</span>`:''}</li>`).join('')}</ol>`}
 
 function npKhoang(r){const g=x=>x?esc(x)+' ':'';if(npMot(r.LOAI_DON))return esc(dmy(r.TU_NGAY))+(r.TU_GIO?' · '+esc(r.TU_GIO)+'–'+esc(r.DEN_GIO||''):'')+'';if(false)return esc(r.TU_NGAY||'')+' · '+esc(r.TU_GIO||'')+'–'+esc(r.DEN_GIO||'');return g(r.TU_GIO)+esc(dmy(r.TU_NGAY))+(r.DEN_NGAY&&(r.DEN_NGAY!==r.TU_NGAY||r.DEN_GIO)?' → '+g(r.DEN_GIO)+esc(dmy(r.DEN_NGAY)):'')}

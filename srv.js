@@ -456,13 +456,13 @@ function npTinBld_(h, r, x, nowS, nowFull){
   return L.join('\n');
 }
 // Đơn duyệt xong: đánh dấu chờ gửi; máy chủ Node (v2/duyet-bao.js) gửi tin vào nhóm chat Quản lý Baliago rồi ghi lại kết quả
-function npBaoBld_(h, r, x, nowS, nowFull){ return 'Chờ gửi nhóm Quản lý Baliago · ' + (nowFull || nowS); }
+function npBaoBld_(h, r, x, nowS, nowFull){ return 'Chờ gửi nhóm ' + (laBawin_(x, String(r[h.indexOf('MA_NV')])) ? 'Cán bộ BAWIN' : 'Quản lý Baliago') + ' · ' + (nowFull || nowS); }
 function npChoGuiNhom_(){
   var S = npSheet_(), h = S.h, j = h.indexOf('BAO_BLD'), t = h.indexOf('TRANG_THAI'), out = [], x = null;
   for(var i = 1; i < S.v.length; i++){
     var bao = String(S.v[i][j] || ''); if(S.v[i][t] !== NP_TT.OK || bao.indexOf('Chờ gửi nhóm') !== 0) continue;
     x = x || {nv:read_('NHAN_VIEN', tz_()), pb:read_('DM_PHONG_BAN', tz_())};
-    out.push({so:String(S.v[i][0]), text:npTinBld_(h, S.v[i], x, '', bao.split(' · ').pop())});
+    out.push({so:String(S.v[i][0]), nm:laBawin_(x, String(S.v[i][h.indexOf('MA_NV')])) ? 'Bawin' : 'Bali', text:npTinBld_(h, S.v[i], x, '', bao.split(' · ').pop())});
   }
   return out;
 }
