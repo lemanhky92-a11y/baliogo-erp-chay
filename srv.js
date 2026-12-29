@@ -2869,6 +2869,22 @@ SRV.plGuiSX = function(so){
     var o = sxOut_(['DON_BAN', 'SX_YEU_CAU']); o.zalo = tb; o.so = so; return o;
   } finally { lock.releaseLock(); }
 };
+// 29/12: phụ lục KD đã gửi sản xuất → máy chủ Node (v2/duyet-bao.js) gửi tin vào nhóm Quản lý của nhà máy (mỗi phụ lục 1 lần)
+function plChoGuiNhom_(){
+  var tz = tz_(), db = read_('DON_BAN', tz), h = db.h, I = function(c){ return h.indexOf(c); }, by = {}, ds = [];
+  if(I('GUI_SX') < 0 || I('SO_PL') < 0) return ds;
+  db.v.forEach(function(r){ var so = String(r[I('SO_DON')]); if(!r[I('SO_PL')] && !(by[so])) return; var o = by[so] = by[so] || {so:so, pl:'', gui:'', ng:'', kh:'', hen:'', nm:'', huy:false, sp:[]};
+    if(r[I('SO_PL')] && !o.pl) o.pl = String(r[I('SO_PL')]); if(r[I('GUI_SX')] && !o.gui){ o.gui = String(cell_(r[I('GUI_SX')], tz)); o.ng = String(r[I('NGUOI_GUI_SX')] || ''); }
+    if(String(r[I('TRANG_THAI')]) === 'Huỷ') o.huy = true; o.kh = o.kh || String(r[I('MA_KH')]); o.hen = o.hen || String(cell_(r[I('NGAY_GIAO_HEN')], tz) || '');
+    if(!o.nm && r[I('PL_JSON')]){ try{ o.nm = JSON.parse(r[I('PL_JSON')]).nm || ''; }catch(e){} }
+    if(String(r[I('NHOM_DONG')]) !== 'VT' && r[I('MA_HANG')]) o.sp.push('• ' + r[I('MA_HANG')] + (r[I('TEN_IN')] ? ' ' + r[I('TEN_IN')] : '') + ': ' + (Number(r[I('SL_THUNG')]) || Number(r[I('SL')]) || 0) + ' thùng'); });
+  var dt = {}; read_('DM_DOI_TAC', tz).v.forEach(function(r){ dt[String(r[0])] = r[1]; });
+  Object.keys(by).forEach(function(so){ var o = by[so]; if(!o.pl || !o.gui || o.huy) return; var bw = o.nm === 'NM2', g = o.gui.replace('T', ' ');
+    var d = function(x){ return x.slice(8, 10) + '/' + x.slice(5, 7) + '/' + x.slice(0, 4); };
+    ds.push({so:so, nm:bw ? 'Bawin' : 'Bali', text:'📥 PHỤ LỤC MỚI CHỜ SẢN XUẤT · PL' + o.pl + ' · ' + so + '\nKhách: ' + (dt[o.kh] || o.kh) + '\nNhà máy: ' + (bw ? 'Bawin – Long An' : 'Bali – Hưng Yên') + (o.hen ? '\nGiao hẹn: ' + d(o.hen) : '') + '\n' + o.sp.join('\n') + '\nKinh doanh gửi: ' + o.ng + ' · ' + d(g) + ' ' + g.slice(11, 16) + '\nKế hoạch sản xuất vui lòng vào Sản xuất › Phụ lục từ KD để lên kế hoạch bồn; Mua hàng kiểm tra vật tư cần chuẩn bị.'});
+  });
+  return ds;
+}
 // Sản xuất gắn dòng phụ lục vào lệnh SX / bồn. items: [{MA_HANG, MA_LSX, SL_THUNG}] thay toàn bộ phần gắn của phụ lục này
 SRV.plGanBon = function(so, items){
   var me = can_('PL_BON', 'Sửa'), lock = lock_(), tz = tz_();

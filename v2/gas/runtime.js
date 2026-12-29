@@ -126,7 +126,7 @@ function taoRuntime(pool,srvFiles,opt){
  G.Logger={log:log};G.console=console;
  const src=srvFiles.map(f=>fs.readFileSync(f,'utf8')).join('\n');
  const names=Object.keys(G);
- const KQ=new Function(...names,src+";return {SRV:SRV,zaloTick:typeof zaloTick_==='function'?zaloTick_:null,noiBo:{choDuyetDs:choDuyetDs_,npChoGuiNhom:npChoGuiNhom_,npDaGuiNhom:npDaGuiNhom_}};")(...names.map(n=>G[n]));
+ const KQ=new Function(...names,src+";return {SRV:SRV,zaloTick:typeof zaloTick_==='function'?zaloTick_:null,noiBo:{choDuyetDs:choDuyetDs_,npChoGuiNhom:npChoGuiNhom_,npDaGuiNhom:npDaGuiNhom_,plChoGuiNhom:plChoGuiNhom_}};")(...names.map(n=>G[n]));
  const SRV=KQ.SRV;
  // hàng đợi: mỗi lệnh chạy tuần tự (thay cho LockService), ghi xong mới trả lời
  let chain=Promise.resolve();
