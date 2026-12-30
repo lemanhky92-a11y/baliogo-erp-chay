@@ -19,6 +19,10 @@ const BAI=[
    finally{console.error=ce}return sai}},
  {ten:'Theo dõi KH: chọn nhà máy nào chỉ hiện dòng nhà máy đó',goc:'30/12 anh Hà: chọn Bawin nhảy qua Bali',
   f:()=>{const sai=[];st.mod='sx';st.tab.sx='tdk';for(const nm of ['Bali','Bawin']){nmApply(nm);render();tkModel().L.forEach(o=>{if(o.nm!==nm)sai.push(`${nm}: ${o.tp} thuộc ${o.nm}`)})}return sai.slice(0,20)}},
+ {ten:'Theo dõi KH: ở Cả hai, mã có ở cả Bali và Bawin ghi rõ nhà máy trên từng dòng',goc:'30/12 anh Hà tưởng mã TP3NGI0121X2 bị lập trùng (một dòng Bali, một dòng Bawin)',
+  f:()=>{const sai=[];st.mod='sx';st.tab.sx='tdk';st.tkq='';nmApply('ALL');render();const c={};tkModel().L.forEach(o=>{(c[o.tp]=c[o.tp]||[]).push(o.nm)});
+   const nm={};document.querySelectorAll('[data-tknm]').forEach(e=>{const tr=e.closest('tr'),m=tr&&/(TP\w+)/.exec(tr.textContent);if(m)(nm[m[1]]=nm[m[1]]||new Set()).add(e.dataset.tknm)});
+   Object.keys(c).filter(k=>c[k].length>1).forEach(k=>{if(!nm[k]||nm[k].size<new Set(c[k]).size)sai.push(`${k}: hiện ${c[k].length} dòng nhưng không ghi nhà máy`)});return sai.slice(0,20)}},
  {ten:'Theo dõi KH: Mã BTP lấy theo bồn của đúng nhà máy',goc:'30/12 TP3NGI1103 bên Bali hiện BTPNGI590LA của bồn Bawin',
   f:()=>{const sai=[],A=SX(),moi={};A.B.forEach(b=>{if(!b.MA_BTP||!b.ngay)return;b.tps.forEach(t=>{const k=b.nm+'|'+t.MA_HANG_TP;if(!moi[k]||b.ngay>moi[k].ngay)moi[k]={btp:b.MA_BTP,ngay:b.ngay}})});
    st.mod='sx';st.tab.sx='tdk';for(const nm of ['Bali','Bawin']){nmApply(nm);render();tkModel().L.forEach(o=>{const m=moi[o.nm+'|'+o.tp];if(m&&o.btp!==m.btp)sai.push(`${nm} ${o.tp}: hiện ${o.btp}, bồn mới nhất của ${nm} là ${m.btp}`)})}return sai.slice(0,20)}},
