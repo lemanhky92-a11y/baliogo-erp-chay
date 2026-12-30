@@ -105,6 +105,11 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
    const nhap=(await pool.query("select p.id_phieu,p.so_phieu,p.ngay::text as ngay,p.kho,p.ma_ct_goc,p.trang_thai,p.nguoi_lap,p.ma_doi_tac,(select json_agg(json_build_object('ma_hang',d.ma_hang,'sl_nhap',d.sl_nhap)) from dong_phieu d where d.id_phieu=p.id_phieu) as dong from phieu p where p.ngay=$1::date and p.loai ilike 'nh%' and coalesce(p.trang_thai,'')<>'Huỷ' and (p.ma_doi_tac=any($2) or p.ma_ct_goc=any($3)) order by p.id_phieu",[ngay,ma,sd])).rows;
    return{ngay,ncc:dt,don,nhap};},
   // CHỈ ĐỌC, mọi bảng nghiệp vụ như admin (anh Kỳ duyệt 18/12), TRỪ bảng bí mật (PIN, khoá, token, chat).
+  // Trợ lý nhắn riêng 1-1 THAY anh Kỳ (LĐ03): tin nằm trong cuộc trò chuyện riêng của anh Kỳ với người nhận, anh Kỳ thấy và trả lời tiếp được. Chỉ gửi, không đọc chat 1-1.
+  async 'bot-rieng'(me,b){if(me.ma!=='BOT')throw new Error('Lệnh này chỉ dành cho khoá Trợ lý.');
+   const ds=nv(),ky=ds.find(x=>x.ma==='LĐ03'),voi=ds.find(x=>x.ma===String(b.voi||''));
+   if(!ky||!voi||voi.ma===ky.ma)throw new Error('Không tìm thấy người nhận.');
+   const p=(await H['mo-dm'](ky,{voi:voi.ma})).id;return H.gui({ma:ky.ma,ten:ky.ten},{phong:p,text:b.text});},
   async 'bot-bang'(me,b){if(me.ma!=='BOT')throw new Error('Lệnh này chỉ dành cho khoá Trợ lý.');
    const bang=String(b.bang||'').toLowerCase();
    if(!bang){const r=await pool.query("select table_name from information_schema.tables where table_schema='public' and table_name not like 'chat\\_%' and table_name not in ('he_thong','tai_khoan','nguoi_dung_pin') order by 1");return{bang:r.rows.map(x=>x.table_name)};}
