@@ -1,0 +1,53 @@
+// Bộ kiểm tự động ERP (anh Kỳ chọn 30/12/2026): mỗi lỗi đã gặp là một bài kiểm, chạy trên bản sao dữ liệu thật
+// trước MỖI lần đẩy lên main. Sai bài nào thì không đẩy.
+// Dùng: node v2/kiem/chay.js "postgres://postgres@localhost:5433/kiem?host=/tmp/pg"
+// (nạp bản sao trước bằng v2/kiem/nap.py). Thêm lỗi mới: thêm một mục vào BAI bên dưới.
+const {spawn}=require('child_process'),path=require('path');
+const DB=process.argv[2];if(!DB){console.error('Thiếu chuỗi kết nối CSDL bản sao');process.exit(2)}
+const PORT=3998,TOKEN='kiem'+Date.now(),URL='http://localhost:'+PORT;
+const pw=(()=>{for(const p of ['playwright','/opt/node-tools/node_modules/playwright'])try{return require(p)}catch(e){}throw new Error('Không có playwright')})();
+const CHROME=['/usr/bin/google-chrome','/opt/pw-browsers/chromium'].find(p=>require('fs').existsSync(p));
+const ngu=ms=>new Promise(r=>setTimeout(r,ms));
+
+// Mỗi bài: tên, lỗi gốc (để nhớ vì sao có bài này), hàm chạy TRONG trang đã đăng nhập (trả mảng chỗ sai, rỗng = đạt)
+const BAI=[
+ {ten:'Mọi màn hình mở được ở Cả hai / Bali / Bawin',goc:'30/11 app sập vì lỗi cú pháp; 23/11 chữ CSS hiện ra trang',
+  f:()=>{const sai=[],ce=console.error;let loi=null;console.error=(...a)=>{loi=a.map(String).join(' ')};
+   try{for(const nm of ['ALL','Bali','Bawin'])for(const m of Object.keys(TABS))for(const [t] of TABS[m]){st.mod=m;st.tab[m]=t;nmApply(nm);loi=null;
+    try{render()}catch(e){loi=e.message}const v=document.getElementById('view');
+    if(loi)sai.push(`${nm} ${m}.${t}: ${loi.slice(0,120)}`);else if(v&&/<\/style>|\{display:|undefined<|NaN</.test(v.innerHTML.slice(0,20000)))sai.push(`${nm} ${m}.${t}: có chữ lạ (CSS/undefined/NaN)`)}}
+   finally{console.error=ce}return sai}},
+ {ten:'Theo dõi KH: chọn nhà máy nào chỉ hiện dòng nhà máy đó',goc:'30/12 anh Hà: chọn Bawin nhảy qua Bali',
+  f:()=>{const sai=[];st.mod='sx';st.tab.sx='tdk';for(const nm of ['Bali','Bawin']){nmApply(nm);render();tkModel().L.forEach(o=>{if(o.nm!==nm)sai.push(`${nm}: ${o.tp} thuộc ${o.nm}`)})}return sai.slice(0,20)}},
+ {ten:'Theo dõi KH: Mã BTP lấy theo bồn của đúng nhà máy',goc:'30/12 TP3NGI1103 bên Bali hiện BTPNGI590LA của bồn Bawin',
+  f:()=>{const sai=[],A=SX(),moi={};A.B.forEach(b=>{if(!b.MA_BTP||!b.ngay)return;b.tps.forEach(t=>{const k=b.nm+'|'+t.MA_HANG_TP;if(!moi[k]||b.ngay>moi[k].ngay)moi[k]={btp:b.MA_BTP,ngay:b.ngay}})});
+   st.mod='sx';st.tab.sx='tdk';for(const nm of ['Bali','Bawin']){nmApply(nm);render();tkModel().L.forEach(o=>{const m=moi[o.nm+'|'+o.tp];if(m&&o.btp!==m.btp)sai.push(`${nm} ${o.tp}: hiện ${o.btp}, bồn mới nhất của ${nm} là ${m.btp}`)})}return sai.slice(0,20)}},
+ {ten:'Theo dõi KH: mã có trong Báo cáo KHSX (Excel) giữ đúng nhóm nhãn của file',goc:'16/12 rồi tái phát 30/12: Balian-A Dương nhảy nhóm khi có phụ lục KD mới',
+  f:()=>{const sai=[],nx={},chuan=x=>String(x||'').replace(/[\s\u200b]+/g,' ').trim();SX().yc.forEach(y=>{if(y.NGUON!=='Excel'||y.TRANG_THAI==='Huỷ'||!chuan(y.KHACH))return;const k=(y.NHA_MAY||'Bali')+'|'+y.MA_HANG_TP;(nx[k]=nx[k]||new Set()).add(chuan(y.KHACH))});
+   st.mod='sx';st.tab.sx='tdk';for(const nm of ['Bali','Bawin']){nmApply(nm);render();tkModel().L.forEach(o=>{const x=nx[o.k];if(x&&!x.has(chuan(o.nhan)))sai.push(`${o.k}: nhóm "${o.nhan}", file ghi "${[...x].join(' / ')}"`)})}return sai.slice(0,20)}},
+ {ten:'Theo dõi KH: Đã SX trừ cả hàng chiết rót trước ngày đơn (từ mốc TK_MOC)',goc:'30/12 AV3 TP3NGI1105 làm 19/12, đơn bán 21/12, vẫn hiện Cần xếp 245',
+  f:()=>{const sai=[],A=SX(),T=tkTay(),au={};A.SL.forEach(s=>{if(!s.chiet)return;const b=A.by[s.MA_LSX];if(!b||s.ngay<TK_MOC)return;const k=b.nm+'|'+s.MA_HANG_TP;au[k]=(au[k]||0)+s.thung});
+   st.mod='sx';st.tab.sx='tdk';nmApply('ALL');render();tkModel().L.forEach(o=>{if(!o.yc||T['TH|'+o.k])return;const a=au[o.k]||0;if(Math.abs(o.sx-a)>0.01)sai.push(`${o.k}: Đã SX ${o.sx}, chiết rót từ ${TK_MOC} là ${a}`)});return sai.slice(0,20)}},
+ {ten:'Duyệt phiếu: người Bawin không về trưởng phòng Bali',goc:'30/12 anh Kiên: phiếu của thủ kho Bawin về anh Kiên duyệt',
+  f:()=>{const sai=[];rows('NHAN_VIEN').forEach(n=>{const ma=String(n.MA_NV);if(!laBawinNV(ma))return;const p=rows('DM_PHONG_BAN').find(x=>x.MA_PB===n.MA_PB)||{};const t=truongCua(ma);
+   if(t&&t!==String(p.TRUONG_BAWIN||''))sai.push(`${ma} (${n.MA_PB}): trưởng = ${t}, không phải TRUONG_BAWIN`)});return sai.slice(0,20)}},
+ {ten:'Đơn nghỉ: trong ngày ≤ 4,5 giờ làm là nửa ngày',goc:'26/12 anh Hà: nghỉ 07:30–11:30 bị trừ 1 ngày phép',
+  f:()=>{const sai=[];[['07:30','11:30',true],['13:00','17:00',true],['07:30','17:00',false],['07:30','13:00',true],['17:00','07:30',false]].forEach(([a,b,k])=>{if(npNua(a,b)!==k)sai.push(`${a}–${b}: npNua=${npNua(a,b)}, đúng là ${k}`)});return sai}},
+];
+
+(async()=>{
+ const srv=spawn('node',['server.js'],{cwd:path.join(__dirname,'..'),env:Object.assign({},process.env,{DATABASE_URL:DB,ADMIN_TOKEN:TOKEN,PORT:String(PORT),ZALO_CN:'0'}),stdio:['ignore','pipe','pipe']});
+ let log='';srv.stdout.on('data',d=>log+=d);srv.stderr.on('data',d=>log+=d);
+ const thoat=c=>{srv.kill();process.exit(c)};process.on('exit',()=>{try{srv.kill()}catch(e){}});['SIGINT','SIGTERM','SIGPIPE'].forEach(g=>process.on(g,()=>thoat(2)));
+ let pin=null;for(let i=0;i<90&&!pin;i++){await ngu(2000);try{const r=await fetch(URL+'/admin/cap-pin',{method:'POST',headers:{authorization:'Bearer '+TOKEN,'content-type':'application/json'},body:JSON.stringify({ma:'LĐ03'})});const j=await r.json();if(j.pin)pin=j.pin}catch(e){}}
+ if(!pin){console.error('Máy chủ không lên:\n'+log.slice(-2000));thoat(2)}
+ const b=await pw.chromium.launch(Object.assign({args:['--no-proxy-server']},CHROME?{executablePath:CHROME}:{}));const p=await b.newPage({viewport:{width:1400,height:900}});
+ const loiTrang=[];await p.goto(URL+'/');await p.waitForTimeout(2000);
+ await p.fill('#lgma','LĐ03');await p.fill('#lgpin',pin);await p.keyboard.press('Enter');
+ await p.waitForFunction(()=>typeof ME!=='undefined'&&ME&&M,null,{timeout:120000});p.on('pageerror',e=>loiTrang.push(e.message));
+ let hong=0;
+ for(const t of BAI){let sai;try{sai=await p.evaluate(`(${t.f})()`)}catch(e){sai=['Lỗi khi chạy bài: '+e.message.slice(0,200)]}
+  if(sai.length){hong++;console.log(`✗ ${t.ten}\n   (vì: ${t.goc})\n   - `+sai.join('\n   - '))}else console.log('✓ '+t.ten)}
+ if(loiTrang.length){hong++;console.log('✗ Lỗi trang trong lúc kiểm:\n   - '+[...new Set(loiTrang)].slice(0,10).join('\n   - '))}
+ await b.close();console.log(hong?`\nKHÔNG ĐẠT: ${hong} bài sai. Không đẩy lên main.`:`\nĐẠT ${BAI.length}/${BAI.length} bài.`);thoat(hong?1:0)
+})().catch(e=>{console.error(e);process.exit(2)});
