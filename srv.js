@@ -250,6 +250,7 @@ function nangCap_(){
   try{ sxLanGoc_(); }catch(e){} // 24/12: ghi lịch sử KHSX 14 (sx_srv.js)
   try{ sxSua12B044_(); }catch(e){} // 26/12: sửa một lần bồn 12B044 (sx_srv.js, anh Kỳ duyệt)
   try{ npSuaNuaNgay_(); }catch(e){}
+  try{ sxYcNmPl_(); }catch(e){} // 30/12: yêu cầu SX của phụ lục Bawin từng ghi nhầm Bali, dựng lại đúng nhà máy
   try{ npBawinChuyen_(); }catch(e){} // 28/12: đơn Bawin kẹt ở bước trưởng BP (trưởng phòng là người Bali) chuyển sang HCNS theo quy trình mới // 26/12: 22 đơn nghỉ nửa ngày đã duyệt bị tính 1 ngày (anh Kỳ duyệt sửa về 0,5)
   var cc = ss.getSheetByName('CO_CAU_LUONG');
   if(cc && cc.getLastRow() > 1){
@@ -2755,6 +2756,8 @@ function sxYcTuDon_(so){
     read_('DM_HANG', tz).v.forEach(function(r){ hang[String(r[0])] = r; });
     var dmh = read_('DM_HANG', tz).h; read_('DM_DOI_TAC', tz).v.forEach(function(r){ dt[String(r[0])] = r[1]; });
     var ten = function(m){ return dt[m] || m; }, add = [], n = 0, k = {};
+    // 30/12: nhà máy lấy theo ô "Nhà máy sản xuất" của phụ lục (PL_JSON.nm: NM2 = Bawin), không có thì Bali như trước
+    var iPj = D.indexOf('PL_JSON'), nmDon = {}; if(iPj >= 0) db.v.forEach(function(r){ var j = String(r[iPj] || ''); if(!j) return; try{ if(JSON.parse(j).nm === 'NM2') nmDon[String(r[D.indexOf('SO_DON')])] = 'Bawin'; }catch(e){} });
     db.v.forEach(function(r){
       var s = String(r[D.indexOf('SO_DON')]); if(so != null && s !== String(so)) return;
       var tt = String(r[D.indexOf('TRANG_THAI')]); if(DB_DONG.indexOf(tt) >= 0) return;
@@ -2763,7 +2766,7 @@ function sxYcTuDon_(so){
       var ma = String(r[D.indexOf('MA_HANG')]), hg = hang[ma]; if(!hg || String(hg[dmh.indexOf('KHO_MAC_DINH')]) !== 'TP') return;
       var can = Number(r[D.indexOf('SL')]) || 0; if(!(can > 0)) return;
       var qc = Number(hg[dmh.indexOf('QUY_CACH')]) || 1; k[s] = (k[s] || 0) + 1;
-      add.push(rowOut_(h, {ID:'KD-' + s + '-' + ('0' + k[s]).slice(-2), NHA_MAY:'Bali', NGAY:String(r[D.indexOf('NGAY')]).slice(0, 10), SO_YC:s, KHACH:ten(String(r[D.indexOf('MA_KH')])), MA_HANG_TP:ma, SL_THUNG:Math.round(can / qc * 10) / 10, SL_CAN:can, NGAY_GIAO:String(r[D.indexOf('NGAY_GIAO_HEN')] || '').slice(0, 10), TRANG_THAI:'Đang chạy', GHI_CHU:(iPl >= 0 && String(r[iPl]) ? 'Từ phụ lục PL' + r[iPl] + ' · ' : 'Từ đơn bán ') + s, NGUON:'Kinh doanh'}, null)); n++;
+      add.push(rowOut_(h, {ID:'KD-' + s + '-' + ('0' + k[s]).slice(-2), NHA_MAY:nmDon[s] || 'Bali', NGAY:String(r[D.indexOf('NGAY')]).slice(0, 10), SO_YC:s, KHACH:ten(String(r[D.indexOf('MA_KH')])), MA_HANG_TP:ma, SL_THUNG:Math.round(can / qc * 10) / 10, SL_CAN:can, NGAY_GIAO:String(r[D.indexOf('NGAY_GIAO_HEN')] || '').slice(0, 10), TRANG_THAI:'Đang chạy', GHI_CHU:(iPl >= 0 && String(r[iPl]) ? 'Từ phụ lục PL' + r[iPl] + ' · ' : 'Từ đơn bán ') + s, NGUON:'Kinh doanh'}, null)); n++;
     });
     sxGhi_(Y, keep.concat(add)); bust_();
     return n;

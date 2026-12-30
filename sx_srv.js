@@ -28,6 +28,15 @@ if(SCHEMA < 51) SCHEMA = 51; // 26/12/2026: chạy npSuaNuaNgay_ (srv.js) một 
 // 26/12/2026 anh Kỳ duyệt: sửa một lần dòng bồn 12B044 (đã khoá): TP3NGI1103 túi 200ml không đóng thùng (quy cách 1), 4.950 túi, 0,2 lít/túi; ghi lần điều chỉnh KHSX 08 + nhật ký
 if(SCHEMA < 52) SCHEMA = 52;
 if(SCHEMA < 53) SCHEMA = 53; // 28/12/2026: cột TRUONG_BAWIN (DM_PHONG_BAN) + chạy npBawinChuyen_ (srv.js) một lần
+if(SCHEMA < 54) SCHEMA = 54; // 30/12/2026: chạy sxYcNmPl_ một lần
+// 30/12/2026: phụ lục chọn nhà máy Bawin (PL_JSON.nm = NM2) mà yêu cầu SX đang ghi Bali (sxYcTuDon_ từng gán cứng Bali): dựng lại các đơn đó. Chạy lại vô hại.
+function sxYcNmPl_(){ var db = read_('DON_BAN', tz_()), D = db.h, iPj = D.indexOf('PL_JSON'), iS = D.indexOf('SO_DON'), bw = {}; if(iPj < 0) return;
+  db.v.forEach(function(r){ var j = String(r[iPj] || ''); if(!j) return; try{ if(JSON.parse(j).nm === 'NM2') bw[String(r[iS])] = 1; }catch(e){} });
+  var Y = sxDoc_('SX_YEU_CAU'), h = Y.h, sai = {};
+  Y.v.forEach(function(x){ if(String(x[h.indexOf('NGUON')]) === 'Kinh doanh' && bw[String(x[h.indexOf('SO_YC')])] && String(x[h.indexOf('NHA_MAY')]) !== 'Bawin') sai[String(x[h.indexOf('SO_YC')])] = 1; });
+  Object.keys(sai).forEach(function(so){ sxYcTuDon_(so);
+    try{ nkGhi_([{nguoi:'Trợ lý ERP', tk:'he-thong', vt:'Hệ thống', hd:'Sửa', ph:'sx', bang:'Tiến độ đơn hàng', dt:so, mt:'Yêu cầu SX của phụ lục Bawin ' + so + ' ghi nhầm nhà máy Bali, chuyển về Bawin'}]); }catch(e){} });
+}
 function sxSua12B044_(){ var T = sxDoc_('LSX_TP'), h = T.h, c = function(k){ return h.indexOf(k); }, r = null;
   T.v.forEach(function(x){ if(String(x[c('ID')]) === 'BL26-12B044:2' && String(x[c('MA_HANG_TP')]) === 'TP3NGI1103' && Number(x[c('CAN_THUNG')]) === 2 && Number(x[c('SL_THUNG_KH')]) === 4950) r = x; });
   if(!r) return;

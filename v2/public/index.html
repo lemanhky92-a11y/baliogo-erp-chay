@@ -3604,12 +3604,13 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
 TABS.mua=TABS.mua.filter(t=>t[0]!=='nc');TABS.mua.splice(Math.max(1,TABS.mua.findIndex(t=>t[0]==='giao')+1),0,['nc','Nhu cầu & đề xuất mua']);
 function nccChinh(ma){const r=rows('DM_HANG_MUA').find(x=>x.MA_HANG===ma);if(r&&r.MA_NCC_CHINH)return {ncc:r.MA_NCC_CHINH,gia:+r.DON_GIA_HT||0};
  const d=MU().L.filter(d=>d.L.some(l=>l.ma===ma)).sort((a,b)=>String(b.ngay).localeCompare(String(a.ngay)))[0];if(!d)return {ncc:'',gia:0};const l=d.L.find(l=>l.ma===ma);return {ncc:d.ncc,gia:l.gia||0}}
-function MRP(){const tp={},thieuDM=[];
- banList().forEach(o=>{if(['Huỷ','Đã giao','Trả hàng'].includes(o.tt))return;o.lines.forEach(l=>{const con=Math.max(0,l.sl-(l.xuat||0));if(con>0)tp[l.ma]=(tp[l.ma]||0)+con})});
+// 30/12: đang xem một nhà máy thì bỏ đơn bán đã biết thuộc nhà máy kia (đơn chưa rõ nhà máy vẫn tính) và chỉ trừ PO đang về của nhà máy đó, khớp với tồn theo nhà máy
+function MRP(){const tp={},thieuDM=[],nmX=st.nm&&st.nm!=='ALL'?st.nm:'';
+ banList().forEach(o=>{if(['Huỷ','Đã giao','Trả hàng'].includes(o.tt))return;if(nmX){const k=kdNm(o);if(k&&k!==nmX)return}o.lines.forEach(l=>{const con=Math.max(0,l.sl-(l.xuat||0));if(con>0)tp[l.ma]=(tp[l.ma]||0)+con})});
  rows('KE_HOACH_SX').forEach(k=>{if(['Nháp','Đã duyệt','Đang chạy'].includes(k.TRANG_THAI)&&k.MA_HANG_TP)tp[k.MA_HANG_TP]=(tp[k.MA_HANG_TP]||0)+(+k.SL_KE_HOACH||0)});
  const sx={};Object.entries(tp).forEach(([m,n])=>{const ton=Math.max(0,(M.byMa[m]||{}).ton||0),c=n-ton;if(c>0)sx[m]=c});
  const can={},nguon={};Object.entries(sx).forEach(([m,n])=>{const dm=dinhMucCua(m,NOW);if(!dm){thieuDM.push({ma:m,n});return}dm.forEach(r=>{const q=(+r.SL_TREN_1_DVT||0)*n*(1+(+r.TY_LE_HAO_HUT||0)/100);can[r.MA_HANG_NVL]=(can[r.MA_HANG_NVL]||0)+q;(nguon[r.MA_HANG_NVL]=nguon[r.MA_HANG_NVL]||[]).push(m)})});
- const ve={};MU().L.forEach(d=>{if(d.tt==='Huỷ')return;d.L.forEach(l=>{if(l.con>0)ve[l.ma]=(ve[l.ma]||0)+l.con})});
+ const ve={};MU().L.forEach(d=>{if(d.tt==='Huỷ'||(nmX&&(d.nm==='NM2'?'Bawin':'Bali')!==nmX))return;d.L.forEach(l=>{if(l.con>0)ve[l.ma]=(ve[l.ma]||0)+l.con})});
  const ma=new Set(Object.keys(can));M.items.forEach(i=>{if(+i.min>0&&i.ton<+i.min&&i.raw&&String(i.raw.LOAI_HANG||'')!=='Thành phẩm')ma.add(i.ma)});
  const L=[...ma].map(m=>{const it=M.byMa[m]||{},ton=Math.max(0,it.ton||0),min=+it.min||0,c=can[m]||0,v=ve[m]||0,de=Math.max(0,Math.ceil(c+min-ton-v));const n=nccChinh(m);
   return {ma:m,ten:it.ten||m,dvt:it.dvt||'',can:c,min,ton,ve:v,de,ncc:n.ncc,gia:n.gia,tu:nguon[m]||[],lydo:c>0?'Theo đơn bán':'Dưới tồn tối thiểu'}}).filter(x=>x.de>0).sort((a,b)=>String(a.ncc).localeCompare(String(b.ncc))||b.de-a.de);
@@ -6487,9 +6488,11 @@ document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||(t.da
 {const i=TABS.kho.findIndex(t=>t[0]==='canh');TABS.kho.splice(i<0?TABS.kho.length:i,0,['vtl','Vật tư theo lệnh SX'])}
 if(typeof TI_LOAI!=='undefined')TI_LOAI.bc.push('kho.vtl','mua.vtl');
 if(!TABS.mua.some(t=>t[0]==='vtl')){const i=TABS.mua.findIndex(t=>t[0]==='pnm');TABS.mua.splice(i<0?TABS.mua.length:i,0,['vtl','Vật tư theo lệnh SX'])}
+// 30/12: tồn của bồn lấy theo nhà máy của bồn (BL=Bali, BW=Bawin), kể cả khi đang xem Cả hai
+function vtlTonNm(it,nm){const o=(it.s||{})[nm];return o?o.dk+o.n-o.x:0}
 function vtlTinh(){const A=SX(),out=[];
  A.B.forEach(b=>{if(!b.mo||(nmChon()&&b.nm!==nmChon()))return;const g={};
-  const them=(ma,ten,loai,dvt,yc)=>{const it=M.byMa[ma]||{};if(st.kho!=='ALL'&&it.kho&&it.kho!==st.kho)return;const o=g[ma]=g[ma]||{ma,ten:ten||it.ten||ma,loai,dvt:dvt||it.dvt||'',yc:0,xuat:b.xuat[ma]||0,ton:Math.max(0,it.ton||0),kho:it.kho||''};o.yc+=yc};
+  const them=(ma,ten,loai,dvt,yc)=>{const it=M.byMa[ma]||{};if(st.kho!=='ALL'&&it.kho&&it.kho!==st.kho)return;const o=g[ma]=g[ma]||{ma,ten:ten||it.ten||ma,loai,dvt:dvt||it.dvt||'',yc:0,xuat:b.xuat[ma]||0,ton:Math.max(0,vtlTonNm(it,b.nm)),kho:it.kho||''};o.yc+=yc};
   sxPha(b).forEach(p=>them(p.ma,p.ten,'Hoá chất','kg',p.yc));
   sxBaoBi(b).forEach(p=>them(p.ma,p.ten,p.loai||'Bao bì',p.dvt,p.yc));
   const L=Object.values(g).map(o=>Object.assign(o,{con:Math.max(0,o.yc-o.xuat)}));L.forEach(o=>{o.thieu=Math.max(0,o.con-o.ton)});
@@ -7409,16 +7412,17 @@ function vHnm(){const ky=NOW.slice(0,7),A=SX(),N=NS(),U=MU(),gia=typeof giaXem==
 
 // ===== XUẤT MỘT PHẦN (15/12/2026): bồn thiếu ít vật tư vẫn xuất trước phần có sẵn, thấy ngay phần thiếu và ngày hàng về =====
 let _vtlE=null,_vtlEk=null;
+// 30/12: PO đang về tách theo nhà máy (NM2=Bawin, còn lại Bali), khoá nhaMay|mã
 function vtlEta(){const k=((DB.t.DON_MUA||{}).v||[]).length+':'+((DB.t.DON_MUA_GIAO||{}).v||[]).length;if(_vtlE&&_vtlEk===k)return _vtlE;_vtlEk=k;const m={};
- MU().L.forEach(d=>{if(d.tt==='Huỷ'||d.tt==='Đã nhập kho đủ')return;d.L.forEach(l=>{if(!(l.con>0))return;const o=m[l.ma]=m[l.ma]||{so:d.so,giao:d.giao||'',con:0};o.con+=l.con;if(d.giao&&(!o.giao||d.giao<o.giao)){o.giao=d.giao;o.so=d.so}})});return _vtlE=m}
-function vtlEtaTxt(ma){const o=vtlEta()[ma];if(!o)return ' · chưa có PO mở';return o.giao?` · hàng về ${dmy(o.giao)} (${o.so})`:` · PO ${o.so} chưa có ngày hẹn`}
+ MU().L.forEach(d=>{if(d.tt==='Huỷ'||d.tt==='Đã nhập kho đủ')return;d.L.forEach(l=>{if(!(l.con>0))return;const kk=(d.nm==='NM2'?'Bawin':'Bali')+'|'+l.ma,o=m[kk]=m[kk]||{so:d.so,giao:d.giao||'',con:0};o.con+=l.con;if(d.giao&&(!o.giao||d.giao<o.giao)){o.giao=d.giao;o.so=d.so}})});return _vtlE=m}
+function vtlEtaTxt(ma,nm){const o=vtlEta()[(nm||'Bali')+'|'+ma];if(!o)return ' · chưa có PO mở';return o.giao?` · hàng về ${dmy(o.giao)} (${o.so})`:` · PO ${o.so} chưa có ngày hẹn`}
 function vtlSub(x){const san=x.can.filter(o=>Math.min(o.con,o.ton)>0.5),th=x.can.filter(o=>o.thieu>0.5),dax=x.L.some(o=>o.xuat>0.5);
  const it=th.length&&th.every(o=>o.yc>0&&o.thieu/o.yc<=0.05);
  let h=`${x.can.length} vật tư còn phải xuất`;
  if(dax&&x.can.length)h+=` <span class="pill warn">Xuất một phần</span>`;
  if(th.length){h+=` · <b style="color:var(--bad)">${th.length} thiếu tồn</b>`;if(san.length)h+=` · xuất ngay được ${san.length}/${x.can.length} vật tư`;
   if(it)h+=` <span class="pill ok">Thiếu ít, nên xuất trước để sản xuất chạy</span>`;
-  h+=`<div class="meta" style="margin-top:3px">Thiếu: ${th.slice(0,3).map(o=>`${esc(o.ten)} ${sxF(o.thieu)} ${esc(o.dvt)}${vtlEtaTxt(o.ma)}`).join('; ')}${th.length>3?` và ${th.length-3} vật tư khác`:''}</div>`}
+  h+=`<div class="meta" style="margin-top:3px">Thiếu: ${th.slice(0,3).map(o=>`${esc(o.ten)} ${sxF(o.thieu)} ${esc(o.dvt)}${vtlEtaTxt(o.ma,x.b.nm)}`).join('; ')}${th.length>3?` và ${th.length-3} vật tư khác`:''}</div>`}
  return h}
 function vtlAct(x){if(!x.can.length||typeof sxKhoOk!=='function'||!sxKhoOk())return '';const g={};x.can.forEach(o=>{const q=Math.min(o.con,o.ton);if(q>0.5&&o.kho)(g[o.kho]=g[o.kho]||[]).push(o)});
  const ks=Object.keys(g);if(!ks.length)return '';

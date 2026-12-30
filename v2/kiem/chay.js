@@ -28,6 +28,18 @@ const BAI=[
  {ten:'Theo dõi KH: Đã SX trừ cả hàng chiết rót trước ngày đơn (từ mốc TK_MOC)',goc:'30/12 AV3 TP3NGI1105 làm 19/12, đơn bán 21/12, vẫn hiện Cần xếp 245',
   f:()=>{const sai=[],A=SX(),T=tkTay(),au={};A.SL.forEach(s=>{if(!s.chiet)return;const b=A.by[s.MA_LSX];if(!b||s.ngay<TK_MOC)return;const k=b.nm+'|'+s.MA_HANG_TP;au[k]=(au[k]||0)+s.thung});
    st.mod='sx';st.tab.sx='tdk';nmApply('ALL');render();tkModel().L.forEach(o=>{if(!o.yc||T['TH|'+o.k])return;const a=au[o.k]||0;if(Math.abs(o.sx-a)>0.01)sai.push(`${o.k}: Đã SX ${o.sx}, chiết rót từ ${TK_MOC} là ${a}`)});return sai.slice(0,20)}},
+ {ten:'Vật tư theo lệnh SX: tồn và PO đang về lấy theo nhà máy của bồn',goc:'30/12 rà nhà máy: ở Cả hai, bồn Bali tính cả tồn và PO của Bawin',
+  f:()=>{const sai=[],tonNm=(it,nm)=>{const o=(it.s||{})[nm];return o?o.dk+o.n-o.x:0};nmApply('ALL');st.mod='kho';render();
+   vtlTinh().forEach(x=>x.L.forEach(o=>{const it=M.byMa[o.ma]||{},d=Math.max(0,tonNm(it,x.b.nm));if(Math.abs(o.ton-d)>0.01)sai.push(`${x.b.MA_LSX} ${o.ma}: tồn ${o.ton}, tồn ${x.b.nm} là ${d}`)}));
+   const po={};MU().L.forEach(d=>{if(d.tt==='Huỷ'||d.tt==='Đã nhập kho đủ')return;d.L.forEach(l=>{if(l.con>0)(po[l.ma]=po[l.ma]||new Set()).add((d.nm==='NM2'?'Bawin':'Bali')+'|'+d.so)})});
+   vtlTinh().forEach(x=>x.L.forEach(o=>{const t=vtlEtaTxt(o.ma,x.b.nm),m=/chưa có PO mở/.test(t)?null:/\(([^)]+)\)|PO (\S+)/.exec(t);if(m){const so=m[1]||m[2];if(po[o.ma]&&!po[o.ma].has(x.b.nm+'|'+so))sai.push(`${x.b.MA_LSX} ${o.ma}: hàng về theo PO ${so} của nhà máy khác`)}}));
+   return [...new Set(sai)].slice(0,20)}},
+ {ten:'Nhu cầu & đề xuất mua: PO đang về chỉ tính của nhà máy đang xem',goc:'30/12 rà nhà máy: xem Bali mà trừ cả PO đang về của Bawin',
+  f:()=>{const sai=[];for(const nm of ['Bali','Bawin']){nmApply(nm);st.mod='mua';render();const ve={};MU().L.forEach(d=>{if(d.tt==='Huỷ'||(d.nm==='NM2'?'Bawin':'Bali')!==nm)return;d.L.forEach(l=>{if(l.con>0)ve[l.ma]=(ve[l.ma]||0)+l.con})});
+   MRP().L.forEach(x=>{if(Math.abs(x.ve-(ve[x.ma]||0))>0.01)sai.push(`${nm} ${x.ma}: đang về ${x.ve}, PO của ${nm} là ${ve[x.ma]||0}`)})}return sai.slice(0,20)}},
+ {ten:'Yêu cầu SX từ phụ lục ghi đúng nhà máy của phụ lục',goc:'30/12 rà nhà máy: phụ lục chọn Bawin (DB-2611-124) mà yêu cầu SX ghi Bali',
+  f:()=>{const sai=[],bw={};rows('DON_BAN').forEach(r=>{try{if(r.PL_JSON&&JSON.parse(r.PL_JSON).nm==='NM2')bw[r.SO_DON]=1}catch(e){}});
+   rows('SX_YEU_CAU').forEach(y=>{if(y.NGUON==='Kinh doanh'&&bw[y.SO_YC]&&y.NHA_MAY!=='Bawin')sai.push(`${y.ID}: ${y.SO_YC} phụ lục Bawin, yêu cầu ghi ${y.NHA_MAY}`)});return sai.slice(0,20)}},
  {ten:'Duyệt phiếu: người Bawin không về trưởng phòng Bali',goc:'30/12 anh Kiên: phiếu của thủ kho Bawin về anh Kiên duyệt',
   f:()=>{const sai=[];rows('NHAN_VIEN').forEach(n=>{const ma=String(n.MA_NV);if(!laBawinNV(ma))return;const p=rows('DM_PHONG_BAN').find(x=>x.MA_PB===n.MA_PB)||{};const t=truongCua(ma);
    if(t&&t!==String(p.TRUONG_BAWIN||''))sai.push(`${ma} (${n.MA_PB}): trưởng = ${t}, không phải TRUONG_BAWIN`)});return sai.slice(0,20)}},
