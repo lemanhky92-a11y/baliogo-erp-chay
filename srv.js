@@ -4003,7 +4003,7 @@ SCHEMA = 41;
   if(p && p.loainv === 'XUAT_BAN' && !String(p.ct || '').trim() && String(p.ghichu || '').indexOf('[Không theo phụ lục]') !== 0)
     throw new Error('Phiếu xuất bán phải ghi số phụ lục. Chọn phụ lục trong danh sách hoặc gõ số phụ lục (vd PL09). Hàng mẫu, hàng tặng: tích ô "Xuất không theo phụ lục" và ghi lý do. Nếu không thấy ô này, bấm Ctrl+F5 để tải lại trang.');
   var ps = (p && p.loainv === 'XUAT_BAN') ? psTinh_(p) : [];
-  if(ps.length && !String(p.psly || '').trim()) throw new Error('Phiếu có hàng xuất vượt phụ lục (' + ps.map(function(x){ return x.ma + ' +' + x.sl + (x.ct ? ' (' + x.ct + ')' : ''); }).join(', ') + '). Ghi lý do phát sinh (vd đủ tải xe cont) rồi lưu lại.');
+  if(ps.length){ var thieu_ = psThieuDuyet_(ps); if(thieu_.length) throw new Error('Phiếu có hàng xuất vượt phụ lục chưa được Kinh doanh duyệt: ' + thieu_.join(', ') + '. Bấm "Xin Kinh doanh duyệt xuất thêm", chờ Kinh doanh duyệt rồi mới lưu phiếu.'); }
   var r = f(p);
   if(ps.length){ try{ psGhi_(p, ps, r); }catch(e){ r.psLoi = String(e.message || e); } }
   return r;
@@ -4042,24 +4042,81 @@ function psGhi_(p, ps, r){
   try{
     var S = daSheet_('PS_XUAT'), h = S.h, ct = String(p.ct).trim();
     ps.forEach(function(x, i){
+      var k = psXinDuyet_(S, x); if(k > 0){ var cur = S.v[k].slice(); cur[h.indexOf('SO_PHIEU')] = r.so || ''; cur[h.indexOf('NGAY')] = String(p.ngay || '').slice(0, 10); S.v[k] = cur; S.sh.getRange(k + 1, 1, 1, h.length).setValues([cur]); return; } // 30/12: dòng đã được KD duyệt trước thì gắn số phiếu, không ghi dòng mới
       var o = {ID:'PS-' + String(r.so || '').replace(/\W/g, '') + '-' + (i + 1) + '-' + Utilities.getUuid().slice(0, 4), SO_DON:String(x.ct || ct).trim(), MA_HANG:x.ma, SL_PS:x.sl, LY_DO:String(p.psly).trim(), SO_PHIEU:r.so || '', NGAY:String(p.ngay || '').slice(0, 10), NGUOI_TAO:me.ten || me.email || '', TRANG_THAI:'Chờ Kinh doanh xác nhận', DON_GIA:'', NGUOI_XN:'', NGAY_XN:'', GHI_CHU_KD:''};
       S.sh.appendRow(rowOut_(h, o, null));
     });
     bust_();
   } finally { lock.releaseLock(); }
 }
-SRV.psXacNhan = function(id, donGia, ghiChu, tuChoi){
+SRV.psXacNhan = function(id, donGia, ghiChu, tuChoi, khongChoXuat){
   var me = can_('DON_BAN', 'Sửa'), tz = tz_(), lock = lock_();
   try{
     var S = daSheet_('PS_XUAT'), h = S.h, i = -1; S.v.forEach(function(r, k){ if(String(r[0]) === String(id)) i = k; });
     if(i < 0) throw new Error('Không thấy dòng phát sinh ' + id + '.');
-    var g = Number(donGia); if(!tuChoi && !(g > 0)) throw new Error('Nhập đơn giá của hàng phát sinh (lớn hơn 0).');
-    var cur = S.v[i].slice(); cur[h.indexOf('TRANG_THAI')] = tuChoi ? 'Kinh doanh ghi nhận không tính tiền' : 'Đã xác nhận giá'; cur[h.indexOf('DON_GIA')] = tuChoi ? 0 : g;
+    var xin = /^XIN-/.test(String(id));
+    if(xin){ // 30/12: Kho xin xuất thêm → chỉ Kinh doanh (hoặc quản trị) duyệt, người xin không tự duyệt
+      if(String(S.v[i][h.indexOf('TRANG_THAI')]) !== PS_CHO_XIN_) throw new Error('Yêu cầu này đã được xử lý.');
+      if(!me.admin && !psLaKD_(me)) throw new Error('Chỉ Kinh doanh duyệt hàng xuất thêm ngoài phụ lục.');
+      if(!me.admin && me.manv && String(id).split('-')[2] === String(me.manv)) throw new Error('Người xin không tự duyệt yêu cầu của mình.');
+    }
+    var g = Number(donGia); if(!tuChoi && !khongChoXuat && !(g > 0)) throw new Error('Nhập đơn giá của hàng phát sinh (lớn hơn 0).');
+    var cur = S.v[i].slice(); cur[h.indexOf('TRANG_THAI')] = (xin && khongChoXuat) ? PS_KHONG_XUAT_ : tuChoi ? 'Kinh doanh ghi nhận không tính tiền' : 'Đã xác nhận giá'; cur[h.indexOf('DON_GIA')] = (tuChoi || khongChoXuat) ? 0 : g;
     cur[h.indexOf('NGUOI_XN')] = me.ten || me.email || ''; cur[h.indexOf('NGAY_XN')] = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm'); cur[h.indexOf('GHI_CHU_KD')] = String(ghiChu || '');
     S.sh.getRange(i + 1, 1, 1, h.length).setValues([cur]); bust_();
     return {ok:true, t:{PS_XUAT: read_('PS_XUAT', tz)}};
   } finally { lock.releaseLock(); }
 };
+// ================= 30/12/2026 (anh Kỳ chốt): KINH DOANH DUYỆT TRƯỚC, KHO MỚI XUẤT VƯỢT PHỤ LỤC =================
+// Kho xin (SRV.psXin) → dòng PS_XUAT ID "XIN-<nhà máy>-<mã NV>-<lô>-<n>", chưa có SO_PHIEU, trạng thái PS_CHO_XIN_.
+// Kinh doanh duyệt giá / không tính tiền / không cho xuất (SRV.psXacNhan). savePhieu chỉ lưu khi mọi phần vượt đã được duyệt đủ số lượng.
+var PS_CHO_XIN_ = 'Chờ Kinh doanh duyệt xuất', PS_KHONG_XUAT_ = 'Kinh doanh không duyệt xuất';
+function psLaKD_(me){ var nd = read_('NGUOI_DUNG', tz_()), iM = nd.h.indexOf('MA_NV'), iP = nd.h.indexOf('PHONG');
+  return nd.v.some(function(r){ return me.manv && String(r[iM]) === String(me.manv) && String(r[iP]) === 'KINH_DOANH'; }); }
+function psXinDuyet_(S, x){ // dòng đã duyệt, chưa gắn phiếu, cùng đơn + mã, đủ số lượng; trả chỉ số dòng hoặc -1
+  var h = S.h, k = -1; S.v.forEach(function(r, j){ if(j === 0 || k >= 0) return;
+    if(/^XIN-/.test(String(r[0])) && !String(r[h.indexOf('SO_PHIEU')]) && String(r[h.indexOf('SO_DON')]).toUpperCase() === String(x.ct).toUpperCase() && String(r[h.indexOf('MA_HANG')]) === String(x.ma)
+      && /^(Đã xác nhận giá|Kinh doanh ghi nhận không tính tiền)$/.test(String(r[h.indexOf('TRANG_THAI')])) && Number(r[h.indexOf('SL_PS')]) >= x.sl - 1e-9) k = j; });
+  return k; }
+function psThieuDuyet_(ps){ var S = daSheet_('PS_XUAT'); return ps.filter(function(x){ return psXinDuyet_(S, x) < 0; }).map(function(x){ return x.ma + ' +' + x.sl + ' (' + x.ct + ')'; }); }
+SRV.psXin = function(p){
+  var me = meNow_(); if(!(me.admin || me.vaitro === 'Thủ kho')) throw new Error('Chỉ Thủ kho xin xuất thêm ngoài phụ lục.');
+  if(!p || p.loainv !== 'XUAT_BAN') throw new Error('Chỉ phiếu xuất bán mới xin xuất thêm.');
+  if(!String(p.psly || '').trim()) throw new Error('Ghi lý do xuất thêm (vd đủ tải xe cont) rồi gửi lại.');
+  var ps = psTinh_(p); if(!ps.length) throw new Error('Phiếu không vượt phụ lục, lưu phiếu bình thường.');
+  var tz = tz_(), lock = lock_();
+  try{
+    var S = daSheet_('PS_XUAT'), h = S.h, lo = Utilities.getUuid().slice(0, 6), nm = me.nm || p.nm || 'Bali', n = 0;
+    ps.forEach(function(x){
+      if(psXinDuyet_(S, x) > 0) return; // đã duyệt đủ thì thôi
+      var k = -1; S.v.forEach(function(r, j){ if(j > 0 && /^XIN-/.test(String(r[0])) && !String(r[h.indexOf('SO_PHIEU')]) && String(r[h.indexOf('TRANG_THAI')]) === PS_CHO_XIN_ && String(r[h.indexOf('SO_DON')]).toUpperCase() === x.ct && String(r[h.indexOf('MA_HANG')]) === String(x.ma)) k = j; });
+      if(k > 0){ var cur = S.v[k].slice(); cur[h.indexOf('SL_PS')] = x.sl; cur[h.indexOf('LY_DO')] = String(p.psly).trim(); S.sh.getRange(k + 1, 1, 1, h.length).setValues([cur]); return; } // đang chờ thì cập nhật số lượng
+      n++; S.sh.appendRow(rowOut_(h, {ID:['XIN', nm, me.manv || 'x', lo, n].join('-'), SO_DON:x.ct, MA_HANG:x.ma, SL_PS:x.sl, LY_DO:String(p.psly).trim(), SO_PHIEU:'', NGAY:String(p.ngay || '').slice(0, 10), NGUOI_TAO:me.ten || '', TRANG_THAI:PS_CHO_XIN_, DON_GIA:'', NGUOI_XN:'', NGAY_XN:'', GHI_CHU_KD:''}, null));
+    });
+    bust_();
+    try{ nkGhi_([{hd:'Gửi', ph:'kho', bang:'Hàng phát sinh', dt:ps.map(function(x){ return x.ct; }).join(','), mt:'Xin Kinh doanh duyệt xuất thêm ngoài phụ lục'}]); }catch(e){}
+    return {ok:true, t:{PS_XUAT:read_('PS_XUAT', tz)}};
+  } finally { lock.releaseLock(); }
+};
+SRV.psTai = function(){ meNow_(); return {ok:true, t:{PS_XUAT:read_('PS_XUAT', tz_())}}; };
+// Máy chủ Node (v2/duyet-bao.js) gửi tin vào nhóm Quản lý của nhà máy: Kho vừa xin (tag Kinh doanh) và Kinh doanh vừa duyệt xong (báo Kho). Mỗi khoá 1 lần.
+function psChoGuiNhom_(){
+  var tz = tz_(), S = read_('PS_XUAT', tz), h = S.h, I = function(c){ return h.indexOf(c); }, lo = {}, ds = [];
+  var dt = {}, kh = {}; read_('DM_DOI_TAC', tz).v.forEach(function(r){ dt[String(r[0])] = r[1]; });
+  var db = read_('DON_BAN', tz); db.v.forEach(function(r){ kh[String(r[db.h.indexOf('SO_DON')]).toUpperCase()] = dt[String(r[db.h.indexOf('MA_KH')])] || String(r[db.h.indexOf('MA_KH')]); });
+  var nd = read_('NGUOI_DUNG', tz), nv = read_('NHAN_VIEN', tz), nghi = {}; nv.v.forEach(function(r){ if(/nghỉ|thôi/i.test(String(r[nv.h.indexOf('TRANG_THAI')]))) nghi[String(r[0])] = 1; });
+  var kd = function(nm){ return nd.v.filter(function(r){ var m = String(r[nd.h.indexOf('NHA_MAY')] || ''); return String(r[nd.h.indexOf('PHONG')]) === 'KINH_DOANH' && !nghi[String(r[nd.h.indexOf('MA_NV')])] && (!m || m === nm); }).map(function(r){ return '@' + r[nd.h.indexOf('HO_TEN')]; }); };
+  S.v.forEach(function(r){ var id = String(r[0]); if(!/^XIN-/.test(id)) return; var p = id.split('-'), k = p.slice(0, 4).join('-'), tt = String(r[I('TRANG_THAI')]);
+    var o = lo[k] = lo[k] || {nm:p[1] === 'Bawin' ? 'Bawin' : 'Bali', cho:[], xong:[], ng:String(r[I('NGUOI_TAO')]), ly:String(r[I('LY_DO')]), xn:''};
+    var dong = '• ' + r[I('SO_DON')] + ' · ' + (kh[String(r[I('SO_DON')]).toUpperCase()] || '') + ' · ' + r[I('MA_HANG')] + ': +' + Number(r[I('SL_PS')]);
+    if(tt === PS_CHO_XIN_) o.cho.push(dong); else { o.xong.push(dong + ' → ' + (tt === 'Đã xác nhận giá' ? 'duyệt, đơn giá ' + Number(r[I('DON_GIA')]).toLocaleString('vi-VN') : tt === PS_KHONG_XUAT_ ? 'KHÔNG cho xuất' : 'duyệt, không tính tiền') + (r[I('GHI_CHU_KD')] ? ' (' + r[I('GHI_CHU_KD')] + ')' : '')); o.xn = String(r[I('NGUOI_XN')]); }
+  });
+  Object.keys(lo).forEach(function(k){ var o = lo[k];
+    if(o.cho.length || o.xong.length) ds.push({k:k + ':xin', nm:o.nm, text:'🚚 KHO XIN XUẤT THÊM NGOÀI PHỤ LỤC\n' + o.cho.concat(o.xong.map(function(x){ return x.split(' → ')[0]; })).join('\n') + '\nLý do: ' + o.ly + '\nKho xin: ' + o.ng + '\n' + kd(o.nm).join(' ') + ' Kinh doanh vui lòng vào Kinh doanh › Hàng phát sinh để duyệt giá hoặc không cho xuất. Chưa duyệt thì Kho không lưu được phiếu xuất.'});
+    if(!o.cho.length && o.xong.length) ds.push({k:k + ':xong', nm:o.nm, text:'✅ KINH DOANH ĐÃ XỬ LÝ YÊU CẦU XUẤT THÊM\n' + o.xong.join('\n') + '\nNgười duyệt: ' + o.xn + '\n@' + o.ng + ' Kho bấm "Kiểm tra lại" trên phiếu xuất rồi lưu phiếu (phần không được duyệt thì bỏ khỏi phiếu).'});
+  });
+  return ds;
+}
 // Chẩn đoán/ép nâng cấp cấu trúc bảng (admin): cho biết SCHEMA đang lưu, rồi chạy nangCap_ và trả về tiêu đề các bảng liên quan.
 SRV.nangCapNgay = function(){
   var me = meNow_(); if(!me.admin) throw new Error('Chỉ quản trị.');

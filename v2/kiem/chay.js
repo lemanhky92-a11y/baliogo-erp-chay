@@ -49,6 +49,20 @@ const BAI=[
    if(t&&t!==String(p.TRUONG_BAWIN||''))sai.push(`${ma} (${n.MA_PB}): trưởng = ${t}, không phải TRUONG_BAWIN`)});return sai.slice(0,20)}},
  {ten:'Đơn nghỉ: trong ngày ≤ 4,5 giờ làm là nửa ngày',goc:'26/12 anh Hà: nghỉ 07:30–11:30 bị trừ 1 ngày phép',
   f:()=>{const sai=[];[['07:30','11:30',true],['13:00','17:00',true],['07:30','17:00',false],['07:30','13:00',true],['17:00','07:30',false]].forEach(([a,b,k])=>{if(npNua(a,b)!==k)sai.push(`${a}–${b}: npNua=${npNua(a,b)}, đúng là ${k}`)});return sai}},
+ {ten:'Xuất vượt phụ lục: Kinh doanh phải duyệt TRƯỚC thì Kho mới lưu được phiếu',goc:'30/12 anh Kỳ: 27 dòng hàng phát sinh Kho đã xuất trước, Kinh doanh không xác nhận dòng nào',
+  f:async()=>{const sai=[],o=banList().find(o=>['Mới','Chuẩn bị hàng'].includes(o.tt)&&o.lines.some(l=>l.sl>(l.xuat||0)));if(!o)return['Không có đơn bán mở để thử'];
+   const l=o.lines.find(l=>l.sl>(l.xuat||0)),kho=(rows('DM_HANG').find(r=>r.MA_HANG===l.ma)||{}).KHO_MAC_DINH||'TP';
+   const p={kho,nm:'Bali',loainv:'XUAT_BAN',ngay:NOW,dt:o.kh,ct:o.so,psly:'kiểm tự động',ghichu:'',bophan:'',lines:[{ma:l.ma,sl:(l.sl-(l.xuat||0))+3,po:o.so}]};
+   const luu=async()=>{try{return await RUN('savePhieu',p)}catch(e){return{loi:e.message}}};
+   let r=await luu();if(!r.loi)sai.push('Lưu được phiếu vượt phụ lục khi chưa xin duyệt ('+r.so+')');else if(!/chưa được Kinh doanh duyệt/.test(r.loi))sai.push('Lỗi lạ khi chưa xin: '+r.loi);
+   const x=await RUN('psXin',p);DB.t.PS_XUAT=x.t.PS_XUAT;const row=rows('PS_XUAT').find(z=>/^XIN-/.test(z.ID)&&z.SO_DON===o.so&&z.MA_HANG===l.ma&&z.TRANG_THAI==='Chờ Kinh doanh duyệt xuất');
+   if(!row)return sai.concat('Xin duyệt không tạo dòng chờ cho '+o.so+' '+l.ma);
+   if(Math.abs(+row.SL_PS-3)>1e-6)sai.push('Dòng xin ghi '+row.SL_PS+', đúng là 3');
+   r=await luu();if(!r.loi)sai.push('Lưu được phiếu khi Kinh doanh đang chờ duyệt');
+   await RUN('psXacNhan',row.ID,1000,'',false,false);r=await luu();if(r.loi)sai.push('Đã duyệt mà vẫn không lưu được: '+r.loi);
+   else{const t=await RUN('psTai');DB.t.PS_XUAT=t.t.PS_XUAT;const z=rows('PS_XUAT').find(z=>z.ID===row.ID);if(!z||z.SO_PHIEU!==r.so)sai.push('Dòng đã duyệt không gắn số phiếu '+r.so);
+    if(rows('PS_XUAT').some(z=>z.SO_PHIEU===r.so&&z.ID!==row.ID))sai.push('Lưu phiếu lại ghi thêm dòng phát sinh mới')}
+   return sai}}
 ];
 
 (async()=>{

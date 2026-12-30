@@ -39,5 +39,12 @@ module.exports=function(pool,R,chat){
    if(!plDau){const g=NHOM[d.nm]||NHOM.Bali;await chat.guiHeThong(g[0],d.text);}
    await pool.query('insert into chat_pl_bao(so) values($1) on conflict do nothing',[d.so]);}
   if(plDau)await pool.query("insert into chat_cfg(k,v) values('pl_bao_bat',now()::text) on conflict do nothing");
+  // 30/12: Kho xin xuất thêm ngoài phụ lục → tin nhóm Quản lý tag Kinh doanh; Kinh doanh duyệt xong → tin báo Kho. Lần đầu bật chỉ đánh dấu.
+  if(N.psChoGuiNhom){await pool.query('create table if not exists chat_ps_bao(k text primary key,luc timestamptz default now())');
+   const psDau=!(await pool.query("select 1 from chat_cfg where k='ps_bao_bat'")).rows.length,psCu=new Set((await pool.query('select k from chat_ps_bao')).rows.map(r=>r.k));
+   for(const d of await R.chay(()=>N.psChoGuiNhom())){if(psCu.has(d.k))continue;
+    if(!psDau){const g=NHOM[d.nm]||NHOM.Bali;await chat.guiHeThong(g[0],d.text);}
+    await pool.query('insert into chat_ps_bao(k) values($1) on conflict do nothing',[d.k]);}
+   if(psDau)await pool.query("insert into chat_cfg(k,v) values('ps_bao_bat',now()::text) on conflict do nothing");}
  }catch(e){console.error('Báo phê duyệt',e.message)}finally{dang=false}};
 };
