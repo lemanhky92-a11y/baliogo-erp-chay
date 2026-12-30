@@ -5087,8 +5087,9 @@ function sxSlTheoTP(S){const m={};S.forEach(s=>{if(!s.chiet)return;const o=m[s.M
  return `<div class="panel" style="margin-bottom:12px"><h3>Theo thành phẩm (${L.length} mã)</h3><div style="overflow:auto;max-height:340px"><table class="bct"><thead><tr><th>Thành phẩm</th><th class="n">Thùng</th><th class="n">Can, chai, túi</th><th class="n">Lít</th><th class="n">Đầu vòi</th></tr></thead><tbody>${L.map(o=>`<tr><td><span class="code">${esc(o.tp)}</span> ${esc(sxTen(o.tp))} ${sxMauChip(sxMauTp(o.tp))}</td><td class="n">${sxF(o.thung)}</td><td class="n">${sxF(o.can)}</td><td class="n">${sxF(o.lit)}</td><td class="n">${sxF(o.dv)}</td></tr>`).join('')}</tbody></table></div></div>`}
 
 // ---------- màu theo mã thành phẩm (màu của bán thành phẩm gần nhất dùng cho mã đó) ----------
-function sxTpBtp(tp){const A=SX();if(!A._tpb){const m={};A.B.forEach(b=>{if(!b.MA_BTP)return;b.tps.forEach(t=>{const o=m[t.MA_HANG_TP];if(!o||b.ngay>o.ngay)m[t.MA_HANG_TP]={btp:b.MA_BTP,ngay:b.ngay}})});A._tpb=m}
- const o=A._tpb[tp];return o?o.btp:''}
+// 30/12: nm (Bali/Bawin) cho trước thì lấy BTP của bồn mới nhất ĐÚNG nhà máy đó (cùng mã TP, hai nhà máy có thể pha BTP khác nhau), không có mới lấy bồn bất kỳ
+function sxTpBtp(tp,nm){const A=SX();if(!A._tpb){const m={},mn={};A.B.forEach(b=>{if(!b.MA_BTP)return;b.tps.forEach(t=>{const o=m[t.MA_HANG_TP];if(!o||b.ngay>o.ngay)m[t.MA_HANG_TP]={btp:b.MA_BTP,ngay:b.ngay};const k=b.nm+'|'+t.MA_HANG_TP,o2=mn[k];if(!o2||b.ngay>o2.ngay)mn[k]={btp:b.MA_BTP,ngay:b.ngay}})});A._tpb=m;A._tpbN=mn}
+ if(nm){const o2=A._tpbN[nm+'|'+tp];if(o2)return o2.btp}const o=A._tpb[tp];return o?o.btp:''}
 function sxMauTp(tp){const A=SX();if(!A._btpm){const m={};A.btp.forEach(b=>m[b.MA_BTP]=b);A._btpm=m}const b=A._btpm[sxTpBtp(tp)];return b&&b.MAU_DD||''}
 
 // ---------- nhóm sản phẩm ----------
@@ -6243,14 +6244,14 @@ function tkModel(){
   const tt=o.xt||tkTrangThai(o2,A),tonT=o.ton/(o.qc||1),vel=tkDiHang(o.tp,o.qc),ngayDu=vel>0?tonT/vel:null;
   const ng=D.map(d=>{const c={kh:colv(auK,taK,d.a,d.b),th:colv(auT,taT,d.a,d.b)};if(d.a===d.b){const x=taK&&taK[d.a],y=taT&&taT[d.a];c.khA=auK[d.a]||0;c.thA=auT[d.a]||0;c.khT=x||null;c.thT=y||null}return c});
   const xep=Math.max(0,o2.con-tonT-o2.kh),sat=!!o.giao&&String(o.giao).slice(0,10)<=han&&o2.con>0.5&&tt.k==='chua';
-  return Object.assign({},o2,{btp:tkBtp(o.tp),tt,tonT,vel,ngayDu,ng,xep,sat,nhan:(o.nhanX||(sxNhanTp(o.tp)!=='(chưa có nhãn)'?sxNhanTp(o.tp):String(o.khach||'(chưa có nhãn)').replace(/\s+/g,' ').trim()))})});
+  return Object.assign({},o2,{btp:tkBtp(o.tp,o.nm),tt,tonT,vel,ngayDu,ng,xep,sat,nhan:(o.nhanX||(sxNhanTp(o.tp)!=='(chưa có nhãn)'?sxNhanTp(o.tp):String(o.khach||'(chưa có nhãn)').replace(/\s+/g,' ').trim()))})});
  const all=L.slice(),khAt=(nm,tp,d)=>{const k=nm+'|'+tp,ta=TAY['KH|'+k];return ta&&d in ta?ta[d].sl:(dd(KH[k])[d]||0)};
  const dem={all:L.length};['chua','kh','doi','het'].forEach(k=>dem[k]=L.filter(o=>o.tt.k===k).length);dem.sat=L.filter(o=>o.sat).length;
  const f=st.tkf||'all';
  if(q)L=L.filter(o=>(o.tp+' '+o.btp+' '+o.ten+' '+o.khach+' '+o.nhan+' '+o.L.map(y=>y.SO_YC).join(' ')).toLowerCase().includes(q));
  if(!q)L=L.filter(o=>f==='all'?true:f==='mo'?o.tt.k!=='het':f==='sat'?o.sat:o.tt.k===f);
  return {A,K,D,L,all,dem,f,TAY,khAt}}
-function tkBtp(tp){const A=SX();const moi=sxTpBtp(tp);if(moi)return moi;if(!A._tkb){const m={};if(DB&&DB.t.SX_TP_BTP)rows('SX_TP_BTP').forEach(r=>{if(r.MA_HANG_TP&&r.MA_BTP)m[r.MA_HANG_TP]=r.MA_BTP});A._tkb=m}return A._tkb[tp]||sxTpBtp(tp)||''}
+function tkBtp(tp,nm){const A=SX();const moi=sxTpBtp(tp,nm);if(moi)return moi;if(!A._tkb){const m={};if(DB&&DB.t.SX_TP_BTP)rows('SX_TP_BTP').forEach(r=>{if(r.MA_HANG_TP&&r.MA_BTP)m[r.MA_HANG_TP]=r.MA_BTP});A._tkb=m}return A._tkb[tp]||sxTpBtp(tp)||''}
 function tkChip(tt){return `<span class="pill ${tt.c}">${tt.t}</span>`}
 function vSxTdk(){
  const M_=tkModel(),{K,D,dem,f}=M_,g=st.tkg||'nhan';let L=M_.L;
