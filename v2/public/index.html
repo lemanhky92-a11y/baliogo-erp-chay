@@ -6224,13 +6224,21 @@ function tkThem(list,K,TAY){const co=new Set(list.map(o=>o.k)),ex={};
   xt:e.hom?{k:'kh',t:'Còn KH, hết PL',c:'info',gc:'không còn phiếu yêu cầu mở, vẫn có kế hoạch chạy'}:{k:'het',t:'Hết PL',c:'ok',gc:'không còn phiếu yêu cầu mở'}}});
  // Mọi mã đã nạp từ Báo cáo KHSX (kể cả phiếu yêu cầu cũ trước TK_MOC) vẫn hiện đủ theo nhãn; số liệu cũ để trống, chỉ tính từ TK_MOC
  const da=new Set(list.map(o=>o.k).concat(them.map(o=>o.k)));let full=[];window.__ycMoc='';try{full=sxYC()}catch(e){}finally{window.__ycMoc=''}
- const cu=full.filter(o=>!da.has(o.k)&&(!st.sxnm||o.nm===st.sxnm)).map(o=>Object.assign({},o,{yc:0,sx:0,con:0,kh:0,chua:0,xt:{k:'cu',t:'Chờ lên KH',c:'info',gc:'mã trong Báo cáo KHSX, số liệu tính từ '+TK_MOC}}));
+ const cu=full.filter(o=>!da.has(o.k)&&(!st.sxnm||o.nm===st.sxnm)&&o.L.some(y=>y.NGUON!=='Kinh doanh')).map(o=>Object.assign({},o,{yc:0,sx:0,con:0,kh:0,chua:0,xt:{k:'cu',t:'Chờ lên KH',c:'info',gc:'mã trong Báo cáo KHSX, số liệu tính từ '+TK_MOC}}));
  // 30/12: mã có phiếu yêu cầu mới từ phụ lục KD (sau TK_MOC) vẫn giữ nhãn theo ô Nhãn hàng của Báo cáo KHSX, không nhảy sang nhãn danh mục/tên khách
  const list2=list.map(o=>o.nhanX||!(fK[o.k]&&fK[o.k].nhanX)?o:Object.assign({},o,{nhanX:fK[o.k].nhanX}));
  return list2.concat(them,cu)}
 // Theo dõi KH chỉ tính phiếu yêu cầu từ ngày TK_MOC trở đi (anh Hà muốn theo dõi lại từ đầu, số cũ để trống). Đổi sang '2027-01-01' nếu muốn bắt đầu từ năm 2027.
 const TK_MOC='2026-12-15';
-function tkYC(){window.__ycMoc=TK_MOC;try{return sxYC()}finally{window.__ycMoc=''}}
+// 30/12 (anh Hà, tin 2596): Tồn PL tính theo PHỤ LỤC đã gửi SX = số phụ lục − phần đã lên bồn (plProg, như màn Phụ lục từ KD); dòng đã giao đủ theo phụ lục thì không còn phải SX.
+// Không cộng đơn bán giao hàng không ghi số phụ lục (đơn rút hàng, giao từ tồn kho); các đơn đó vẫn xem ở Tiến độ đơn hàng.
+function tkYC(){const A=SX(),G={};
+ banList().forEach(o=>{if(!o.pl||!o.guiSx||['Huỷ','Đã giao','Trả hàng'].includes(o.tt))return;const nm=kdNm(o)||'Bali';if(st.sxnm&&nm!==st.sxnm)return;
+  const y0=A.yc.find(y=>String(y.SO_YC)===o.so)||{},kh=y0.KHACH||o.kh||'';
+  plProg(o).L.forEach(x=>{const tp=x.l.ma,k=nm+'|'+tp,it=M.byMa[tp]||{},g=G[k]=G[k]||{k,nm,tp,pl:true,khach:kh,yc:0,sx:0,con:0,kh:0,chua:0,moc:'9',giao:'',L:[],ton:it.ton||0,qc:it.qc||1,ten:it.ten||tp};
+   g.yc+=x.th;g.sx+=x.chiet;g.con+=Math.min(x.chuaGan,x.chuaGiao);g.kh+=Math.max(0,x.gan-x.chiet);if(o.ngay<g.moc)g.moc=o.ngay;if(o.hen&&(!g.giao||o.hen<g.giao))g.giao=o.hen;
+   g.L.push({NGAY:o.ngay,SO_YC:'PL'+String(o.pl).replace(/^PL/i,'')+' · '+o.so,NGUON:'Kinh doanh',KHACH:kh,SL_THUNG:x.th,NGAY_GIAO:o.hen||''})})});
+ return Object.values(G).map(g=>Object.assign(g,{chua:g.con}))}
 function tkModel(){
  const A=SX(),K=sxKhoang(),D=tkCot(K),KH={},TH={},TAY=tkTay();
  const dd=(L)=>{const o={};(L||[]).forEach(([d,v])=>{o[d]=(o[d]||0)+v});return o};
@@ -6241,10 +6249,10 @@ function tkModel(){
  const q=(st.tkq||'').trim().toLowerCase(),hom=NOW,han=sxCong(NOW,7);
  let L=tkThem(tkYC(),K,TAY).map(o=>{const k=o.nm+'|'+o.tp,auK=dd(KH[k]),auT=dd(TH[k]),taK=TAY['KH|'+k],taT=TAY['TH|'+k];
   let dKH=0,dTH=0;if(taK)for(const d in taK)if(d>=hom)dKH+=taK[d].sl-(auK[d]||0);const dmin=TK_MOC;if(taT)for(const d in taT)if(d>=dmin)dTH+=taT[d].sl-(auT[d]||0);
-  const o2=Object.assign({},o,{kh:Math.max(0,o.kh+dKH),sx:Math.max(0,o.sx+dTH),con:Math.max(0,o.con-dTH)});
+  const o2=Object.assign({},o,{kh:Math.max(0,o.kh+dKH),sx:Math.max(0,o.sx+dTH),con:o.pl?o.con:Math.max(0,o.con-dTH)});
   const tt=o.xt||tkTrangThai(o2,A),tonT=o.ton/(o.qc||1),vel=tkDiHang(o.tp,o.qc),ngayDu=vel>0?tonT/vel:null;
   const ng=D.map(d=>{const c={kh:colv(auK,taK,d.a,d.b),th:colv(auT,taT,d.a,d.b)};if(d.a===d.b){const x=taK&&taK[d.a],y=taT&&taT[d.a];c.khA=auK[d.a]||0;c.thA=auT[d.a]||0;c.khT=x||null;c.thT=y||null}return c});
-  const xep=Math.max(0,o2.con-tonT-o2.kh),sat=!!o.giao&&String(o.giao).slice(0,10)<=han&&o2.con>0.5&&tt.k==='chua';
+  const xep=Math.max(0,o2.con-tonT-(o.pl?0:o2.kh)),sat=!!o.giao&&String(o.giao).slice(0,10)<=han&&o2.con>0.5&&tt.k==='chua';
   return Object.assign({},o2,{btp:tkBtp(o.tp,o.nm),tt,tonT,vel,ngayDu,ng,xep,sat,nhan:(o.nhanX||(sxNhanTp(o.tp)!=='(chưa có nhãn)'?sxNhanTp(o.tp):String(o.khach||'(chưa có nhãn)').replace(/\s+/g,' ').trim()))})});
  const all=L.slice(),khAt=(nm,tp,d)=>{const k=nm+'|'+tp,ta=TAY['KH|'+k];return ta&&d in ta?ta[d].sl:(dd(KH[k])[d]||0)};
  const dem={all:L.length};['chua','kh','doi','het'].forEach(k=>dem[k]=L.filter(o=>o.tt.k===k).length);dem.sat=L.filter(o=>o.sat).length;
@@ -6293,7 +6301,7 @@ function vSxTdk(){
    const canTao=sxCan()&&D[di].a===D[di].b&&L.some(o=>tkCanBon(o,di)>0.5);
    return `<div style="margin-top:8px"><b>${D[di].n}</b> · ${R.length} mã · KH <b>${sxF(tk)}</b> thùng · TH <b>${sxF(tt)}</b> thùng ${canTao?`<button class="btn sm" data-tktao="${D[di].a}" title="Gộp các mã cùng BTP thành bồn, hiện bản nháp để anh/chị kiểm tra rồi mới lưu">＋ Tạo bồn từ KH ngày này</button>`:''}</div>`+(R.length?`<div style="overflow-x:auto;margin-top:6px"><table class="bct"><thead><tr><th>Mã thành phẩm</th><th>Nhãn / khách</th><th class="n">KH</th><th class="n">TH</th></tr></thead><tbody>${R.sort((x,y)=>y.c.kh-x.c.kh).map(({o,c})=>`<tr data-tkct="${esc(o.k)}" style="cursor:pointer"><td><span class="code">${esc(o.tp)}</span> ${esc(o.ten)}</td><td>${esc(o.nhan||o.khach||'')}</td><td class="n">${c.kh?sxF(c.kh):''}</td><td class="n" style="${c.th?(c.kh&&c.th<c.kh*0.95?'color:var(--warn);':'color:var(--ok);')+'font-weight:700':''}">${c.th?sxF(c.th):''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="meta" style="margin-top:6px">Ngày này chưa có mã nào lên kế hoạch hoặc thực hiện.</div>')})()}</div>`;
  return `<div class="hbar"><h2>Theo dõi kế hoạch sản xuất <span class="hint">· ${L.length} mã</span></h2><div>${sxLoc(false)} ${sxKhoangUi()}</div></div>
- <div class="note" style="margin-bottom:10px">Mỗi dòng là một mã thành phẩm còn phiếu yêu cầu / phụ lục (PL). <b>Bấm vào ô KH hoặc TH của một ngày để ghi số trực tiếp</b> (xem theo ngày, chưa hỗ trợ xem theo tuần). Số ghi tay có gạch chân và <b>thay</b> số tự động của đúng ngày đó, bấm lại để về số tự động. Trong ô KH có thể <b>dời kế hoạch</b> sang ngày khác (ô nhận có dấu ↷). KH = thùng dự kiến chạy, TH = thùng thực hiện. “Cần xếp thêm” = còn phải SX trừ tồn kho trừ phần đã có KH. Bấm tên mã để xem từng PL và lịch sử chạy.</div>
+ <div class="note" style="margin-bottom:10px">Mỗi dòng là một mã thành phẩm còn phiếu yêu cầu / phụ lục (PL). <b>Bấm vào ô KH hoặc TH của một ngày để ghi số trực tiếp</b> (xem theo ngày, chưa hỗ trợ xem theo tuần). Số ghi tay có gạch chân và <b>thay</b> số tự động của đúng ngày đó, bấm lại để về số tự động. Trong ô KH có thể <b>dời kế hoạch</b> sang ngày khác (ô nhận có dấu ↷). KH = thùng dự kiến chạy, TH = thùng thực hiện. “Tồn PL” = số trên phụ lục đã gửi SX trừ phần đã lên bồn (gắn bồn hoặc ghi số PL ở dòng bồn), không quá phần chưa giao. “Cần xếp thêm” = Tồn PL trừ tồn kho. Đơn bán giao hàng không ghi số phụ lục không cộng vào đây, xem ở Tiến độ đơn hàng. Bấm tên mã để xem từng PL và lịch sử chạy.</div>
  <div class="chips" style="margin-bottom:10px">${chip('mo','Đang theo dõi',dem.all-dem.het)}${chip('chua','Chưa lên KH',dem.chua)}${chip('kh','Đã lên KH, chưa chạy',dem.kh)}${chip('doi','Chạy dở',dem.doi)}${chip('het','Hết PL',dem.het)}${chip('sat','Sát hạn giao',dem.sat)}${chip('all','Tất cả',dem.all)}</div>
  <div class="tools" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><input id="tkq" type="search" value="${esc(st.tkq||'')}" placeholder="Tìm mã TP, mã BTP, tên, nhãn, khách, số PL" style="flex:1;min-width:220px"><select id="tkdl" title="Chỉ hiện các mã có KH hoặc TH trong ngày chọn"><option value="">Lọc theo ngày: tất cả mã</option>${D.filter(d=>d.a===d.b).map(d=>`<option value="${d.a}" ${st.tkdl===d.a?'selected':''}>Chỉ mã có KH/TH ngày ${d.n}</option>`).join('')}</select><div class="seg">${[['nhan','Theo nhãn'],['khach','Theo khách'],['nhom','Theo nhóm hàng'],['','Không nhóm']].map(([k,t])=>`<button data-tkg="${k||'-'}" class="${g===(k||'-')||(g===''&&k==='')?'lv2':''}">${t}</button>`).join('')}</div></div>
  ${L.length?dBar:''}
