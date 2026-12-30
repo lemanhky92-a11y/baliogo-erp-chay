@@ -7622,6 +7622,28 @@ function kdNm(o){const j=plPJ(o).nm;if(j==='NM2')return 'Bawin';if(j==='NM1')ret
 {const g=render;render=function(){_kdLoc=!!(DB&&M&&st.mod==='kd');let r;try{r=g.apply(this,arguments)}finally{_kdLoc=false}
  try{if(DB&&M&&st.mod==='kd'&&nmChon()&&$('view')&&!$('kdnm')){const n=banList().filter(o=>!kdNm(o)).length;if(n)$('view').insertAdjacentHTML('afterbegin',`<div id="kdnm" class="note" style="margin-bottom:10px">Đang xem Kinh doanh của nhà máy ${esc(nmChon())}. ${fmt(n)} đơn chưa ghi nhà máy (chưa gửi yêu cầu SX, chưa xuất kho) nên chỉ hiện ở "Cả hai nhà máy".</div>`)}}catch(e){console.error(e)}
  return r}}
+// ---------- Phiếu nhập thành phẩm lấy từ Sản lượng chiết rót (chị Luyên đề xuất 30/12/2026) ----------
+// Kho không phải gõ lại: chọn ngày phiếu = ngày sản xuất, app gợi ý số còn phải nhập theo từng bồn + mã (lũy kế chiết rót đến ngày đó trừ đã nhập kho). Kho kiểm, sửa số thực nhận rồi mới Lưu.
+function slNkGoiY(d){let A;try{A=SX()}catch(e){return []}const nh={},trongPh={},key=(b,m)=>b+'|'+m,G={},dv=it=>/thùng/i.test(it.dvt||''),bon={},cong=(o,k,v)=>o[k]=(o[k]||0)+v;
+ M.phieu.forEach(p=>{if(p.lnv!=='NHAP_SX')return;p.lines.forEach(l=>{if(l.lsx){cong(nh,key(l.lsx,l.ma),l.n);cong(bon,l.lsx,-l.n)}})});
+ d.lines.forEach(l=>{const b=l.lsx||d.lsx;if(b){cong(trongPh,key(b,l.ma),+l.sl||0);cong(bon,b,-(+l.sl||0))}});
+ A.SL.forEach(s=>{if(!s.chiet||s.ngay>d.ngay)return;const it=M.byMa[s.MA_HANG_TP];if(!it||it.kho!==d.kho)return;const k=key(s.MA_LSX,s.MA_HANG_TP),q=dv(it)?s.thung:s.can;
+  const o=G[k]=G[k]||{lsx:s.MA_LSX,ma:s.MA_HANG_TP,it,nm:(A.by[s.MA_LSX]||{}).nm||'Bali',luyKe:0,ngay:0};o.luyKe+=q;cong(bon,s.MA_LSX,q);if(s.ngay===d.ngay)o.ngay+=q});
+ return Object.values(G).filter(o=>o.ngay>0).map(o=>{o.da=nh[key(o.lsx,o.ma)]||0;o.ph=trongPh[key(o.lsx,o.ma)]||0;o.goi=Math.max(0,Math.min(o.ngay-o.ph,o.luyKe-o.da-o.ph));const con=Math.max(0,bon[o.lsx]||0);if(o.goi>con){o.goi=con;o.maKhac=true}bon[o.lsx]=con-o.goi;return o}).sort((a,b)=>a.nm.localeCompare(b.nm)||a.lsx.localeCompare(b.lsx))}
+function slNkHop(d){const L=slNkGoiY(d),nm=[...new Set(L.map(o=>o.nm))],nm1=(L.find(o=>o.goi>0)||{}).nm;
+ return `<div class="panel" id="slnk" style="margin-top:14px;padding:12px;background:var(--soft)"><b>📥 Lấy từ Sản lượng chiết rót ngày ${dmy(d.ngay)}</b> <span class="hint">(đổi ô Ngày ở trên để lấy ngày khác)</span>
+ ${L.length?`<div style="overflow-x:auto;margin-top:8px"><table><thead><tr><th></th>${nm.length>1?'<th>Nhà máy</th>':''}<th>Bồn</th><th>Thành phẩm</th><th style="text-align:right">Chiết rót trong ngày</th><th style="text-align:right">Đã nhập kho (cả bồn)</th><th style="text-align:right">Gợi ý nhập</th></tr></thead><tbody>
+ ${L.map((o,j)=>`<tr><td><input type="checkbox" class="slnkc" data-j="${j}" ${o.goi>0&&o.nm===nm1?'checked':''} aria-label="Chọn dòng"></td>${nm.length>1?`<td>${esc(o.nm)}</td>`:''}<td class="code">${esc(o.lsx)}</td><td><span class="code">${esc(o.ma)}</span> ${esc(o.it.ten||'')}</td><td class="n">${fmt(o.ngay)} ${esc(o.it.dvt||'')}</td><td class="n">${fmt(o.da)}${o.ph?` <span class="meta">+ ${fmt(o.ph)} trong phiếu này</span>`:''}</td><td class="n"><b>${fmt(o.goi)}</b>${o.maKhac?` <span class="pill bad" title="Tổng số Kho đã nhập cho bồn này (kể cả mã khác) đã đủ so với chiết rót. Kiểm lại mã thành phẩm Sản xuất ghi và mã Kho đã nhập.">bồn đã nhập mã khác</span>`:o.goi<o.ngay?` <span class="pill warn" title="Lũy kế chiết rót của bồn trừ số đã nhập kho còn ít hơn số chiết rót trong ngày">đã nhập ${o.goi?'một phần':'đủ'}</span>`:''}</td></tr>`).join('')}</tbody></table></div>
+ <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn sm" data-slnk="1">Đưa các dòng đã chọn vào phiếu</button><span class="meta">Số đưa vào là số gợi ý; chị kiểm đếm thực tế, sửa ô Thực nhận nếu lệch rồi mới bấm Lưu phiếu.</span></div>`
+ :`<div class="meta" style="margin-top:6px">Ngày này chưa có sản lượng chiết rót của kho ${esc(KN(d.kho))}.</div>`}</div>`}
+{const g=vLap;vLap=function(){let h=g();const d=draft;if(d.lnv==='NHAP_SX'){const i=h.indexOf('<h3 style="margin-top:16px">Dòng hàng');if(i>0)h=h.slice(0,i)+slNkHop(d)+h.slice(i)}return h}}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-slnk]');if(!t)return;e.preventDefault();readHead();const d=draft,L=slNkGoiY(d);
+ const chon=[...document.querySelectorAll('.slnkc:checked')].map(c=>L[+c.dataset.j]).filter(o=>o&&o.goi>0);
+ if(!chon.length)return toast('Chưa chọn dòng nào còn số phải nhập.',true);
+ if(new Set(chon.map(o=>o.nm)).size>1)return toast('Mỗi phiếu chỉ cho một nhà máy. Chị chọn các bồn của cùng một nhà máy.',true);
+ const nmPh=d.lines.length?siteF():'';if(nmPh&&nmPh!==chon[0].nm)return toast('Phiếu đang có dòng của nhà máy '+nmPh+'. Chị lưu phiếu này trước rồi lập phiếu mới.',true);
+ chon.forEach(o=>d.lines.push({ma:o.ma,sl:o.goi,gia:'',hsd:'',lsx:o.lsx}));render();toast('Đã đưa '+chon.length+' dòng vào phiếu. Chị kiểm số Thực nhận rồi bấm Lưu phiếu.')});
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='pd'&&typeof draft==='object'&&draft.lnv==='NHAP_SX'&&st.mod==='kho')render()});
 </script><style>
 .pdwrap{margin:-4px}.pdtop{display:flex;gap:22px;border-bottom:1px solid var(--line);padding:0 6px;margin-bottom:10px}.pdtop button{background:none;border:0;padding:10px 2px;font-size:15px;color:var(--ink);cursor:pointer;border-bottom:2px solid transparent}.pdtop button.on{color:#E2231F;border-bottom-color:#E2231F;font-weight:600}
 .pdmain{display:grid;grid-template-columns:minmax(300px,340px) 1fr;gap:12px;min-height:70vh}@media(max-width:900px){.pdmain{grid-template-columns:1fr}}
