@@ -59,7 +59,7 @@ module.exports=function(pool,R){
 const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
   const u=await R.goi(tok,'chatToi',[],'');cache.set(tok,{u,h:Date.now()+60e3});return u;}
  const q=(t,p)=>pool.query(t,p).then(r=>r.rows);
- const NHOM_HE_THONG=[12,45]; // nhóm ERP tự gửi thông báo (xem duyet-bao.js): Quản lý Baliago, Cán bộ BAWIN
+ const NHOM_HE_THONG=[12,45,44,79]; // nhóm ERP tự gửi thông báo (xem duyet-bao.js): Quản lý Baliago, Cán bộ BAWIN, TRUYỀN THÔNG - BAWIN, TRUYỀN THÔNG - BALI
  async function lamThanhVien(p,me){const r=await q('select 1 from chat_tv where phong_id=$1 and ma=$2',[p,me.ma]);if(!r.length)throw new Error('Bạn không ở trong cuộc trò chuyện này.');}
  // KHOÁ MẬT KHẨU: mỗi người tự đặt 1 mật khẩu chat, rồi khoá những cuộc trò chuyện mình muốn. Khoá chỉ có hiệu lực với chính người đó.
  // Mở khoá được 1 "vé" ngắn hạn giữ trong bộ nhớ máy chủ (30 phút không dùng thì hết, tải lại trang phải nhập lại).
