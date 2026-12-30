@@ -4916,7 +4916,7 @@ function vSxKQ(){const R=sxKQ(),ky=sxKy(),T={kt:0,kc:0,kl:0,th:0,cn:0,lit:0,dv:0
  <tr class="tt"><td colspan="6">Cộng ${R.length} dòng</td><td class="n">${sxF(T.kt)}</td><td class="n">${sxF(T.kc)}</td><td class="n">${sxF(T.kl)}</td><td class="n">${sxF(T.th)}</td><td class="n">${sxF(T.cn)}</td><td class="n">${sxF(T.lit)}</td><td class="n">${sxF(T.dv)}</td><td class="n">${sxF(T.lit+T.dv-T.kl)}</td><td class="n">${sxF(T.nhap)}</td></tr></tbody></table></div>${R.length>lim?`<button class="btn ghost" data-sxkqmore="1" style="margin-top:10px">Xem thêm ${R.length-lim} dòng</button>`:''}</div>`}
 // ---------- 6. Tiến độ đơn hàng ----------
 function sxYC(){const A=SX(),G={},moc=window.__ycMoc||'';A.yc.filter(y=>y.TRANG_THAI!=='Huỷ'&&y.TRANG_THAI!=='Xong'&&(!st.sxnm||y.NHA_MAY===st.sxnm)&&(!moc||String(y.NGAY||'').slice(0,10)>=moc)).forEach(y=>{const k=(y.NHA_MAY||'Bali')+'|'+y.MA_HANG_TP,o=G[k]=G[k]||{k,nm:y.NHA_MAY||'Bali',tp:y.MA_HANG_TP,khach:y.KHACH||'',yc:0,moc:'9',giao:'',L:[]};o.yc+=sxN(y.SL_THUNG);if(y.NGUON==='Excel'&&y.KHACH&&!o.nhanX)o.nhanX=String(y.KHACH).replace(/\s+/g,' ').trim();const d=String(y.NGAY||'').slice(0,10);if(d&&d<o.moc)o.moc=d;const g=String(y.NGAY_GIAO||'').slice(0,10);if(g&&(!o.giao||g<o.giao))o.giao=g;o.L.push(y)});
- const sx={},kh={};A.SL.forEach(s=>{if(!s.chiet)return;const b=A.by[s.MA_LSX],k=((b||{}).nm||'Bali')+'|'+s.MA_HANG_TP,o=G[k];if(o&&s.ngay>=o.moc)sx[k]=(sx[k]||0)+s.thung});
+ const sx={},kh={};A.SL.forEach(s=>{if(!s.chiet)return;const b=A.by[s.MA_LSX],k=((b||{}).nm||'Bali')+'|'+s.MA_HANG_TP,o=G[k];if(o&&s.ngay>=(moc||o.moc))sx[k]=(sx[k]||0)+s.thung});
  A.B.forEach(b=>{if(!b.mo)return;b.tps.forEach(t=>{const k=b.nm+'|'+t.MA_HANG_TP;if(!G[k])return;const da=b.sl.filter(x=>x.chiet&&x.MA_HANG_TP===t.MA_HANG_TP).reduce((a,x)=>a+x.thung,0);kh[k]=(kh[k]||0)+Math.max(0,t.thung-da)})});
  return Object.values(G).map(o=>{const it=M.byMa[o.tp]||{};o.sx=sx[o.k]||0;o.con=Math.max(0,o.yc-o.sx);o.kh=kh[o.k]||0;o.chua=Math.max(0,o.con-o.kh);o.ton=it.ton||0;o.qc=it.qc||1;o.ten=it.ten||o.tp;return o})}
 function vSxYC(){const q=(st.sxycq||'').trim().toLowerCase(),f=st.sxycf||'con';let L=sxYC();const T={yc:0,sx:0,con:0,kh:0,chua:0};L.forEach(o=>{T.yc+=o.yc;T.sx+=o.sx;T.con+=o.con;T.kh+=o.kh;T.chua+=o.chua});
@@ -6239,7 +6239,7 @@ function tkModel(){
  const colv=(au,ta,a,b)=>{let t=0;const seen={};for(const d in au)if(d>=a&&d<=b){t+=(ta&&d in ta)?ta[d].sl:au[d];seen[d]=1}if(ta)for(const d in ta)if(d>=a&&d<=b&&!seen[d])t+=ta[d].sl;return t};
  const q=(st.tkq||'').trim().toLowerCase(),hom=NOW,han=sxCong(NOW,7);
  let L=tkThem(tkYC(),K,TAY).map(o=>{const k=o.nm+'|'+o.tp,auK=dd(KH[k]),auT=dd(TH[k]),taK=TAY['KH|'+k],taT=TAY['TH|'+k];
-  let dKH=0,dTH=0;if(taK)for(const d in taK)if(d>=hom)dKH+=taK[d].sl-(auK[d]||0);const dmin=o.L.length?o.L.map(y=>String(y.NGAY).slice(0,10)).sort()[0]:'9999';if(taT)for(const d in taT)if(d>=dmin)dTH+=taT[d].sl-(auT[d]||0);
+  let dKH=0,dTH=0;if(taK)for(const d in taK)if(d>=hom)dKH+=taK[d].sl-(auK[d]||0);const dmin=TK_MOC;if(taT)for(const d in taT)if(d>=dmin)dTH+=taT[d].sl-(auT[d]||0);
   const o2=Object.assign({},o,{kh:Math.max(0,o.kh+dKH),sx:Math.max(0,o.sx+dTH),con:Math.max(0,o.con-dTH)});
   const tt=o.xt||tkTrangThai(o2,A),tonT=o.ton/(o.qc||1),vel=tkDiHang(o.tp,o.qc),ngayDu=vel>0?tonT/vel:null;
   const ng=D.map(d=>{const c={kh:colv(auK,taK,d.a,d.b),th:colv(auT,taT,d.a,d.b)};if(d.a===d.b){const x=taK&&taK[d.a],y=taT&&taT[d.a];c.khA=auK[d.a]||0;c.thA=auT[d.a]||0;c.khT=x||null;c.thT=y||null}return c});
