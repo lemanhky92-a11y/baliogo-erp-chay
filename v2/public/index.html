@@ -3892,7 +3892,7 @@ function duyetLoaiOf(b){const k=b.dataset.in;if(k==='po')return'po';if(k==='db')
  if(k==='ph'){const p=M&&M.byPh&&M.byPh[b.dataset.id],L=p&&M.LOAI[p.lnv];return (L&&L.CHIEU==='Xuất')?'px':null}return null}
 function laTruongPB(pb){return !!(pb&&(ME.truongPB||[]).map(String).includes(String(pb)))}
 function laApprover(r){if(!r)return false;const tt=r.TRANG_THAI;
- if(tt===DTT.TP)return ME.admin||ME.laBGD||laTruongPB(r.MA_PB);
+ if(tt===DTT.TP)return ME.admin||ME.laBGD||(laBawinNV(String(r.MA_NV_GUI))?(!!ME.manv&&truongCua(String(r.MA_NV_GUI))===String(ME.manv)):laTruongPB(r.MA_PB));
  if(tt===DTT.GD)return ME.admin||ME.laBGD;return false}
 function laNguoiXemLai(r){return !!(r&&r.TRANG_THAI===DTT.XL&&ME.manv&&String(r.TRA_LAI_CHO||'')===String(ME.manv))}
 function laCuaToi(r){return !!(r&&(String(r.MA_NV_GUI)===String(ME.manv)||ME.admin||ME.laBGD))}

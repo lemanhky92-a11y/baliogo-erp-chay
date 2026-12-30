@@ -635,7 +635,7 @@ SRV.guiDuyet = function(loai, doiTuong, tieuDe){
   var x = duyetCtx_(); me = x.me;
   if(!doiTuong) throw new Error('Thiếu số phiếu.');
   var maNV = String(me.manv || ''), maPB = maNV ? maPbCua_(x, maNV) : '';
-  var tp = maNV ? truongCua_(x, maNV) : '';
+  var tp = maNV ? npTruong_(x, maNV) : ''; // Bawin: trưởng BP tại Bawin, không có thì lên thẳng BGĐ
   var lock = lock_();
   try{
     var S = duyetSheet_(), h = S.h, key = loai + ':' + doiTuong, C = function(n){ return h.indexOf(n); };
@@ -663,8 +663,8 @@ SRV.duyetDoc = function(loai, doiTuong, dongY, yKien){
     var r = S.v[i], tt = r[C('TRANG_THAI')], maNVgui = String(r[C('MA_NV_GUI')]||''), maPB = String(r[C('MA_PB')]||'');
     var buoc = tt === DUYET_TT.TP ? 'TP' : tt === DUYET_TT.GD ? 'GD' : '';
     if(!buoc) throw new Error('Phiếu đã xử lý xong (' + tt + ').');
-    var tp = maNVgui ? truongCua_(x, maNVgui) : '';
-    var laTP = !!(me.manv && ((tp && tp === me.manv) || (maPB && x.pb.v.some(function(p){ return String(p[0]) === maPB && String(p[col_(x.pb,'TRUONG_PB')]) === String(me.manv); }))));
+    var tp = maNVgui ? npTruong_(x, maNVgui) : ''; // Bawin: trưởng BP tại Bawin (TRUONG_BAWIN), không có thì lên thẳng BGĐ
+    var laTP = !!(me.manv && ((tp && tp === me.manv) || (!laBawin_(x, maNVgui) && maPB && x.pb.v.some(function(p){ return String(p[0]) === maPB && String(p[col_(x.pb,'TRUONG_PB')]) === String(me.manv); }))));
     var duoc = buoc === 'TP' ? (me.admin || laBGD_(me) || laTP) : (me.admin || laBGD_(me));
     if(!duoc) throw new Error('Bước này không phải của anh/chị duyệt.');
     var phKq = null; if(dongY && buoc === 'GD' && (loai === 'sp' || loai === 'hp')) phKq = phApDung_(me, x.tz, loai, doiTuong, r[C('NOI_DUNG')], r[C('NGUOI_GUI')]);
@@ -694,8 +694,8 @@ SRV.huyDuyet = function(loai, doiTuong){
 // Ai được xem/duyệt/trả lại phiếu ở bước hiện tại
 function duyetQuyen_(x, r, C){
   var me = x.me, tt = r[C('TRANG_THAI')], maNVgui = String(r[C('MA_NV_GUI')]||''), maPB = String(r[C('MA_PB')]||''), traCho = String(r[C('TRA_LAI_CHO')]||'');
-  var tp = maNVgui ? truongCua_(x, maNVgui) : '';
-  var laTP = !!(me.manv && ((tp && tp === me.manv) || (maPB && x.pb.v.some(function(p){ return String(p[0]) === maPB && String(p[col_(x.pb,'TRUONG_PB')]) === String(me.manv); }))));
+  var tp = maNVgui ? npTruong_(x, maNVgui) : ''; // Bawin: trưởng BP tại Bawin (TRUONG_BAWIN), không có thì lên thẳng BGĐ
+  var laTP = !!(me.manv && ((tp && tp === me.manv) || (!laBawin_(x, maNVgui) && maPB && x.pb.v.some(function(p){ return String(p[0]) === maPB && String(p[col_(x.pb,'TRUONG_PB')]) === String(me.manv); }))));
   var laNguoiXL = !!(me.manv && traCho && traCho === String(me.manv));
   var duyet = tt === DUYET_TT.TP ? (me.admin || laBGD_(me) || laTP) : tt === DUYET_TT.GD ? (me.admin || laBGD_(me)) : false;
   return {duyet:duyet, xemLai:(tt===DUYET_TT.XL && (laNguoiXL || me.admin)), lanh:(duyet||laNguoiXL||me.admin||laBGD_(me) || String(me.manv)===maNVgui)};
@@ -771,7 +771,7 @@ function choDuyetDs_(){
   var out = [], D = read_('DUYET', tz), c = function(n){ return D.h.indexOf(n); };
   D.v.forEach(function(r){
     var tt = String(r[c('TRANG_THAI')] || ''), gui = String(r[c('MA_NV_GUI')] || ''), nhan;
-    if(tt === DUYET_TT.TP){ var tp = (gui && truongCua_(x, gui)) || tpPB(String(r[c('MA_PB')] || '')); nhan = tp ? [tp] : bgd; }
+    if(tt === DUYET_TT.TP){ var tp = gui && laBawin_(x, gui) ? npTruong_(x, gui) : ((gui && truongCua_(x, gui)) || tpPB(String(r[c('MA_PB')] || ''))); nhan = tp ? [tp] : bgd; }
     else if(tt === DUYET_TT.GD) nhan = bgd;
     else if(tt === DUYET_TT.XL) nhan = [String(r[c('TRA_LAI_CHO')] || '')];
     else return;
