@@ -2869,6 +2869,26 @@ SRV.plGuiSX = function(so){
     var o = sxOut_(['DON_BAN', 'SX_YEU_CAU']); o.zalo = tb; o.so = so; return o;
   } finally { lock.releaseLock(); }
 };
+// 30/12: Kế hoạch bấm nhận yêu cầu sản xuất của phụ lục (ghi PL_JSON.ycNhan ở dòng mang PL_JSON; KD gửi lại thì máy khách xoá ycNhan)
+SRV.plNhanYC = function(so){
+  var me = can_('PL_BON', 'Sửa'), lock = lock_(), tz = tz_();
+  try{
+    var sh = ss_().getSheetByName('DON_BAN'), v = sh.getDataRange().getValues(), h = v[0], jS = h.indexOf('SO_DON'), jG = h.indexOf('GUI_SX'), jJ = h.indexOf('PL_JSON');
+    if(jJ < 0) throw new Error('Chưa nâng cấp bảng, tải lại trang rồi thử lại.');
+    var now = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm'), ok = false, gui = false;
+    for(var i = 1; i < v.length; i++){ if(String(v[i][jS]) !== String(so)) continue; if(v[i][jG]) gui = true;
+      if(!String(v[i][jJ] || '')) continue;
+      var j = {}; try{ j = JSON.parse(String(v[i][jJ])) || {}; }catch(e){}
+      j.ycNhan = {ten:me.ten || '', ma:me.manv || '', luc:now};
+      sh.getRange(i + 1, jJ + 1).setValue(JSON.stringify(j)); ok = true; break;
+    }
+    if(!gui) throw new Error('Phụ lục ' + so + ' chưa được Kinh doanh gửi yêu cầu sản xuất.');
+    if(!ok) throw new Error('Không thấy phụ lục ' + so + '.');
+    bust_();
+    try{ nkGhi_([{hd:'Nhận', ph:'sx', bang:'Phụ lục hợp đồng', dt:so, mt:'Kế hoạch nhận yêu cầu sản xuất'}]); }catch(e){}
+    return sxOut_(['DON_BAN']);
+  } finally { lock.releaseLock(); }
+};
 // 29/12: phụ lục KD đã gửi sản xuất → máy chủ Node (v2/duyet-bao.js) gửi tin vào nhóm Quản lý của nhà máy (mỗi phụ lục 1 lần)
 function plChoGuiNhom_(){
   var tz = tz_(), db = read_('DON_BAN', tz), h = db.h, I = function(c){ return h.indexOf(c); }, by = {}, ds = [];
