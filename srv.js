@@ -458,7 +458,7 @@ function npTinBld_(h, r, x, nowS, nowFull){
   return L.join('\n');
 }
 // Đơn duyệt xong: đánh dấu chờ gửi; máy chủ Node (v2/duyet-bao.js) gửi tin vào nhóm chat Quản lý Baliago rồi ghi lại kết quả
-function npBaoBld_(h, r, x, nowS, nowFull){ return 'Chờ gửi nhóm ' + (laBawin_(x, String(r[h.indexOf('MA_NV')])) ? 'Cán bộ BAWIN' : 'Quản lý Baliago') + ' · ' + (nowFull || nowS); }
+function npBaoBld_(h, r, x, nowS, nowFull){ return 'Chờ gửi nhóm ' + (laBawin_(x, String(r[h.indexOf('MA_NV')])) ? 'TRUYỀN THÔNG - BAWIN' : 'Quản lý Baliago') + ' · ' + (nowFull || nowS); }
 function npChoGuiNhom_(){
   var S = npSheet_(), h = S.h, j = h.indexOf('BAO_BLD'), t = h.indexOf('TRANG_THAI'), out = [], x = null;
   for(var i = 1; i < S.v.length; i++){

@@ -2,6 +2,7 @@
 // Đơn từ duyệt xong thì gửi tin vào nhóm chat "Quản lý Baliago".
 module.exports=function(pool,R,chat){
  const NHOM={Bali:[12,'Quản lý Baliago'],Bawin:[45,'Cán bộ BAWIN']}; // 28/12 anh Kỳ: đơn Bali vào nhóm Quản lý Baliago, đơn Bawin vào nhóm Cán bộ BAWIN
+ const NHOM_DON={Bali:NHOM.Bali,Bawin:[44,'TRUYỀN THÔNG - BAWIN']}; // 30/12 anh Kỳ: thông báo đơn đã duyệt của Bawin vào nhóm TRUYỀN THÔNG - BAWIN (phụ lục vẫn vào nhóm Quản lý)
  const N=R.noiBo,mo=x=>'/?pd=1'+(x.pk?'&k='+encodeURIComponent(x.pk):''); // bấm thông báo mở thẳng phiếu để Duyệt/Từ chối
  const gio=()=>new Date(Date.now()+7*3600e3).toISOString().replace(/^(\d+)-(\d+)-(\d+)T(\d+:\d+).*/,'$3/$2/$1 $4');
  let dang=false;
@@ -19,7 +20,7 @@ module.exports=function(pool,R,chat){
   const con=new Set(ds.map(x=>x.k)),xoa=[...cu.keys()].filter(k=>!con.has(k)); // duyệt/thu hồi rồi thì bỏ, gửi lại sẽ báo lại
   if(xoa.length)await pool.query('delete from chat_duyet_bao where k=any($1)',[xoa]);
   if(lanDau)await pool.query("insert into chat_cfg(k,v) values('duyet_bao_bat',now()::text) on conflict do nothing");
-  for(const d of await R.chay(()=>N.npChoGuiNhom())){const g=NHOM[d.nm]||NHOM.Bali;await chat.guiHeThong(g[0],d.text);await R.chay(()=>N.npDaGuiNhom(d.so,'Đã gửi nhóm '+g[1]+' · '+gio()));}
+  for(const d of await R.chay(()=>N.npChoGuiNhom())){const g=NHOM_DON[d.nm]||NHOM_DON.Bali;await chat.guiHeThong(g[0],d.text);await R.chay(()=>N.npDaGuiNhom(d.so,'Đã gửi nhóm '+g[1]+' · '+gio()));}
   // 29/12: phụ lục KD vừa gửi sản xuất → tin vào nhóm Quản lý của nhà máy, mỗi phụ lục 1 lần; lần đầu bật chỉ đánh dấu phụ lục đã gửi từ trước
   await pool.query('create table if not exists chat_pl_bao(so text primary key,luc timestamptz default now())');
   const plDau=!(await pool.query("select 1 from chat_cfg where k='pl_bao_bat'")).rows.length,plCu=new Set((await pool.query('select so from chat_pl_bao')).rows.map(r=>r.so));
