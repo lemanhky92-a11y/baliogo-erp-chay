@@ -592,8 +592,9 @@ SRV.huyDon = function(so){
   try{
     var S = npSheet_(), h = S.h, i = -1; for(var k=1;k<S.v.length;k++) if(String(S.v[k][0]) === String(so)){ i = k; break; }
     if(i < 0) throw new Error('Không thấy đơn ' + so);
-    var r = S.v[i]; if(String(r[h.indexOf('MA_NV')]) !== me.manv && !me.admin) throw new Error('Chỉ người xin nghỉ được huỷ đơn.');
-    if(r[h.indexOf('TRANG_THAI')] === NP_TT.OK && !me.admin) throw new Error('Đơn đã duyệt xong, nhờ HCNS huỷ.');
+    var r = S.v[i], ns = CAP[me.quyen.ns] >= 2; if(String(r[h.indexOf('MA_NV')]) !== me.manv && !me.admin && !ns) throw new Error('Chỉ người xin nghỉ được huỷ đơn.');
+    if(r[h.indexOf('TRANG_THAI')] === NP_TT.OK && !me.admin && !ns) throw new Error('Đơn đã duyệt xong, nhờ HCNS huỷ.');
+    if(String(r[h.indexOf('MA_NV')]) !== me.manv && h.indexOf('Y_KIEN') >= 0) r[h.indexOf('Y_KIEN')] = (r[h.indexOf('Y_KIEN')] ? r[h.indexOf('Y_KIEN')] + ' | ' : '') + me.ten + ': thu hồi (huỷ) đơn lúc ' + Utilities.formatDate(new Date(), x.tz, 'yyyy-MM-dd HH:mm');
     r[h.indexOf('TRANG_THAI')] = NP_TT.HUY; S.sh.getRange(i+1, 1, 1, h.length).setValues([r]);
     bust_();
     return npOut_(S, i);
@@ -606,11 +607,23 @@ SRV.rutDuyetDon = function(so){
     var S = npSheet_(), h = S.h, i = -1; for(var k=1;k<S.v.length;k++) if(String(S.v[k][0]) === String(so)){ i = k; break; }
     if(i < 0) throw new Error('Không thấy đơn ' + so);
     var r = S.v[i], C = function(n){ return h.indexOf(n); }, g = function(n){ return String(r[C(n)] || ''); }, tt = r[C('TRANG_THAI')];
+    var nowS = Utilities.formatDate(new Date(), x.tz, 'yyyy-MM-dd HH:mm');
+    if(tt === NP_TT.OK || tt === NP_TT.KO){
+      // Đơn đã xong (duyệt hoặc từ chối nhầm): chỉ HCNS (quyền Nhân sự từ Sửa) hoặc admin sửa lại; đơn quay về bước HCNS (từ chối ở bước trưởng BP thì về bước trưởng BP).
+      if(!me.admin && !(CAP[me.quyen.ns] >= 2)) throw new Error('Đơn đã xong, chỉ HCNS sửa lại được.');
+      var ve = tt === NP_TT.KO && g('TP_DUYET').indexOf('✗ ') === 0 ? 'TP' : 'NS';
+      (ve === 'TP' ? ['TP','NS','GD'] : ['NS','GD']).forEach(function(b){ if(C(b + '_DUYET') >= 0) r[C(b + '_DUYET')] = ''; if(C(b + '_LUC') >= 0) r[C(b + '_LUC')] = ''; });
+      r[C('TRANG_THAI')] = NP_TT[ve]; if(C('NGUOI_DUYET') >= 0) r[C('NGUOI_DUYET')] = ''; if(C('BAO_BLD') >= 0) r[C('BAO_BLD')] = '';
+      if(C('Y_KIEN') >= 0) r[C('Y_KIEN')] = (r[C('Y_KIEN')] ? r[C('Y_KIEN')] + ' | ' : '') + me.ten + ': sửa lại đơn đã ' + (tt === NP_TT.OK ? 'duyệt' : 'từ chối') + ' lúc ' + nowS;
+      ['TU_GIO','DEN_GIO'].forEach(function(c){ var k = C(c); if(k >= 0) S.sh.getRange(i+1, k+1).setNumberFormat('@'); });
+      S.sh.getRange(i+1, 1, 1, h.length).setValues([r]);
+      bust_();
+      return npOut_(S, i);
+    }
     var cu = tt === NP_TT.NS ? 'TP' : tt === NP_TT.GD ? 'NS' : '', sau = cu === 'TP' ? 'NS' : 'GD';
     if(!cu || g(cu + '_DUYET').indexOf('✓ ') !== 0 || g(sau + '_DUYET')) throw new Error('Đơn ' + so + ' không rút lại được: chỉ rút lại khi bước sau chưa duyệt.');
     var duoc = me.admin || (cu === 'TP' ? npTruong_(x, String(r[C('MA_NV')])) === me.manv : CAP[me.quyen.ns] >= 2);
     if(!duoc) throw new Error('Chỉ người đã duyệt bước này mới rút lại được.');
-    var nowS = Utilities.formatDate(new Date(), x.tz, 'yyyy-MM-dd HH:mm');
     r[C(cu + '_DUYET')] = ''; r[C(cu + '_LUC')] = ''; r[C('TRANG_THAI')] = NP_TT[cu];
     if(C('Y_KIEN') >= 0) r[C('Y_KIEN')] = (r[C('Y_KIEN')] ? r[C('Y_KIEN')] + ' | ' : '') + me.ten + ': rút lại duyệt lúc ' + nowS;
     ['TU_GIO','DEN_GIO'].forEach(function(c){ var k = C(c); if(k >= 0) S.sh.getRange(i+1, k+1).setNumberFormat('@'); });

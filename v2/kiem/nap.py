@@ -7,6 +7,8 @@ K = os.environ['Chat_bot_key']
 DB = sys.argv[1]
 # Bảng không cần cho bộ kiểm (lương, hồ sơ cá nhân, nhật ký lớn): không chép
 BO = {'kt_nkc', 'kt_nkc_ct', 'kt_nkc_th', 'zalo_cn_tin', 'zalo_cn_phien', 'nghi_phep', 'nhat_ky', 'bang_luong', 'co_cau_luong', 'duyet_luong', 'cham_cong', 'tang_ca', 'ho_so_giay_to', 'hop_dong', 'nguoi_dung_pin'}
+# Bảng chỉ tạo khung cột, không chép dòng (bộ kiểm tự tạo dữ liệu thử): đơn từ
+RONG = {'nghi_phep'}
 
 def B(b):
     r = urllib.request.Request('https://erp-baliogo.com/chat/api/bot-bang', data=json.dumps(b).encode(),
@@ -19,12 +21,12 @@ def psql(sql, data=None):
 
 tong = 0
 for t in B({})['bang']:
-    if t in BO: continue
+    if t in BO and t not in RONG: continue
     d = B({'bang': t, 'gioi_han': 1})
     if 'cot' not in d: print('bỏ qua', t, d.get('loi') or d); continue
     cot = d['cot']; ds = []
     # bảng nhỏ giữ đúng thứ tự dòng như bản thật (máy chủ có chỗ lấy "dòng đầu tiên", vd cấp PIN theo người dùng đầu)
-    ds = B({'bang': t, 'gioi_han': 2000})['ds']
+    ds = [] if t in RONG else B({'bang': t, 'gioi_han': 2000})['ds']
     if len(ds) == 2000:
         ds = []
         while True:
