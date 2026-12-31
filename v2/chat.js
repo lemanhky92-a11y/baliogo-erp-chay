@@ -178,7 +178,7 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
    const rs=await q(`select p.id,p.loai,p.ten,
      (select string_agg(ma,',') from chat_tv where phong_id=p.id and ma<>$1) as khac,
      (select count(*) from chat_tin t where t.phong_id=p.id and t.id>m.doc_den and t.tu<>$1) as chua,
-     (select row_to_json(x) from (select tu_ten,case when thu_hoi then 'Tin nhắn đã thu hồi' else noi_dung end as noi_dung,tep_ten,lk_tieu,luc,id from chat_tin where phong_id=p.id order by id desc limit 1) x) as cuoi,
+     (select row_to_json(x) from (select tu_ten,case when thu_hoi then 'Tin nhắn đã thu hồi' else noi_dung end as noi_dung,tep_ten,lk_tieu,luc,id,chuoi from chat_tin where phong_id=p.id order by id desc limit 1) x) as cuoi,
      exists(select 1 from chat_khoa k where k.phong_id=p.id and k.ma=$1) as khoa
      from chat_phong p join chat_tv m on m.phong_id=p.id and m.ma=$1`,[me.ma]);
    return rs.map(r=>({khoa:!!r.khoa,id:r.id,loai:r.loai,ten:r.loai==='nhom'?r.ten:(ten[r.khac]||r.khac||'(đã nghỉ)'),voi:r.loai==='dm'?r.khac:null,chua:Number(r.chua),cuoi:r.khoa&&r.cuoi?{luc:r.cuoi.luc,id:r.cuoi.id,noi_dung:'🔒 Đã khoá bằng mật khẩu'}:r.cuoi,sx:r.cuoi?r.cuoi.id:0})).sort((a,b)=>b.sx-a.sx);},

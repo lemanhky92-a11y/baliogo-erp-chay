@@ -117,6 +117,20 @@ const BAI=[
    if(toi[0]!=='trang chính')sai.push('Thông báo gửi tới: '+(toi.join(', ')||'không ai')+' (đúng: trang chính, kèm số tin)');
    let ok=false;for(let i=0;i<40&&!ok;i++){await ngu(250);const d=fr.contentDocument,ct=d&&d.getElementById('ct');ok=!!(ct&&ct.style.display==='flex'&&d.querySelector('#ctm .tm[data-id="'+tl+'"]'))}
    if(!ok)sai.push('Bấm thông báo không mở chuỗi có tin trả lời '+tl);if(!document.getElementById('chatBox').classList.contains('on'))sai.push('Khung chat không mở ra');
+   document.getElementById('chatBox').classList.remove('on');return sai}},
+ {ten:'Chat: tin mới nhất của nhóm nằm trong chuỗi cũ thì danh sách ghi ↩ và bấm vào mở đúng chuỗi, đúng tin',goc:'31/12 anh Kỳ: danh sách hiện tin nhắn anh Lâm (trả lời trong chuỗi đề xuất 14/12) nhưng bấm vào chỉ ra tin cuối nhóm, tìm rất khó',
+  f:async()=>{const sai=[],ngu=ms=>new Promise(r=>setTimeout(r,ms)),H={'content-type':'application/json','x-erp-token':encodeURIComponent(localStorage.getItem('erpTok')||'')};
+   const api=(h,b)=>fetch('/chat/api/'+h,{method:'POST',headers:H,body:JSON.stringify(b||{})}).then(r=>r.json());
+   const khac=(await api('nguoi')).map(x=>x.ma).find(m=>m&&m!==ME.ma);
+   const ph=(await api('tao-nhom',{ten:'Kiểm chuỗi cũ '+Date.now(),tv:[khac]})).id,goc=(await api('gui',{phong:ph,text:'Đề xuất cũ'})).id;
+   for(let i=0;i<40;i++)await api('gui',{phong:ph,text:'Tin dòng chính '+i});const tl=(await api('gui',{phong:ph,text:'Trả lời mới trong chuỗi cũ',chuoi:goc})).id;
+   document.getElementById('chatNut').click();const fr=document.querySelector('#chatBox iframe'),w=fr.contentWindow;for(let i=0;i<40&&!(w.me&&w.napDs);i++)await ngu(250);
+   await w.napDs();const d=fr.contentDocument,it=d.querySelector('#lst .it[data-id="'+ph+'"]');if(!it)return['Không thấy nhóm thử trong danh sách'];
+   if(!/↩/.test(it.textContent))sai.push('Dòng nhóm không ghi ↩ cho tin trả lời trong chuỗi: '+it.querySelector('.r2').textContent.slice(0,80));
+   it.click();let ok=false;for(let i=0;i<40&&!ok;i++){await ngu(250);const ct=d.getElementById('ct');ok=!!(ct&&ct.style.display==='flex'&&d.querySelector('#ctm .tm[data-id="'+tl+'"]'))}
+   if(!ok)sai.push('Bấm dòng nhóm không mở chuỗi có tin trả lời mới '+tl);
+   const ph2=(await api('tao-nhom',{ten:'Kiểm dòng chính '+Date.now(),tv:[khac]})).id;await api('gui',{phong:ph2,text:'Tin thường'});await w.napDs();d.querySelector('#lst .it[data-id="'+ph2+'"]').click();await ngu(800);
+   if(d.getElementById('ct').style.display==='flex')sai.push('Nhóm có tin cuối ở dòng chính mà vẫn bật khung chuỗi');
    document.getElementById('chatBox').classList.remove('on');return sai}}
 ];
 
