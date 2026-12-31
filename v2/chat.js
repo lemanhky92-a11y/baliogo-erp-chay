@@ -139,9 +139,10 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
     const sh=R.sheets.get('NGUOI_DUNG'),H=sh.data[0],iM=H.indexOf('MA_NV'),iN=H.indexOf('NHA_MAY'),nvS=R.sheets.get('NHAN_VIEN'),nh=nvS.data[0];
     if(iM<0||iN<0)throw new Error('Bảng người dùng chưa có cột MA_NV/NHA_MAY.');
     const bawin=new Set(nvS.data.slice(1).filter(r=>String(r[nh.indexOf('NHA_MAY')])==='Bawin').map(r=>String(r[nh.indexOf('MA_NV')])));
-    const ds=ma.map(m=>{if(!bawin.has(m))throw new Error('Mã '+m+' không phải nhân viên Bawin.');const r=sh.data.find((x,i)=>i&&String(x[iM])===m);if(!r)throw new Error('Mã '+m+' chưa có dòng người dùng.');return{m,r,cu:String(r[iN]||'')};});
-    if(!b.thu){ds.forEach(o=>{o.r[iN]='Bawin'});sh.dirty=true;R.G.CacheService.getScriptCache().removeAll(['erp_ver','rd_NGUOI_DUNG','rd_PHAN_QUYEN','rd_NHAN_VIEN']);}
-    return{thu:!!b.thu,ds:ds.map(o=>({ma:o.m,cu:o.cu,moi:'Bawin'}))};});},
+    const nm=b.ca_hai?'':'Bawin';// 31/12 anh Kỳ: b.ca_hai = mở khoá cho xem cả hai nhà máy (vd Huấn QA Bali hỗ trợ chất lượng Bawin)
+    const ds=ma.map(m=>{if(nm&&!bawin.has(m))throw new Error('Mã '+m+' không phải nhân viên Bawin.');const r=sh.data.find((x,i)=>i&&String(x[iM])===m);if(!r)throw new Error('Mã '+m+' chưa có dòng người dùng.');return{m,r,cu:String(r[iN]||'')};});
+    if(!b.thu){ds.forEach(o=>{o.r[iN]=nm});sh.dirty=true;R.G.CacheService.getScriptCache().removeAll(['erp_ver','rd_NGUOI_DUNG','rd_PHAN_QUYEN','rd_NHAN_VIEN']);}
+    return{thu:!!b.thu,ds:ds.map(o=>({ma:o.m,cu:o.cu,moi:nm||'Cả hai'}))};});},
   // 31/12: Trợ lý cấp tài khoản CHỈ XEM cho người chưa có dòng người dùng (anh Kỳ duyệt; không nâng quyền ai, không sửa dòng có sẵn)
   async 'bot-cap-xem'(me,b){if(me.ma!=='BOT')throw new Error('Lệnh này chỉ dành cho khoá Trợ lý.');
    const ma=String(b.ma||'').trim();if(!ma)throw new Error('Chưa có mã nhân viên.');
