@@ -379,6 +379,19 @@ header#side::after{content:"";position:absolute;top:0;right:0;bottom:0;width:3px
 #side .sbtn:hover{color:#fff;background:var(--sbg2)}
 #sideClose{display:none!important}
 #side #khoChips{padding:0 14px 10px;gap:5px}
+/* 31/12 ô chọn nhà máy: một khối rõ ràng, 3 nút to xếp dọc, nút đang chọn tô cam có dấu ✓ */
+#side #nmglob{margin:4px 14px 12px;padding:10px;border:1px solid var(--sln);border-radius:12px;background:var(--sbg2)}
+#nmglob .nmt{font:700 11px var(--f);letter-spacing:.08em;text-transform:uppercase;color:var(--smu);margin:0 0 8px 2px}
+#nmglob .nmb{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 6px;padding:8px 10px;border:1px solid var(--sln);border-radius:10px;background:transparent;color:var(--stx);font:600 14px var(--f);text-align:left;cursor:pointer}
+#nmglob .nmb:last-of-type{margin-bottom:0}
+#nmglob .nmb:hover{background:rgba(255,255,255,.06)}
+#nmglob .nmb small{display:block;font:500 11.5px var(--f);color:var(--smu)}
+#nmglob .nmb .nmc{margin-left:auto;font-size:15px;visibility:hidden}
+#nmglob .nmb[aria-pressed="true"]{background:var(--or);border-color:var(--or);color:#2A1D17}
+#nmglob .nmb[aria-pressed="true"] small{color:#4A3426}
+#nmglob .nmb[aria-pressed="true"] .nmc{visibility:visible}
+#nmglob .nmk{font:500 11.5px var(--f);color:var(--smu);margin:6px 2px 0}
+#topbar #nmNow{margin-left:auto;flex:0 0 auto;width:auto;height:auto;border:0;border-radius:999px;padding:6px 10px;background:var(--or);color:#2A1D17;font:700 12px var(--f);cursor:pointer;white-space:nowrap}
 #side #khoChips .chip{background:transparent;border-color:var(--sln);color:var(--smu);padding:4px 10px;font-size:12px}
 #side #khoChips .chip[aria-pressed="true"]{background:var(--or);border-color:var(--or);color:#2A1D17}
 #navcol{flex:1;overflow-y:auto;display:flex;flex-direction:column;padding:4px 10px 16px;scrollbar-width:thin;scrollbar-color:var(--sbg2) transparent}
@@ -583,7 +596,7 @@ const inK=k=>st.kho==='ALL'||k===st.kho;
 const KN=k=>M.KHO[k]||k||'';
 
 // ---------- khung ----------
-function chips(){$('khoChips').innerHTML=(st.mod==='kho'?`<span class="chip" style="pointer-events:none;border:0;opacity:.8">Nhà máy:</span>${[['ALL','Cả hai'],['Bali','Bali'],['Bawin','Bawin']].map(([k,t])=>`<button class="chip" aria-pressed="${(st.nm||'ALL')===k}" data-nmk="${k}">${t}</button>`).join('')}<span style="flex-basis:100%"></span>`:'')+[['ALL','Tất cả kho'],...Object.entries(M.KHO)].map(([k,t])=>`<button class="chip" aria-pressed="${st.kho===k}" data-k="${k}">${esc(t)}</button>`).join('')}
+function chips(){$('khoChips').innerHTML=[['ALL','Tất cả kho'],...Object.entries(M.KHO)].map(([k,t])=>`<button class="chip" aria-pressed="${st.kho===k}" data-k="${k}">${esc(t)}</button>`).join('')}
 function mods(){$('mods').innerHTML=MODS.map(([k,t])=>`<button role="tab" aria-selected="${st.mod===k}" data-mod="${k}">${ICON[k]}${t}</button>`).join('')}
 function tabs(){const nc=alerts().filter(a=>a.muc==='Cao').length,cho=M.phieu.filter(p=>p.ttkt!=='Đã hạch toán'&&inK(p.kho)).length;
  $('tabs').innerHTML=TABS[st.mod].map(([k,t])=>`<button role="tab" aria-selected="${st.tab[st.mod]===k}" data-t="${k}">${t}${k==='canh'&&nc?`<span class="badge-n">${nc}</span>`:''}${k==='cho'&&cho?`<span class="badge-n">${cho}</span>`:''}</button>`).join('')}
@@ -7395,10 +7408,13 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
 const SX_PL_BAT_BUOC=true;
 const NM_MAP={ALL:{mnm:'ALL',sxnm:''},Bali:{mnm:'NM1',sxnm:'Bali'},Bawin:{mnm:'NM2',sxnm:'Bawin'}};
 function nmApply(k){st.nm=k;const m=NM_MAP[k]||NM_MAP.ALL;st.mnm=m.mnm;st.sxnm=m.sxnm}
-function nmGlobDraw(){if(!ME)return;let d=$('nmglob');if(!d){d=document.createElement('div');d.id='nmglob';d.className='chips';d.setAttribute('role','group');d.setAttribute('aria-label','Chọn nhà máy');d.style.cssText='margin:6px 0 2px';$('khoChips').insertAdjacentElement('beforebegin',d)}
+function nmGlobDraw(){if(!ME)return;let d=$('nmglob');if(!d){d=document.createElement('div');d.id='nmglob';d.setAttribute('role','group');d.setAttribute('aria-label','Chọn nhà máy');$('khoChips').insertAdjacentElement('beforebegin',d)}
  const kh=ME.nm==='Bali'||ME.nm==='Bawin',cur=st.nm||'ALL';
- const L=kh?[[ME.nm,ME.nm==='Bali'?'Bali – Hưng Yên':'Bawin – Long An']]:[['ALL','Cả hai nhà máy'],['Bali','Bali – Hưng Yên'],['Bawin','Bawin – Long An']];
- d.innerHTML=`<span class="chip" style="pointer-events:none;border:0;opacity:.8">Nhà máy:</span>`+L.map(([k,t])=>`<button class="chip" aria-pressed="${cur===k}" data-nmk="${k}" ${kh?'style="pointer-events:none"':''}>${t}</button>`).join('')}
+ const T={ALL:['🏭','Cả hai nhà máy','Bali và Bawin cộng chung'],Bali:['🟠','Bali','Hưng Yên'],Bawin:['🟢','Bawin','Long An']};
+ const L=kh?[ME.nm]:['ALL','Bali','Bawin'];
+ d.innerHTML=`<div class="nmt">Đang xem nhà máy</div>`+L.map(k=>`<button class="nmb" aria-pressed="${cur===k}" data-nmk="${k}" ${kh?'style="pointer-events:none"':''}><span>${T[k][0]}</span><span>${T[k][1]}<small>${T[k][2]}</small></span><span class="nmc">✓</span></button>`).join('')+(kh?`<div class="nmk">🔒 Tài khoản của bạn chỉ xem nhà máy ${ME.nm}</div>`:'');
+ let n=$('nmNow');if(!n&&$('topbar')){n=document.createElement('button');n.id='nmNow';n.type='button';n.title='Đổi nhà máy';n.onclick=()=>{const m=$('sideMenu');if(m)m.click()};$('topbar').appendChild(n)}
+ if(n)n.textContent=T[cur]?(cur==='ALL'?'🏭 Cả hai NM':T[cur][0]+' '+T[cur][1]):''}
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-nmk]');if(!t||!M||!ME)return;if(ME.nm==='Bali'||ME.nm==='Bawin'){return}nmApply(t.dataset.nmk);render()},true);
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-sxnm]');if(!t||!M||!ME||ME.nm==='Bali'||ME.nm==='Bawin')return;const k=t.dataset.sxnm||'ALL';st.nm=k;st.mnm=(NM_MAP[k]||NM_MAP.ALL).mnm;_ns=null;try{model()}catch(er){}},true);
 {const g=render;render=function(){if(ME&&(ME.nm==='Bali'||ME.nm==='Bawin')&&st.nm!==ME.nm&&M){nmApply(ME.nm);_ns=null;model()}

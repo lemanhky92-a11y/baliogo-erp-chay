@@ -63,7 +63,14 @@ const BAI=[
    await RUN('psXacNhan',row.ID,1000,'',false,false);r=await luu();if(r.loi)sai.push('Đã duyệt mà vẫn không lưu được: '+r.loi);
    else{const t=await RUN('psTai');DB.t.PS_XUAT=t.t.PS_XUAT;const z=rows('PS_XUAT').find(z=>z.ID===row.ID);if(!z||z.SO_PHIEU!==r.so)sai.push('Dòng đã duyệt không gắn số phiếu '+r.so);
     if(rows('PS_XUAT').some(z=>z.SO_PHIEU===r.so&&z.ID!==row.ID))sai.push('Lưu phiếu lại ghi thêm dòng phát sinh mới')}
-   return sai}}
+   return sai}},
+ {ten:'Ô chọn nhà máy: một khối duy nhất trong menu, nút sáng đúng nhà máy đang xem, người khoá chỉ thấy nhà máy của mình',goc:'31/12 anh Kỳ: màn chọn nhà máy rối (Kho vận có 2 hàng "Nhà máy:", chữ nhỏ, không biết đang xem nhà máy nào)',
+  f:()=>{const sai=[],me0=ME.nm;try{for(const m of Object.keys(TABS))for(const nm of ['ALL','Bali','Bawin']){st.mod=m;nmApply(nm);render();
+    const s=document.getElementById('side'),k=s.querySelectorAll('[data-nmk]'),on=s.querySelectorAll('#nmglob [aria-pressed="true"]');
+    if(k.length!==3)sai.push(`${m} ${nm}: menu có ${k.length} nút nhà máy (phải đúng 3)`);if(on.length!==1||on[0].dataset.nmk!==nm)sai.push(`${m} ${nm}: nút sáng không khớp nhà máy đang xem`);
+    const t=document.getElementById('nmNow');if(!t||!t.textContent.trim())sai.push(`${m} ${nm}: thanh trên điện thoại không ghi nhà máy`)}
+   ME.nm='Bawin';st.mod='kho';render();const k=document.querySelectorAll('#nmglob [data-nmk]');if(k.length!==1||k[0].dataset.nmk!=='Bawin'||st.nm!=='Bawin')sai.push('Người khoá Bawin vẫn thấy/chọn được nhà máy khác')}
+   finally{ME.nm=me0;nmApply('ALL');render()}return [...new Set(sai)].slice(0,20)}}
 ];
 
 (async()=>{
