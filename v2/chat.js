@@ -142,6 +142,21 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
     const ds=ma.map(m=>{if(!bawin.has(m))throw new Error('Mã '+m+' không phải nhân viên Bawin.');const r=sh.data.find((x,i)=>i&&String(x[iM])===m);if(!r)throw new Error('Mã '+m+' chưa có dòng người dùng.');return{m,r,cu:String(r[iN]||'')};});
     if(!b.thu){ds.forEach(o=>{o.r[iN]='Bawin'});sh.dirty=true;R.G.CacheService.getScriptCache().removeAll(['erp_ver','rd_NGUOI_DUNG','rd_PHAN_QUYEN','rd_NHAN_VIEN']);}
     return{thu:!!b.thu,ds:ds.map(o=>({ma:o.m,cu:o.cu,moi:'Bawin'}))};});},
+  // 31/12: Trợ lý cấp tài khoản CHỈ XEM cho người chưa có dòng người dùng (anh Kỳ duyệt; không nâng quyền ai, không sửa dòng có sẵn)
+  async 'bot-cap-xem'(me,b){if(me.ma!=='BOT')throw new Error('Lệnh này chỉ dành cho khoá Trợ lý.');
+   const ma=String(b.ma||'').trim();if(!ma)throw new Error('Chưa có mã nhân viên.');
+   const kt=b.kt==='Xem'?'Xem':'';
+   return R.chay(()=>{
+    const nvS=R.sheets.get('NHAN_VIEN'),nh=nvS.data[0],nv=nvS.data.find((x,i)=>i&&String(x[nh.indexOf('MA_NV')])===ma);
+    if(!nv)throw new Error('Mã '+ma+' chưa có trong danh sách nhân sự.');
+    const nd=R.sheets.get('NGUOI_DUNG'),H=nd.data[0],pq=R.sheets.get('PHAN_QUYEN'),P=pq.data[0];
+    if(nd.data.some((x,i)=>i&&(String(x[H.indexOf('MA_NV')])===ma||String(x[H.indexOf('EMAIL')]).toLowerCase()===ma.toLowerCase())))throw new Error('Mã '+ma+' đã có tài khoản, lệnh này không sửa tài khoản có sẵn.');
+    const o={EMAIL:ma,HO_TEN:nv[nh.indexOf('HO_TEN')],PHONG:nv[nh.indexOf('MA_PB')],VAI_TRO:'Xem',KHO:'Tất cả',MA_NV:ma,NHA_MAY:''};
+    const q={EMAIL:ma,HO_TEN:o.HO_TEN,MA_NV:ma,KT:kt};
+    if(!b.thu){nd.data.push(H.map(h=>o[h]===undefined?'':o[h]));nd.dirty=true;
+     if(kt){const j=pq.data.findIndex((x,i)=>i&&String(x[P.indexOf('EMAIL')]).toLowerCase()===ma.toLowerCase());if(j>0)pq.data[j][P.indexOf('KT')]=kt;else pq.data.push(P.map(h=>q[h]===undefined?'':q[h]));pq.dirty=true;}
+     R.G.CacheService.getScriptCache().removeAll(['erp_ver','rd_NGUOI_DUNG','rd_PHAN_QUYEN']);}
+    return{thu:!!b.thu,ma,ten:o.HO_TEN,vai_tro:'Xem',ke_toan:kt||'Không'};});},
   async 'bot-bang'(me,b){if(me.ma!=='BOT')throw new Error('Lệnh này chỉ dành cho khoá Trợ lý.');
    const bang=String(b.bang||'').toLowerCase();
    if(!bang){const r=await pool.query("select table_name from information_schema.tables where table_schema='public' and table_name not like 'chat\\_%' and table_name not in ('he_thong','tai_khoan','nguoi_dung_pin') order by 1");return{bang:r.rows.map(x=>x.table_name)};}
