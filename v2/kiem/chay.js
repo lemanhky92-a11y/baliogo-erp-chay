@@ -131,6 +131,24 @@ const BAI=[
    if(!ok)sai.push('Bấm dòng nhóm không mở chuỗi có tin trả lời mới '+tl);
    const ph2=(await api('tao-nhom',{ten:'Kiểm dòng chính '+Date.now(),tv:[khac]})).id;await api('gui',{phong:ph2,text:'Tin thường'});await w.napDs();d.querySelector('#lst .it[data-id="'+ph2+'"]').click();await ngu(800);
    if(d.getElementById('ct').style.display==='flex')sai.push('Nhóm có tin cuối ở dòng chính mà vẫn bật khung chuỗi');
+   document.getElementById('chatBox').classList.remove('on');return sai}},
+ {ten:'Chat: xem được hết tin cũ (nút "Xem tin cũ hơn") khi mở nhóm thường lẫn mở từ thông báo/tìm kiếm',goc:'31/12 anh Hà: mở nhóm ERP cải tiến từ tin được tag chỉ thấy tin từ chiều hôm trước, không kéo lên xem tin cũ được; nhóm quá 200 tin cũng mất tin cũ',
+  f:async()=>{const sai=[],ngu=ms=>new Promise(r=>setTimeout(r,ms)),H={'content-type':'application/json','x-erp-token':encodeURIComponent(localStorage.getItem('erpTok')||'')};
+   const api=(h,b)=>fetch('/chat/api/'+h,{method:'POST',headers:H,body:JSON.stringify(b||{})}).then(r=>r.json());
+   const khac=(await api('nguoi')).map(x=>x.ma).find(m=>m&&m!==ME.ma);const N=230;
+   const ph=(await api('tao-nhom',{ten:'Kiểm tin cũ '+Date.now(),tv:[khac]})).id;let cuoi=0;
+   for(let i=0;i<N;i++)cuoi=(await api('gui',{phong:ph,text:'Tin số '+i})).id;
+   document.getElementById('chatNut').click();const fr=document.querySelector('#chatBox iframe'),w=fr.contentWindow;for(let i=0;i<40&&!(w.me&&w.napDs);i++)await ngu(250);
+   await w.napDs();const d=fr.contentDocument;
+   const kiem=async(cach)=>{for(let i=0;i<60&&!d.querySelector('#ms .row');i++)await ngu(250);await ngu(500);
+    if(!d.getElementById('cu'))sai.push(cach+': không có nút Xem tin cũ hơn (đang hiện '+d.querySelectorAll('#ms .row').length+' tin)');
+    for(let i=0;i<20&&d.getElementById('cu');i++){d.querySelector('#cu button').click();for(let k=0;k<40&&w.dangCu;k++)await ngu(150);await ngu(100)}
+    const ids=[...d.querySelectorAll('#ms .row')].map(r=>Number(r.id.slice(1))),tx=[...d.querySelectorAll('#ms .row .bb')].map(x=>x.textContent);
+    if(ids.length!==N)sai.push(cach+': sau khi bấm hết còn thấy '+ids.length+'/'+N+' tin');
+    if(ids.some((x,i)=>i&&x<=ids[i-1]))sai.push(cach+': tin cũ chèn sai thứ tự');if(!tx[0]||!/Tin số 0$/.test(tx[0].trim()))sai.push(cach+': tin đầu tiên không phải "Tin số 0": '+(tx[0]||'').slice(0,40));
+    if(d.querySelectorAll('#ms .ng').length!==1)sai.push(cach+': lặp dòng ngày ('+d.querySelectorAll('#ms .ng').length+')')};
+   d.querySelector('#lst .it[data-id="'+ph+'"]').click();await kiem('Mở nhóm thường');
+   w.moTin({phong:ph,id:cuoi});await kiem('Mở từ thông báo');
    document.getElementById('chatBox').classList.remove('on');return sai}}
 ];
 

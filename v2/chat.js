@@ -196,6 +196,7 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
   async 'them-tv'(me,b){await lamThanhVien(b.phong,me);const p=(await q('select loai from chat_phong where id=$1',[b.phong]))[0];if(!p||p.loai!=='nhom')throw new Error('Chỉ thêm người vào nhóm.');
    for(const m of (b.tv||[]))await pool.query('insert into chat_tv(phong_id,ma) values($1,$2) on conflict do nothing',[b.phong,String(m)]);return{ok:true};},
   async tin(me,b){await lamThanhVien(b.phong,me);await choXem(b.phong,me,b);const sau=Number(b.sau||0);
+   if(Number(b.truoc)>0){const cu=await q(`select ${COT} ${TU} where t.phong_id=$1 and t.id<$2 and t.chuoi is null order by t.id desc limit 50`,[b.phong,Number(b.truoc)]);cu.reverse();return{cu};} // 31/12 nút "Xem tin cũ hơn" (anh Hà): tải 50 tin gốc trước tin cũ nhất đang hiện
    const ds=await q(`select ${COT} ${TU} where t.phong_id=$1 and t.id>$2 and t.chuoi is null order by t.id desc limit 200`,[b.phong,sau]);ds.reverse();
    await pool.query('update chat_tv set doc_den=greatest(doc_den,(select coalesce(max(id),0) from chat_tin where phong_id=$1)) where phong_id=$1 and ma=$2',[b.phong,me.ma]);
    const tt=sau?await q(`select ${COT} ${TU} where t.phong_id=$1 and t.chuoi is null and t.id<=$2 order by t.id desc limit 60`,[b.phong,sau]):[];
