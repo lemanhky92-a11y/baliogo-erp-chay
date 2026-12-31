@@ -110,9 +110,11 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
    const ds=nv(),ky=ds.find(x=>x.ma==='LĐ03'),voi=ds.find(x=>x.ma===String(b.voi||''));
    if(!ky||!voi||voi.ma===ky.ma)throw new Error('Không tìm thấy người nhận.');
    const p=(await H['mo-dm'](ky,{voi:voi.ma})).id;return H.gui({ma:ky.ma,ten:ky.ten},{phong:p,text:b.text});},
-  // 30/12 anh Kỳ cho phép: Trợ lý CHỈ ĐỌC riêng cuộc trò chuyện của anh Kỳ (LĐ03) với Phương HCNS Bawin (00088), kể cả tải file (b.tep = id tệp). Không đánh dấu đã đọc. Chat riêng khác vẫn không đọc được.
+  // 30/12 anh Kỳ cho phép: Trợ lý CHỈ ĐỌC riêng cuộc trò chuyện của anh Kỳ (LĐ03) với Phương HCNS Bawin (00088), kể cả tải file (b.tep = id tệp). Không đánh dấu đã đọc.
+  // 31/12 anh Kỳ cho đọc TẤT CẢ chat riêng của anh Kỳ: b.voi = mã người kia (mặc định 00088); b.ds = true trả danh sách các chat riêng của anh Kỳ. Chat riêng giữa nhân sự với nhau vẫn không đọc được.
   async 'bot-rieng-doc'(me,b){if(me.ma!=='BOT')throw new Error('Lệnh này chỉ dành cho khoá Trợ lý.');
-   const p=(await q('select id from chat_phong where khoa=$1',['dm:'+['LĐ03','00088'].sort().join('|')]))[0];if(!p)return{ds:[]};
+   if(b.ds)return{ds:await q(`select p.id,p.khoa,(select max(luc) from chat_tin where phong_id=p.id) as cuoi from chat_phong p where p.loai='dm' and p.khoa like 'dm:%' and 'LĐ03'=any(string_to_array(substr(p.khoa,4),'|')) order by cuoi desc nulls last`,[])};
+   const p=(await q('select id from chat_phong where khoa=$1',['dm:'+['LĐ03',String(b.voi||'00088')].sort().join('|')]))[0];if(!p)return{ds:[]};
    if(b.tep){const r=await q('select t.ten,t.loai,t.du_lieu from chat_tep t join chat_tin g on g.tep_id=t.id where t.id=$1 and g.phong_id=$2 limit 1',[b.tep,p.id]);
     if(!r.length)throw new Error('File không nằm trong cuộc trò chuyện này.');return{ten:r[0].ten,loai:r[0].loai,b64:r[0].du_lieu.toString('base64')};}
    return{phong:p.id,ds:await q(`select ${COT} ${TU} where t.phong_id=$1 order by t.id desc limit 200`,[p.id])};},
