@@ -7023,6 +7023,8 @@ function nmDong(r){if(!r)return '';
  if(r.MA_LSX){const b=SX().by[r.MA_LSX];if(b&&b.nm)return nmOf(b.nm)}
  if(r.SO_PO){const U=MU();if(_nmPoK!==U){_nmPoK=U;_nmPo={};U.L.forEach(d=>_nmPo[String(d.so).toUpperCase()]=d.nm==='NM2'?'Bawin':'Bali')}const k=_nmPo[String(r.SO_PO).toUpperCase()];if(k)return k;if(/^(NM2-|BW-)/i.test(r.SO_PO))return 'Bawin';if(/^BL-/i.test(r.SO_PO))return 'Bali'}
  if(r.ID_KIEM){const q=(rowsGoc||rows)('QC_KIEM').find(x=>x.ID===r.ID_KIEM);if(q&&q!==r)return nmDong(q)}
+ // 31/12 (Vy QC Bawin): phiếu kiểm không theo PO/bồn thì lấy nhà máy của người kiểm, để người bị khoá một nhà máy vẫn thấy phiếu mình lập
+ if(r.NGUOI_KIEM){const k=String(r.NGUOI_KIEM).trim().toLowerCase(),n=(rowsGoc||rows)('NHAN_VIEN').find(x=>String(x.HO_TEN||'').trim().toLowerCase()===k);if(n)return nmOf(n.NHA_MAY)}
  return ''}
 const nmLoc=r=>!nmChon()||nmDong(r)===nmChon();
 const nmNV=n=>!nmChon()||(!!n&&nmOf(n.NHA_MAY)===nmChon());

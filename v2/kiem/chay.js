@@ -86,6 +86,12 @@ const BAI=[
     const t=document.getElementById('nmNow');if(!t||!t.textContent.trim())sai.push(`${m} ${nm}: thanh trên điện thoại không ghi nhà máy`)}
    ME.nm='Bawin';st.mod='kho';render();const k=document.querySelectorAll('#nmglob [data-nmk]');if(k.length!==1||k[0].dataset.nmk!=='Bawin'||st.nm!=='Bawin')sai.push('Người khoá Bawin vẫn thấy/chọn được nhà máy khác')}
    finally{ME.nm=me0;nmApply('ALL');render()}return [...new Set(sai)].slice(0,20)}},
+ {ten:'Chất lượng: phiếu kiểm không theo PO vẫn hiện ở nhà máy của người kiểm (người khoá một nhà máy thấy phiếu mình lập)',goc:'31/12 Vy QC Bawin bị khoá về Bawin thì mất 2 phiếu lon Hào Gia Phát lập bằng "Phiếu kiểm không theo PO", không vào sửa bổ sung PO được',
+  f:()=>{const sai=[],NV={};rowsGoc('NHAN_VIEN').forEach(n=>{if(n.HO_TEN)NV[String(n.HO_TEN).trim().toLowerCase()]=nmOf(n.NHA_MAY)});
+   const kp=rowsGoc('QC_KIEM').filter(r=>!r.SO_PO&&!r.MA_LSX&&NV[String(r.NGUOI_KIEM||'').trim().toLowerCase()]);if(!kp.length)sai.push('bản sao không có phiếu kiểm không theo PO nào để thử');
+   try{st.mod='qc';st.tab.qc='kiem';for(const nm of ['Bali','Bawin']){nmApply(nm);render();const co=new Set(QC().L.map(q=>q.ID));
+    kp.filter(r=>NV[String(r.NGUOI_KIEM).trim().toLowerCase()]===nm).forEach(r=>{if(!co.has(r.ID))sai.push(`${nm}: thiếu phiếu ${r.ID} (${r.NGUOI_KIEM})`)})}}
+   finally{nmApply('ALL');render()}return sai.slice(0,20)}},
  {ten:'Đơn từ: HCNS sửa lại hoặc thu hồi được đơn đã duyệt/từ chối nhầm',goc:'31/12 Nam bấm nhầm xác nhận đơn tăng ca NP0332 (anh Hậu), không sửa được',
   f:async()=>{const sai=[],o=r=>{patchRow(r);return Object.fromEntries(r.h.map((k,i)=>[k,r.row[i]]))},ma=String((rows('NHAN_VIEN').find(n=>n.MA_NV&&String(n.MA_NV)!==String(ME.manv)&&!laBawinNV(String(n.MA_NV)))||{}).MA_NV||'');
    if(!ma)return['Không có nhân viên Bali để thử'];
