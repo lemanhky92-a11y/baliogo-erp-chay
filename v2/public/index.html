@@ -7534,7 +7534,7 @@ function pdItems(){
   const steps=[{ten:'Gửi',nguoi:n.HO_TEN||r.MA_NV,kq:['Đã gửi','ok'],nx:'',luc:r.NGAY_TAO||''}];
   [['TP','TRƯỞNG PHÒNG'],['NS','NHÂN SỰ'],['GD','GIÁM ĐỐC']].forEach(([k,t])=>{const v=r[k+'_DUYET'];if(v||b===k)steps.push({ten:t,nguoi:ten1(v)||(b===k?pdCho('np:'+r.SO_DON,''):''),kq:kq(v,b===k),nx:'',luc:r[k+'_LUC']||''})});
   const todo=toiDuyet(r),daLam=[r.TP_DUYET,r.NS_DUYET,r.GD_DUYET].some(v=>v&&ten1(v)===ME.ten);
-  L.push({key:'np:'+r.SO_DON,src:'np',r,tt,title:(r.LOAI_DON||'Nghỉ phép')+' · '+(r.LOAI_NGHI||'')+' · '+npKhoang(r),loaiTen:r.LOAI_DON||'Nghỉ phép',nguoi:n.HO_TEN||r.MA_NV,pb:(rows('DM_PHONG_BAN').find(p=>String(p.MA_PB)===String(n.MA_PB))||{}).TEN_PB||n.MA_PB||'',luc:r.NGAY_TAO||'',lucCuoi:r.NGAY_TAO||'',steps,todo,done:daLam&&!todo,sent:String(r.MA_NV)===String(ME.manv)});
+  L.push({key:'np:'+r.SO_DON,src:'np',r,tt,title:(r.LOAI_DON||'Nghỉ phép')+' · '+(r.LOAI_NGHI||'')+' · '+npKhoang(r),loaiTen:r.LOAI_DON||'Nghỉ phép',nguoi:n.HO_TEN||r.MA_NV,pb:(rows('DM_PHONG_BAN').find(p=>String(p.MA_PB)===String(n.MA_PB))||{}).TEN_PB||n.MA_PB||'',luc:r.NGAY_TAO||'',lucCuoi:r.NGAY_TAO||'',steps,todo,done:(daLam||(isNsEdit()&&(tt===NPT.OK||tt===NPT.KO)))&&!todo,sent:String(r.MA_NV)===String(ME.manv)});
  });
  return L.sort((a,b)=>String(b.luc).localeCompare(String(a.luc)));
 }

@@ -87,12 +87,14 @@ const BAI=[
    ME.nm='Bawin';st.mod='kho';render();const k=document.querySelectorAll('#nmglob [data-nmk]');if(k.length!==1||k[0].dataset.nmk!=='Bawin'||st.nm!=='Bawin')sai.push('Người khoá Bawin vẫn thấy/chọn được nhà máy khác')}
    finally{ME.nm=me0;nmApply('ALL');render()}return [...new Set(sai)].slice(0,20)}},
  {ten:'Đơn từ: HCNS sửa lại hoặc thu hồi được đơn đã duyệt/từ chối nhầm',goc:'31/12 Nam bấm nhầm xác nhận đơn tăng ca NP0332 (anh Hậu), không sửa được',
-  f:async()=>{const sai=[],o=r=>Object.fromEntries(r.h.map((k,i)=>[k,r.row[i]])),ma=String((rows('NHAN_VIEN').find(n=>n.MA_NV&&String(n.MA_NV)!==String(ME.manv)&&!laBawinNV(String(n.MA_NV)))||{}).MA_NV||'');
+  f:async()=>{const sai=[],o=r=>{patchRow(r);return Object.fromEntries(r.h.map((k,i)=>[k,r.row[i]]))},ma=String((rows('NHAN_VIEN').find(n=>n.MA_NV&&String(n.MA_NV)!==String(ME.manv)&&!laBawinNV(String(n.MA_NV)))||{}).MA_NV||'');
    if(!ma)return['Không có nhân viên Bali để thử'];
    const moi=async()=>o(await RUN('guiDonNghi',{MA_NV:ma,LOAI_DON:'Tăng ca',LOAI_NGHI:'Ngày thường',TU_NGAY:NOW,TU_GIO:'07:00',DEN_GIO:'07:30',LY_DO:'kiểm tự động'}));
    const duyet=async(so,ok)=>o(await RUN('duyetDon',so,ok,ok?'':'kiểm tự động'));
    let d=await moi();while(d.TRANG_THAI!==NPT.OK&&buocCua(d))d=await duyet(d.SO_DON,true);
    if(d.TRANG_THAI!==NPT.OK)return['Không đưa được đơn thử tới Đã duyệt: '+d.TRANG_THAI];
+   {const ad=ME.admin,q=ME.quyen,t=ME.ten,m0=st.mod,g0=st.pdg,o0=st.pdq,thay=(ns)=>{ME.admin=false;ME.ten='Người kiểm thử';ME.quyen=Object.assign({},q,{ns});st.mod='toi';st.tab.toi='pd';st.pdsub='tt';st.pdg='done';st.pdq='';render();return !!document.querySelector(`[data-pdk="np:${d.SO_DON}"]`)};
+    try{if(!thay('Sửa'))sai.push('HCNS không thấy đơn đã duyệt do người khác duyệt ở Phê duyệt › Xong');if(thay('Xem'))sai.push('Người không phải HCNS thấy đơn người khác ở mục Xong')}finally{ME.admin=ad;ME.quyen=q;ME.ten=t;st.mod=m0;st.pdg=g0;st.pdq=o0;render()}}
    const r1=o(await RUN('rutDuyetDon',d.SO_DON));if(r1.TRANG_THAI!==NPT.NS||r1.NS_DUYET||r1.NGUOI_DUYET||r1.BAO_BLD)sai.push(`Sửa lại đơn đã duyệt: ${r1.TRANG_THAI}, NS_DUYET="${r1.NS_DUYET}", BAO_BLD="${r1.BAO_BLD}" (đúng: về Chờ HCNS xác nhận, xoá người duyệt)`);
    const r2=await duyet(d.SO_DON,false);if(r2.TRANG_THAI!==NPT.KO)sai.push('Sau khi sửa lại không từ chối được: '+r2.TRANG_THAI);
    const r3=o(await RUN('huyDon',d.SO_DON));if(r3.TRANG_THAI!==NPT.HUY)sai.push('Thu hồi đơn không về Đã huỷ: '+r3.TRANG_THAI);
