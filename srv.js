@@ -251,6 +251,7 @@ function nangCap_(){
   try{ sxSua12B044_(); }catch(e){} // 26/12: sửa một lần bồn 12B044 (sx_srv.js, anh Kỳ duyệt)
   try{ npSuaNuaNgay_(); }catch(e){}
   try{ sxSuaCanKH_(); }catch(e){} // 30/12: sửa số can kế hoạch bồn cũ (11B083...)
+  try{ sxSuaSoKhBw_(); }catch(e){} // 31/12: KHSX Bawin 02/01/2027 đánh nhầm số 10, đổi về 01
   try{ sxYcNmPl_(); }catch(e){} // 30/12: yêu cầu SX của phụ lục Bawin từng ghi nhầm Bali, dựng lại đúng nhà máy
   try{ npBawinChuyen_(); }catch(e){} // 28/12: đơn Bawin kẹt ở bước trưởng BP (trưởng phòng là người Bali) chuyển sang HCNS theo quy trình mới // 26/12: 22 đơn nghỉ nửa ngày đã duyệt bị tính 1 ngày (anh Kỳ duyệt sửa về 0,5)
   var cc = ss.getSheetByName('CO_CAU_LUONG');

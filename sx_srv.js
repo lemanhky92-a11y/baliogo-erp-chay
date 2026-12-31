@@ -31,8 +31,19 @@ if(SCHEMA < 53) SCHEMA = 53; // 28/12/2026: cột TRUONG_BAWIN (DM_PHONG_BAN) + 
 if(SCHEMA < 54) SCHEMA = 54; // 30/12/2026: chạy sxYcNmPl_ một lần
 // 30/12/2026: phụ lục chọn nhà máy Bawin (PL_JSON.nm = NM2) mà yêu cầu SX đang ghi Bali (sxYcTuDon_ từng gán cứng Bali): dựng lại các đơn đó. Chạy lại vô hại.
 if(SCHEMA < 55) SCHEMA = 55; // 30/12/2026: chạy sxSuaCanKH_ một lần
+if(SCHEMA < 56) SCHEMA = 56; // 31/12/2026: chạy sxSuaSoKhBw_ một lần
 // 30/12/2026 (anh Hà tin 2627, anh Kỳ: lỗi ở đâu sửa ở đấy): bồn cũ lập trước khi KHSX tự tính số can (26/12) ghi SL_CAN_KH lệch với thùng × can/thùng
 // (11B083: 155 thùng × 2 can mà ghi 930 can → KH hiện 8.928 lít thay vì 2.976). Sửa đúng các dòng dưới, chỉ khi còn giá trị cũ; chạy lại vô hại.
+function sxSuaSoKhBw_(){ var CU = 'KHSX 10', MOI = 'KHSX 01', NG = '2027-01-02', L = sxDoc_('LENH_SX'), h = L.h, c = function(k){ return h.indexOf(k); }, n = 0, trung = false;
+  L.v.forEach(function(x){ if(String(x[c('NHA_MAY')]) === 'Bawin' && String(sxS_(x[c('NGAY')])).slice(0, 7) === '2027-01' && String(x[c('SO_KHSX')]) === MOI) trung = true; });
+  if(trung) return;
+  L.v.forEach(function(x){ if(String(x[c('NHA_MAY')]) === 'Bawin' && String(x[c('SO_KHSX')]) === CU && String(sxS_(x[c('NGAY')])).slice(0, 10) === NG){ x[c('SO_KHSX')] = MOI; if(c('MA_KHSX') >= 0) x[c('MA_KHSX')] = 'BW27-KH01'; n++; } });
+  if(!n) return; sxGhi_(L, L.v);
+  var LN = sxDoc_('KHSX_LAN'), lh = LN.h, k = function(x){ return lh.indexOf(x); };
+  LN.v.forEach(function(x){ if(String(x[k('NHA_MAY')]) === 'Bawin' && String(x[k('SO_KHSX')]) === CU && String(sxS_(x[k('NGAY_KH')])).slice(0, 10) === NG){ x[k('SO_KHSX')] = MOI; x[k('ID')] = 'Bawin|' + MOI + '|' + NG + '|' + x[k('LAN')]; } });
+  sxGhi_(LN, LN.v);
+  try{ nkGhi_([{nguoi:'Trợ lý ERP', tk:'he-thong', vt:'Hệ thống', hd:'Sửa', ph:'sx', bang:'Kế hoạch sản xuất', dt:'Bawin ' + NG, mt:'Kế hoạch Bawin ngày 02/01/2027 bị đánh số nối tiếp tháng 12 (KHSX 10), đổi về KHSX 01 (' + n + ' bồn)'}]); }catch(e){}
+}
 function sxSuaCanKH_(){ var SUA = {'BL26-11B083:1':930, 'BL26-12B018:2':619, 'BL26-11B096:1':248, 'BW26-12B020:1':155, 'BW26-12B021:1':155}, T = sxDoc_('LSX_TP'), h = T.h, c = function(k){ return h.indexOf(k); }, doi = {}, mt = [];
   T.v.forEach(function(x){ var id = String(x[c('ID')]); if(!(id in SUA) || Number(x[c('SL_CAN_KH')]) !== SUA[id]) return; var moi = (Number(x[c('SL_THUNG_KH')]) || 0) * (Number(x[c('CAN_THUNG')]) || 1); x[c('SL_CAN_KH')] = moi; doi[String(x[c('MA_LSX')])] = 1; mt.push(id + ': ' + SUA[id] + ' → ' + moi + ' can'); });
   if(!mt.length) return; sxGhi_(T, T.v);

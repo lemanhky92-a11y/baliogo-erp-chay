@@ -19,6 +19,15 @@ const BAI=[
    finally{console.error=ce}return sai}},
  {ten:'Theo dõi KH: chọn nhà máy nào chỉ hiện dòng nhà máy đó',goc:'30/12 anh Hà: chọn Bawin nhảy qua Bali',
   f:()=>{const sai=[];st.mod='sx';st.tab.sx='tdk';for(const nm of ['Bali','Bawin']){nmApply(nm);render();tkModel().L.forEach(o=>{if(o.nm!==nm)sai.push(`${nm}: ${o.tp} thuộc ${o.nm}`)})}return sai.slice(0,20)}},
+ {ten:'Lập KHSX mới: đổi ngày sang tháng khác hoặc đổi nhà máy thì số KHSX đánh lại theo tháng và nhà máy đó',goc:'31/12 anh Hà lập KHSX Bawin ngày 02/01/2027 nhưng số nhảy KHSX 10 (nối tiếp tháng 12) thay vì KHSX 01',
+  f:()=>{const sai=[],A=SX();st.mod='sx';st.tab.sx='kh';
+   const tiep=(nm,ngay)=>{let t=0;A.B.forEach(b=>{if(b.nm===nm&&b.ky===ngay.slice(0,7)){const m=/(\d+)/.exec(b.SO_KHSX||'');if(m)t=Math.max(t,+m[1])}});return 'KHSX '+String(t+1).padStart(2,'0')};
+   const thang=[...new Set(A.B.map(b=>b.ky).filter(Boolean))].sort(),ngs=[thang[thang.length-1]+'-15','2027-06-15'].concat(thang.slice(-3,-1).map(k=>k+'-15'));
+   ['Bali','Bawin'].forEach(nm0=>{nmApply(nm0);render();
+    ['Bali','Bawin'].forEach(nm=>ngs.forEach(ng=>{sxKhMoi();const fN=$('sxk_nm'),fD=$('sxk_ngay');if(!fN||!fD){sai.push('không mở được form lập KHSX');return}
+     fN.value=nm;fN.dispatchEvent(new Event('change',{bubbles:true}));const d2=$('sxk_ngay');d2.value=ng;d2.dispatchEvent(new Event('change',{bubbles:true}));
+     const so=$('sxk_so').value,mong=tiep(nm,ng);if(so!==mong)sai.push(`mở ở ${nm0}, chọn ${nm} ngày ${ng}: số ${so}, đúng phải ${mong}`);closeSheet&&closeSheet()}))});
+   sxkh=null;return [...new Set(sai)].slice(0,20)}},
  {ten:'Theo dõi KH: ở Cả hai, mã có ở cả Bali và Bawin ghi rõ nhà máy trên từng dòng',goc:'30/12 anh Hà tưởng mã TP3NGI0121X2 bị lập trùng (một dòng Bali, một dòng Bawin)',
   f:()=>{const sai=[];st.mod='sx';st.tab.sx='tdk';st.tkq='';nmApply('ALL');render();const c={};tkModel().L.forEach(o=>{(c[o.tp]=c[o.tp]||[]).push(o.nm)});
    const nm={};document.querySelectorAll('[data-tknm]').forEach(e=>{const tr=e.closest('tr'),m=tr&&/(TP\w+)/.exec(tr.textContent);if(m)(nm[m[1]]=nm[m[1]]||new Set()).add(e.dataset.tknm)});
