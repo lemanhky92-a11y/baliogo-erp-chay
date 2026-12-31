@@ -132,6 +132,16 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
     if(b.thu)return kq;
     moi.forEach(o=>{const r=H.map(h=>o[h]===undefined||o[h]===null?'':o[h]),j=cu.get(o.ID);if(j)sh.data[j]=r;else{sh.data.push(r);cu.set(o.ID,sh.data.length-1)}});
     sh.dirty=true;return kq;});},
+  // 31/12 anh Kỳ duyệt: Trợ lý khoá tài khoản nhân viên Bawin chỉ xem, lập phiếu cho nhà máy Bawin (NGUOI_DUNG.NHA_MAY = Bawin). Chỉ nhận người có NHAN_VIEN.NHA_MAY = Bawin. b.ma = mã hoặc mảng mã; b.thu = chỉ xem trước.
+  async 'bot-nha-may'(me,b){if(me.ma!=='BOT')throw new Error('Lệnh này chỉ dành cho khoá Trợ lý.');
+   const ma=[].concat(b.ma||[]).map(String);if(!ma.length)throw new Error('Chưa có mã nhân viên.');
+   return R.chay(()=>{
+    const sh=R.sheets.get('NGUOI_DUNG'),H=sh.data[0],iM=H.indexOf('MA_NV'),iN=H.indexOf('NHA_MAY'),nvS=R.sheets.get('NHAN_VIEN'),nh=nvS.data[0];
+    if(iM<0||iN<0)throw new Error('Bảng người dùng chưa có cột MA_NV/NHA_MAY.');
+    const bawin=new Set(nvS.data.slice(1).filter(r=>String(r[nh.indexOf('NHA_MAY')])==='Bawin').map(r=>String(r[nh.indexOf('MA_NV')])));
+    const ds=ma.map(m=>{if(!bawin.has(m))throw new Error('Mã '+m+' không phải nhân viên Bawin.');const r=sh.data.find((x,i)=>i&&String(x[iM])===m);if(!r)throw new Error('Mã '+m+' chưa có dòng người dùng.');return{m,r,cu:String(r[iN]||'')};});
+    if(!b.thu){ds.forEach(o=>{o.r[iN]='Bawin'});sh.dirty=true;R.G.CacheService.getScriptCache().removeAll(['erp_ver','rd_NGUOI_DUNG','rd_PHAN_QUYEN','rd_NHAN_VIEN']);}
+    return{thu:!!b.thu,ds:ds.map(o=>({ma:o.m,cu:o.cu,moi:'Bawin'}))};});},
   async 'bot-bang'(me,b){if(me.ma!=='BOT')throw new Error('Lệnh này chỉ dành cho khoá Trợ lý.');
    const bang=String(b.bang||'').toLowerCase();
    if(!bang){const r=await pool.query("select table_name from information_schema.tables where table_schema='public' and table_name not like 'chat\\_%' and table_name not in ('he_thong','tai_khoan','nguoi_dung_pin') order by 1");return{bang:r.rows.map(x=>x.table_name)};}
