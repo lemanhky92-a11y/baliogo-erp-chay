@@ -50,8 +50,9 @@ const BAI=[
  {ten:'Đơn nghỉ: trong ngày ≤ 4,5 giờ làm là nửa ngày',goc:'26/12 anh Hà: nghỉ 07:30–11:30 bị trừ 1 ngày phép',
   f:()=>{const sai=[];[['07:30','11:30',true],['13:00','17:00',true],['07:30','17:00',false],['07:30','13:00',true],['17:00','07:30',false]].forEach(([a,b,k])=>{if(npNua(a,b)!==k)sai.push(`${a}–${b}: npNua=${npNua(a,b)}, đúng là ${k}`)});return sai}},
  {ten:'Xuất vượt phụ lục: Kinh doanh phải duyệt TRƯỚC thì Kho mới lưu được phiếu',goc:'30/12 anh Kỳ: 27 dòng hàng phát sinh Kho đã xuất trước, Kinh doanh không xác nhận dòng nào',
-  f:async()=>{const sai=[],o=banList().find(o=>['Mới','Chuẩn bị hàng'].includes(o.tt)&&o.lines.some(l=>l.sl>(l.xuat||0)));if(!o)return['Không có đơn bán mở để thử'];
-   const l=o.lines.find(l=>l.sl>(l.xuat||0)),kho=(rows('DM_HANG').find(r=>r.MA_HANG===l.ma)||{}).KHO_MAC_DINH||'TP';
+  f:async()=>{const sai=[],tonBali=ma=>{const x=((M.byMa[ma]||{}).s||{}).Bali;return x?x.dk+x.n-x.x:0},du=l=>l.sl>(l.xuat||0)&&tonBali(l.ma)>=l.sl-(l.xuat||0)+3; // chọn mã đủ tồn Bali, để chỉ kiểm việc duyệt chứ không vướng chặn vượt tồn
+   const o=banList().find(o=>['Mới','Chuẩn bị hàng'].includes(o.tt)&&o.lines.some(du));if(!o)return['Không có đơn bán mở có mã đủ tồn để thử'];
+   const l=o.lines.find(du),kho=(rows('DM_HANG').find(r=>r.MA_HANG===l.ma)||{}).KHO_MAC_DINH||'TP';
    const p={kho,nm:'Bali',loainv:'XUAT_BAN',ngay:NOW,dt:o.kh,ct:o.so,psly:'kiểm tự động',ghichu:'',bophan:'',lines:[{ma:l.ma,sl:(l.sl-(l.xuat||0))+3,po:o.so}]};
    const luu=async()=>{try{return await RUN('savePhieu',p)}catch(e){return{loi:e.message}}};
    let r=await luu();if(!r.loi)sai.push('Lưu được phiếu vượt phụ lục khi chưa xin duyệt ('+r.so+')');else if(!/chưa được Kinh doanh duyệt/.test(r.loi))sai.push('Lỗi lạ khi chưa xin: '+r.loi);
