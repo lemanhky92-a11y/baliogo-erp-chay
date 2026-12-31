@@ -41,7 +41,7 @@
    if(s){return tatPush().then(function(){alert('Đã tắt thông báo trên máy này.')})}
    return dkPush().then(function(){alert('Đã bật thông báo tin nhắn mới trên máy này.')})}).catch(function(e){alert('Không bật được thông báo: '+(e.message||e))})};
  if(coPush){bell(false);navigator.serviceWorker.register('/sw.js').then(function(){return navigator.serviceWorker.ready}).then(function(r){return r.pushManager.getSubscription()}).then(function(s){if(s&&Notification.permission==='granted')dkPush()}).catch(function(){});
-  navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.chat==='mo'){mo();fr.contentWindow.postMessage({chat:'mo-phong',p:e.data.p},location.origin)}})}
+  navigator.serviceWorker.addEventListener('message',function(e){var d=e.data;if(d&&d.chat==='mo'){mo();if(blank())fr.contentWindow.location.replace('/chat?nhung=1&p='+(d.p||'')+(d.t?'&t='+d.t:''));else fr.contentWindow.postMessage({chat:'mo',p:d.p,t:d.t},location.origin)}})}
  var qs=new URLSearchParams(location.search).get('chat');if(qs){mo();setTimeout(function(){fr&&fr.contentWindow.postMessage({chat:'mo-phong',p:qs},location.origin)},1800)}
  window.addEventListener('message',function(e){if(e.origin!==location.origin)return;var d=e.data||{};
   if(d.chat==='goi'&&window.chatGoi){window.chatGoi(d.ma,d.ten)}

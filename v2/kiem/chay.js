@@ -99,7 +99,23 @@ const BAI=[
    let e=await moi();if(buocCua(e)==='TP'){e=await duyet(e.SO_DON,false);const r4=o(await RUN('rutDuyetDon',e.SO_DON));if(r4.TRANG_THAI!==NPT.TP||r4.TP_DUYET)sai.push('Sửa lại đơn bị trưởng BP từ chối: '+r4.TRANG_THAI+' (đúng: về Chờ trưởng BP duyệt)');}
    await RUN('huyDon',e.SO_DON);
    const ad=ME.admin,q=ME.quyen;try{ME.admin=false;ME.quyen=Object.assign({},q,{ns:'Sửa'});if(!coTheRut(d)||!coTheRut(r2))sai.push('HCNS không thấy nút Sửa lại trên đơn đã xong');ME.quyen=Object.assign({},q,{ns:'Xem'});if(coTheRut(d))sai.push('Người không phải HCNS cũng thấy nút Sửa lại')}finally{ME.admin=ad;ME.quyen=q}
-   return sai}}
+   return sai}},
+ {ten:'Chat: bấm thông báo tin trả lời trong chuỗi mở đúng tin đó (không phải tin cuối nhóm)',goc:'31/12 anh Kỳ: bấm thông báo tin trả lời đề xuất của anh Lâm (sửa bàn đạp) chỉ ra tin cuối cùng trong nhóm',
+  f:async()=>{const sai=[],ngu=ms=>new Promise(r=>setTimeout(r,ms)),H={'content-type':'application/json','x-erp-token':encodeURIComponent(localStorage.getItem('erpTok')||'')};
+   const api=(h,b)=>fetch('/chat/api/'+h,{method:'POST',headers:H,body:JSON.stringify(b||{})}).then(r=>r.json()).then(j=>{if(j&&j.error)throw new Error(h+': '+j.error);return j});
+   const ng=await api('nguoi'),khac=(ng.ds||ng).map(x=>x.ma).find(m=>m&&m!==ME.ma);if(!khac)return['Không có người thứ hai để tạo nhóm thử'];
+   const ph=(await api('tao-nhom',{ten:'Kiểm thông báo '+Date.now(),tv:[khac]})).id,goc=(await api('gui',{phong:ph,text:'Tin gốc đề xuất'})).id;
+   const tl=(await api('gui',{phong:ph,text:'Tin trả lời trong chuỗi',chuoi:goc})).id;for(let i=0;i<40;i++)await api('gui',{phong:ph,text:'Tin mới '+i});
+   const fr=document.querySelector('#chatBox iframe');for(let i=0;i<40&&!(fr&&fr.contentDocument&&fr.contentDocument.getElementById('lst')&&fr.contentWindow.me);i++)await ngu(250);
+   // chạy đúng mã notificationclick của sw.js với 2 cửa sổ như trên điện thoại: trang ERP chính + khung chat nhúng
+   const L={},src=await (await fetch('/sw.js')).text(),toi=[];
+   const cs=[{url:location.origin+'/chat?nhung=1',postMessage:x=>toi.push('khung nhúng'),focus:async()=>{}},{url:location.origin+'/',postMessage:x=>{toi.push('trang chính');navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:x}))},focus:async()=>{}}];
+   Function('self',src)({addEventListener:(k,f)=>L[k]=f,clients:{matchAll:async()=>cs,openWindow:async u=>{toi.push('mở '+u)}},registration:{}});
+   let w;L.notificationclick({notification:{close(){},data:{p:ph,m:tl}},waitUntil:x=>w=x});await w;
+   if(toi[0]!=='trang chính')sai.push('Thông báo gửi tới: '+(toi.join(', ')||'không ai')+' (đúng: trang chính, kèm số tin)');
+   let ok=false;for(let i=0;i<40&&!ok;i++){await ngu(250);const d=fr.contentDocument,ct=d&&d.getElementById('ct');ok=!!(ct&&ct.style.display==='flex'&&d.querySelector('#ctm .tm[data-id="'+tl+'"]'))}
+   if(!ok)sai.push('Bấm thông báo không mở chuỗi có tin trả lời '+tl);if(!document.getElementById('chatBox').classList.contains('on'))sai.push('Khung chat không mở ra');
+   document.getElementById('chatBox').classList.remove('on');return sai}}
 ];
 
 (async()=>{
