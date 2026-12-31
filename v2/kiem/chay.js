@@ -49,6 +49,12 @@ const BAI=[
    if(t&&t!==String(p.TRUONG_BAWIN||''))sai.push(`${ma} (${n.MA_PB}): trưởng = ${t}, không phải TRUONG_BAWIN`)});return sai.slice(0,20)}},
  {ten:'Đơn nghỉ: trong ngày ≤ 4,5 giờ làm là nửa ngày',goc:'26/12 anh Hà: nghỉ 07:30–11:30 bị trừ 1 ngày phép',
   f:()=>{const sai=[];[['07:30','11:30',true],['13:00','17:00',true],['07:30','17:00',false],['07:30','13:00',true],['17:00','07:30',false]].forEach(([a,b,k])=>{if(npNua(a,b)!==k)sai.push(`${a}–${b}: npNua=${npNua(a,b)}, đúng là ${k}`)});return sai}},
+ {ten:'Phê duyệt: bước đang chờ ghi rõ tên người phải duyệt',goc:'31/12 anh Kỳ: bước trưởng BP/HCNS không hiện tên người duyệt nên không ai dám duyệt',
+  f:async()=>{const sai=[],m=await RUN('choDuyetTen'),cho=duyetRows().filter(r=>r.TRANG_THAI===DTT.TP||r.TRANG_THAI===DTT.GD);
+   cho.forEach(r=>{const t=m['dt:'+r.ID];if(!t||!t.length||t.some(x=>!x))sai.push(`${r.ID} (${r.TRANG_THAI}): không có tên người duyệt`)});
+   if(!cho.length){const da=new Set(duyetRows().map(r=>r.ID)),po=MU().L.find(d=>!da.has('po:'+d.so));if(!po)return['Không có đơn mua chưa gửi duyệt để thử']; // bản sao không có phiếu chờ: gửi thử 1 PO rồi thu hồi
+    await RUN('guiDuyet','po',po.so,'Kiểm '+po.so);try{const t=(await RUN('choDuyetTen'))['dt:po:'+po.so];if(!t||!t.length||t.some(x=>!x))sai.push(`po:${po.so}: không có tên người duyệt`)}finally{await RUN('huyDuyet','po',po.so)}}
+   return sai.slice(0,20)}},
  {ten:'Xuất vượt phụ lục: Kinh doanh phải duyệt TRƯỚC thì Kho mới lưu được phiếu',goc:'30/12 anh Kỳ: 27 dòng hàng phát sinh Kho đã xuất trước, Kinh doanh không xác nhận dòng nào',
   f:async()=>{const sai=[],tonBali=ma=>{const x=((M.byMa[ma]||{}).s||{}).Bali;return x?x.dk+x.n-x.x:0},du=l=>l.sl>(l.xuat||0)&&tonBali(l.ma)>=l.sl-(l.xuat||0)+3; // chọn mã đủ tồn Bali, để chỉ kiểm việc duyệt chứ không vướng chặn vượt tồn
    const o=banList().find(o=>['Mới','Chuẩn bị hàng'].includes(o.tt)&&o.lines.some(du));if(!o)return['Không có đơn bán mở có mã đủ tồn để thử'];

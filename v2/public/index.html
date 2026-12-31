@@ -7513,20 +7513,24 @@ const tg=s=>{const a=ago(s);return a==null?'':a===0?'Hôm nay':'Đã đến '+a+
 const ten1=v=>String(v||'').replace(/^[✓✗] /,'');
 const ykBy=(r,ten)=>dYkList(r).filter(x=>x.startsWith(ten+': ')).map(x=>x.slice(ten.length+2)).join(' · ');
 function kq(v,cur){return v?(String(v).startsWith('✗')?['Từ chối','bad']:['Đã phê duyệt','ok']):cur?['Đang chờ duyệt','warn']:['','']}
+// tên người đang phải duyệt bước hiện tại (lấy từ máy chủ, cùng danh sách người được báo), nạp lại sau 60 giây
+let PD_TEN={},PD_TEN_LUC=0;
+function pdTenNap(){if(Date.now()-PD_TEN_LUC<60e3)return;PD_TEN_LUC=Date.now();RUN('choDuyetTen').then(m=>{PD_TEN=m||{};if(st.mod==='toi'&&st.tab.toi==='pd')render()}).catch(()=>{})}
+function pdCho(key,macDinh){const t=PD_TEN[key];return t&&t.length?(macDinh?macDinh+': ':'')+t.join(' / ')+' (chờ duyệt)':(macDinh||'Đang chờ')}
 function pdItems(){
  const L=[],me=String(ME.manv||'');
  duyetRows().forEach(r=>{
   const loai=r.LOAI,id=r.DOI_TUONG,tt=r.TRANG_THAI,gui=String(r.NGUOI_GUI||'').split(' · ')[0];
   const steps=[{ten:'Gửi',nguoi:gui,kq:['Đã gửi','ok'],nx:'',luc:r.LUC_GUI||''}];
-  if(r.TP_DUYET||tt===DTT.TP||String(r.TRA_LAI_BUOC||'')==='TP')steps.push({ten:'TRƯỞNG PHÒNG',nguoi:ten1(r.TP_DUYET)||'Trưởng phòng '+((rows('DM_PHONG_BAN').find(p=>String(p.MA_PB)===String(r.MA_PB))||{}).TEN_PB||r.MA_PB||''),kq:kq(r.TP_DUYET,tt===DTT.TP),nx:ykBy(r,ten1(r.TP_DUYET)),luc:r.TP_LUC||''});
-  steps.push({ten:'BAN GIÁM ĐỐC',nguoi:ten1(r.GD_DUYET)||'Ban giám đốc',kq:kq(r.GD_DUYET,tt===DTT.GD),nx:ykBy(r,ten1(r.GD_DUYET)),luc:r.GD_LUC||''});
+  if(r.TP_DUYET||tt===DTT.TP||String(r.TRA_LAI_BUOC||'')==='TP')steps.push({ten:'TRƯỞNG PHÒNG',nguoi:ten1(r.TP_DUYET)||(t=>tt===DTT.TP?pdCho('dt:'+r.ID,t):t)('Trưởng phòng '+((rows('DM_PHONG_BAN').find(p=>String(p.MA_PB)===String(r.MA_PB))||{}).TEN_PB||r.MA_PB||'')),kq:kq(r.TP_DUYET,tt===DTT.TP),nx:ykBy(r,ten1(r.TP_DUYET)),luc:r.TP_LUC||''});
+  steps.push({ten:'BAN GIÁM ĐỐC',nguoi:ten1(r.GD_DUYET)||(tt===DTT.GD?pdCho('dt:'+r.ID,'Ban giám đốc'):'Ban giám đốc'),kq:kq(r.GD_DUYET,tt===DTT.GD),nx:ykBy(r,ten1(r.GD_DUYET)),luc:r.GD_LUC||''});
   const todo=laApprover(r)||laNguoiXemLai(r),daLam=[r.TP_DUYET,r.GD_DUYET].some(v=>v&&ten1(v)===ME.ten);
   L.push({key:'dt:'+r.ID,src:'dt',r,loai,id,tt,title:r.TIEU_DE||(DLOAI[loai]||loai)+' '+id,loaiTen:DLOAI[loai]||loai,nguoi:gui,pb:(rows('DM_PHONG_BAN').find(p=>String(p.MA_PB)===String(r.MA_PB))||{}).TEN_PB||r.MA_PB||'',luc:r.LUC_GUI||'',lucCuoi:r.GD_LUC||r.TP_LUC||r.LUC_GUI||'',steps,todo,done:daLam&&!todo,sent:(me&&String(r.MA_NV_GUI)===me)||gui===ME.ten});
  });
  rows('NGHI_PHEP').forEach(r=>{
   const n=nvMap()[String(r.MA_NV)]||{},tt=r.TRANG_THAI,b=buocCua(r),dat=NPT.OK===tt;
   const steps=[{ten:'Gửi',nguoi:n.HO_TEN||r.MA_NV,kq:['Đã gửi','ok'],nx:'',luc:r.NGAY_TAO||''}];
-  [['TP','TRƯỞNG PHÒNG'],['NS','NHÂN SỰ'],['GD','GIÁM ĐỐC']].forEach(([k,t])=>{const v=r[k+'_DUYET'];if(v||b===k)steps.push({ten:t,nguoi:ten1(v)||(b===k?'Đang chờ':''),kq:kq(v,b===k),nx:'',luc:r[k+'_LUC']||''})});
+  [['TP','TRƯỞNG PHÒNG'],['NS','NHÂN SỰ'],['GD','GIÁM ĐỐC']].forEach(([k,t])=>{const v=r[k+'_DUYET'];if(v||b===k)steps.push({ten:t,nguoi:ten1(v)||(b===k?pdCho('np:'+r.SO_DON,''):''),kq:kq(v,b===k),nx:'',luc:r[k+'_LUC']||''})});
   const todo=toiDuyet(r),daLam=[r.TP_DUYET,r.NS_DUYET,r.GD_DUYET].some(v=>v&&ten1(v)===ME.ten);
   L.push({key:'np:'+r.SO_DON,src:'np',r,tt,title:(r.LOAI_DON||'Nghỉ phép')+' · '+(r.LOAI_NGHI||'')+' · '+npKhoang(r),loaiTen:r.LOAI_DON||'Nghỉ phép',nguoi:n.HO_TEN||r.MA_NV,pb:(rows('DM_PHONG_BAN').find(p=>String(p.MA_PB)===String(n.MA_PB))||{}).TEN_PB||n.MA_PB||'',luc:r.NGAY_TAO||'',lucCuoi:r.NGAY_TAO||'',steps,todo,done:daLam&&!todo,sent:String(r.MA_NV)===String(ME.manv)});
  });
@@ -7553,11 +7557,11 @@ function pdChiTiet(x){
   if(coTheRut(r))act+=`<button class="btn ghost" data-nprut="${esc(r.SO_DON)}" title="Duyệt nhầm: đưa đơn về bước của anh/chị để duyệt hoặc từ chối lại">↶ ${r.TRANG_THAI===NPT.OK||r.TRANG_THAI===NPT.KO?'Sửa lại (duyệt nhầm)':'Rút lại duyệt'}</button>`;
   if(r.TRANG_THAI!==NPT.HUY&&String(r.MA_NV)!==String(ME.manv)&&(ME.admin||isNsEdit()))act+=`<button class="btn ghost" data-nphuy="${esc(r.SO_DON)}" style="color:var(--red)" title="Thu hồi: huỷ hẳn đơn, không tính công/tăng ca">Thu hồi (huỷ đơn)</button>`;
   x._extra='';}
- const hs=`<table class="pdh"><thead><tr><th>Tên bước</th><th>Người phê duyệt</th><th>Kết quả</th><th>Nhận xét</th><th>Thời gian</th></tr></thead><tbody>${x.steps.map(s=>`<tr><td>${esc(s.ten)}</td><td><span class="pda">${esc((s.nguoi||'?').trim().split(/\s+/).pop().slice(0,1).toUpperCase())}</span> ${esc(s.nguoi||'')}</td><td>${s.kq[0]?`<span class="pdk ${s.kq[1]}">${esc(s.kq[0])}</span>`:''}</td><td>${esc(s.nx||'')}</td><td>${s.luc?esc(dGio(s.luc)):''}</td></tr>`).join('')}</tbody></table>`;
+ const hs=`<table class="pdh"><thead><tr><th>Tên bước</th><th>Người phê duyệt</th><th>Kết quả</th><th>Nhận xét</th><th>Thời gian</th></tr></thead><tbody>${x.steps.map(s=>`<tr><td>${esc(s.ten)}</td><td><span class="pda">${esc((s.nguoi||'?').replace(/\s*\(chờ duyệt\)$/,'').split(' / ')[0].trim().split(/\s+/).pop().slice(0,1).toUpperCase())}</span> ${esc(s.nguoi||'')}</td><td>${s.kq[0]?`<span class="pdk ${s.kq[1]}">${esc(s.kq[0])}</span>`:''}</td><td>${esc(s.nx||'')}</td><td>${s.luc?esc(dGio(s.luc)):''}</td></tr>`).join('')}</tbody></table>`;
  const yk=x.src==='dt'?dYkList(x.r):[],tab=st.pdtab||'ct';
  const body=tab==='hs'?hs:tab==='nx'?(yk.length?`<div class="dcmts">${yk.map(v=>`<div class="dcmt">${esc(v)}</div>`).join('')}</div>`:'<div class="meta">Chưa có nhận xét.</div>'):`${files?`<div class="pdfiles"><span>Tệp đính kèm</span>${files}</div>`:''}${nd}<h3 class="pdh3">Hồ sơ phê duyệt</h3>${hs}`;
  return `<div class="pdhead"><b>${esc(x.title)}</b> ${x.src==='dt'?dPill(x.tt):ttPill(x.tt)}</div><div class="pdtabs">${[['ct','Chi tiết'],['hs','Hồ sơ phê duyệt'],['nx','Nhận xét']].map(([k,t])=>`<button data-pdtab="${k}" class="${tab===k?'on':''}">${t}</button>`).join('')}</div><div class="pdbody">${body}${x._extra||''}</div><div class="pdact">${act}<a class="btn ghost" href="/chat" target="_blank" rel="noopener">💬 Cuộc trò chuyện nhóm</a></div>`}
-function vPd(){
+function vPd(){pdTenNap();
  const sub=st.pdsub||'tt';
  const top=`<div class="pdtop">${[['gui','Gửi yêu cầu'],['tt','Trung tâm phê duyệt'],['cd','Chẩn đoán hiệu quả'],['ql','Quản lý dữ liệu']].map(([k,t])=>`<button data-pdsub="${k}" class="${sub===k?'on':''}">${t}</button>`).join('')}</div>`;
  const all=pdItems();

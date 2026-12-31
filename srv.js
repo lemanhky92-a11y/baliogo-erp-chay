@@ -803,6 +803,13 @@ function choDuyetDs_(){
   });
   return out;
 }
+// Tên người đang phải duyệt từng phiếu (cùng danh sách người được báo), để màn Phê duyệt ghi rõ ai duyệt bước hiện tại
+SRV.choDuyetTen = function(){
+  var me = meNow_(); if(me.khach) throw new Error('Chưa đăng nhập.');
+  var nv = read_('NHAN_VIEN', tz_()), t = {}; nv.v.forEach(function(r){ t[String(r[0])] = String(r[col_(nv,'HO_TEN')] || r[0]); });
+  var out = {}; choDuyetDs_().forEach(function(x){ out[x.pk] = x.nhan.filter(String).map(function(m){ return t[m] || m; }); });
+  return out;
+};
 // ---------- NHIỆM VỤ: giao đi / nhận từ cấp trên ----------
 // Định danh: mã NV nếu có, nếu không (tài khoản Gmail chưa gắn mã, như Ban giám đốc) thì dùng @email
 function nvId_(me){ return String(me.manv || (me.email ? '@' + me.email : '')); }
