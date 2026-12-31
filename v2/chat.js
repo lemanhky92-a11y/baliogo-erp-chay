@@ -116,6 +116,20 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
    if(b.tep){const r=await q('select t.ten,t.loai,t.du_lieu from chat_tep t join chat_tin g on g.tep_id=t.id where t.id=$1 and g.phong_id=$2 limit 1',[b.tep,p.id]);
     if(!r.length)throw new Error('File không nằm trong cuộc trò chuyện này.');return{ten:r[0].ten,loai:r[0].loai,b64:r[0].du_lieu.toString('base64')};}
    return{phong:p.id,ds:await q(`select ${COT} ${TU} where t.phong_id=$1 order by t.id desc limit 200`,[p.id])};},
+  // 31/12 anh Kỳ duyệt: Trợ lý nạp bảng lương Excel của nhân viên nhà máy Bawin. Ghi đè theo ID = KY-MA_NV, dòng khác giữ nguyên; không đè dòng do app tính. b.thu = chỉ xem trước.
+  async 'bot-nap-luong'(me,b){if(me.ma!=='BOT')throw new Error('Lệnh này chỉ dành cho khoá Trợ lý.');
+   const ds=Array.isArray(b.dong)?b.dong:[];if(!ds.length)throw new Error('Không có dòng lương.');
+   return R.chay(()=>{
+    const sh=R.sheets.get('BANG_LUONG'),H=sh.data[0],nvS=R.sheets.get('NHAN_VIEN'),nh=nvS.data[0];
+    const bawin=new Set(nvS.data.slice(1).filter(r=>String(r[nh.indexOf('NHA_MAY')])==='Bawin').map(r=>String(r[nh.indexOf('MA_NV')])));
+    const iId=H.indexOf('ID'),iNg=H.indexOf('NGUON'),cu=new Map();sh.data.forEach((r,i)=>{if(i)cu.set(String(r[iId]),i)});
+    const moi=ds.map(o=>{o=Object.fromEntries(Object.entries(o).map(([k,v])=>[k.toUpperCase(),v]));const ky=String(o.KY||''),ma=String(o.MA_NV||'');
+     if(!/^\d{4}-\d{2}$/.test(ky))throw new Error('Kỳ không hợp lệ: '+ky);if(!bawin.has(ma))throw new Error('Mã '+ma+' không phải nhân viên Bawin.');
+     o.ID=ky+'-'+ma;const j=cu.get(o.ID);if(j&&!/^Excel/.test(String(sh.data[j][iNg])))throw new Error('Dòng '+o.ID+' do app tính, không ghi đè.');return o;});
+    const kq={thu:!!b.thu,them:moi.filter(o=>!cu.has(o.ID)).length,ghiDe:moi.filter(o=>cu.has(o.ID)).length};
+    if(b.thu)return kq;
+    moi.forEach(o=>{const r=H.map(h=>o[h]===undefined||o[h]===null?'':o[h]),j=cu.get(o.ID);if(j)sh.data[j]=r;else{sh.data.push(r);cu.set(o.ID,sh.data.length-1)}});
+    sh.dirty=true;return kq;});},
   async 'bot-bang'(me,b){if(me.ma!=='BOT')throw new Error('Lệnh này chỉ dành cho khoá Trợ lý.');
    const bang=String(b.bang||'').toLowerCase();
    if(!bang){const r=await pool.query("select table_name from information_schema.tables where table_schema='public' and table_name not like 'chat\\_%' and table_name not in ('he_thong','tai_khoan','nguoi_dung_pin') order by 1");return{bang:r.rows.map(x=>x.table_name)};}
