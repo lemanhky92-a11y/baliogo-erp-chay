@@ -132,6 +132,24 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
     if(b.thu)return kq;
     moi.forEach(o=>{const r=H.map(h=>o[h]===undefined||o[h]===null?'':o[h]),j=cu.get(o.ID);if(j)sh.data[j]=r;else{sh.data.push(r);cu.set(o.ID,sh.data.length-1)}});
     sh.dirty=true;return kq;});},
+  // 01/01/2027 anh Kỳ duyệt: Trợ lý nạp tồn đầu nhà máy Bawin vào TON_DAU (kỳ đầu của hệ thống để được tính, NHA_MAY = Bawin, ID = KY-BW-MA_HANG).
+  // Mỗi lần nạp thay toàn bộ tồn đầu Bawin cũ; không đụng dòng Bali. b.dong=[{kho,ma_hang,sl}]; b.thu = chỉ xem trước; b.xoa = gỡ hết tồn đầu Bawin.
+  async 'bot-nap-ton-dau'(me,b){if(me.ma!=='BOT')throw new Error('Lệnh này chỉ dành cho khoá Trợ lý.');
+   const ds=Array.isArray(b.dong)?b.dong:[];if(!ds.length&&!b.xoa)throw new Error('Không có dòng tồn.');
+   return R.chay(()=>{
+    const sh=R.sheets.get('TON_DAU'),H=sh.data[0],iId=H.indexOf('ID'),iKy=H.indexOf('KY'),iNm=H.indexOf('NHA_MAY');
+    if(iNm<0)throw new Error('TON_DAU chưa có cột NHA_MAY.');
+    const col=(t,c)=>{const x=R.sheets.get(t),j=x.data[0].indexOf(c);return new Set(x.data.slice(1).map(r=>String(r[j])))},hang=col('DM_HANG','MA_HANG'),kho=col('DM_KHO','MA_KHO');
+    const laBw=r=>String(r[iNm])==='Bawin'&&/-BW-/.test(String(r[iId]));
+    const ky=sh.data.slice(1).filter(r=>!laBw(r)).map(r=>String(r[iKy]||'')).filter(Boolean).sort()[0];if(!ky)throw new Error('Chưa có kỳ tồn đầu.');
+    const moi=b.xoa?[]:ds.map(o=>{const ma=String(o.ma_hang||''),k=String(o.kho||''),sl=Number(o.sl);
+     if(!hang.has(ma))throw new Error('Mã '+ma+' không có trong danh mục.');if(!kho.has(k))throw new Error('Kho '+k+' không có.');if(!isFinite(sl))throw new Error('Số lượng mã '+ma+' không hợp lệ.');
+     return H.map(h=>({ID:ky+'-BW-'+ma,KY:ky,KHO:k,MA_HANG:ma,SL:sl,NHA_MAY:'Bawin'})[h]??'');});
+    if(new Set(moi.map(r=>r[iId])).size!==moi.length)throw new Error('Có mã trùng trong danh sách.');
+    const cu=sh.data.filter((r,i)=>i&&laBw(r)).length,kq={thu:!!b.thu,ky,xoaCu:cu,them:moi.length};
+    if(b.thu)return kq;
+    for(let i=sh.data.length-1;i>0;i--)if(laBw(sh.data[i]))sh.data.splice(i,1);
+    moi.forEach(r=>sh.data.push(r));sh.dirty=true;return kq;});},
   // 31/12 anh Kỳ duyệt: Trợ lý khoá tài khoản nhân viên Bawin chỉ xem, lập phiếu cho nhà máy Bawin (NGUOI_DUNG.NHA_MAY = Bawin). Chỉ nhận người có NHAN_VIEN.NHA_MAY = Bawin. b.ma = mã hoặc mảng mã; b.thu = chỉ xem trước.
   async 'bot-nha-may'(me,b){if(me.ma!=='BOT')throw new Error('Lệnh này chỉ dành cho khoá Trợ lý.');
    const ma=[].concat(b.ma||[]).map(String);if(!ma.length)throw new Error('Chưa có mã nhân viên.');
