@@ -150,6 +150,26 @@ const c=cache.get(tok);if(c&&c.h>Date.now())return c.u;
     if(b.thu)return kq;
     for(let i=sh.data.length-1;i>0;i--)if(laBw(sh.data[i]))sh.data.splice(i,1);
     moi.forEach(r=>sh.data.push(r));sh.dirty=true;return kq;});},
+  // 02/01/2027 anh Kỳ duyệt ("Sửa và gửi"): Trợ lý chỉnh PO/lô trên dòng phiếu nhập mua và phiếu QC gắn kèm khi QC–Kho ghi lệch PO (vụ SLES). Không đổi số lượng.
+  // b.dong=[{id:ID_DONG,so_po,so_lo}], b.qc=[{id,id_phieu,ghi}] (ghi nối vào GHI_CHU + LICH_SU); b.thu = chỉ xem trước.
+  async 'bot-sua-po-nhap'(me,b){if(me.ma!=='BOT')throw new Error('Lệnh này chỉ dành cho khoá Trợ lý.');
+   const dong=Array.isArray(b.dong)?b.dong:[],qc=Array.isArray(b.qc)?b.qc:[];if(!dong.length&&!qc.length)throw new Error('Không có gì để sửa.');
+   return R.chay(()=>{
+    const D=R.sheets.get('DONG_PHIEU'),DH=D.data[0],Q=R.sheets.get('QC_KIEM'),QH=Q.data[0],P=R.sheets.get('PHIEU'),PH=P.data[0],kq={thu:!!b.thu,dong:[],qc:[]};
+    const mua=new Set(R.sheets.get('DON_MUA').data.slice(1).map(r=>String(r[R.sheets.get('DON_MUA').data[0].indexOf('SO_DON')])+'|'+String(r[R.sheets.get('DON_MUA').data[0].indexOf('MA_HANG')])));
+    const phieu=new Set(P.data.slice(1).filter(r=>r[PH.indexOf('TRANG_THAI')]!=='Huỷ').map(r=>String(r[PH.indexOf('ID_PHIEU')])));
+    const ghi=[];
+    dong.forEach(o=>{const i=D.data.findIndex((r,k)=>k&&String(r[DH.indexOf('ID_DONG')])===String(o.id));if(i<0)throw new Error('Không thấy dòng '+o.id);const r=D.data[i],ma=String(r[DH.indexOf('MA_HANG')]);
+     if(o.so_po!=null&&!mua.has(String(o.so_po)+'|'+ma))throw new Error('PO '+o.so_po+' không có mã '+ma);
+     kq.dong.push({id:o.id,ma,sl:r[DH.indexOf('SL_NHAP')],po:[r[DH.indexOf('SO_PO')],o.so_po??r[DH.indexOf('SO_PO')]],lo:[r[DH.indexOf('SO_LO')],o.so_lo??r[DH.indexOf('SO_LO')]]});
+     ghi.push(()=>{if(o.so_po!=null)r[DH.indexOf('SO_PO')]=String(o.so_po);if(o.so_lo!=null)r[DH.indexOf('SO_LO')]=String(o.so_lo)})});
+    const luc=new Date(Date.now()+7*3600e3).toISOString().slice(0,16).replace('T',' ');
+    qc.forEach(o=>{const i=Q.data.findIndex((r,k)=>k&&String(r[0])===String(o.id));if(i<0)throw new Error('Không thấy phiếu QC '+o.id);const r=Q.data[i];
+     if(o.id_phieu!=null&&o.id_phieu!==''&&!phieu.has(String(o.id_phieu)))throw new Error('Không thấy phiếu nhập '+o.id_phieu);
+     kq.qc.push({id:o.id,id_phieu:[r[QH.indexOf('ID_PHIEU')],o.id_phieu??r[QH.indexOf('ID_PHIEU')]],ghi:o.ghi||''});
+     ghi.push(()=>{const cu=r[QH.indexOf('ID_PHIEU')];if(o.id_phieu!=null)r[QH.indexOf('ID_PHIEU')]=String(o.id_phieu);
+      if(o.ghi){const g=QH.indexOf('GHI_CHU');r[g]=(r[g]?r[g]+' · ':'')+o.ghi;const l=QH.indexOf('LICH_SU');if(l>=0){let ls=[];try{ls=JSON.parse(r[l]||'[]')||[]}catch(e){}ls.push({luc,nguoiSua:'Trợ lý',ly:o.ghi,nguoiDuyet:'Lê Mạnh Kỳ',loai:'Đã duyệt',de:{ID_PHIEU:[cu,r[QH.indexOf('ID_PHIEU')]]}});r[l]=JSON.stringify(ls)}}})});
+    if(b.thu)return kq;ghi.forEach(f=>f());D.dirty=true;Q.dirty=true;R.G.CacheService.getScriptCache().removeAll(['erp_ver','rd_DONG_PHIEU','rd_QC_KIEM']);return kq;});},
   // 31/12 anh Kỳ duyệt: Trợ lý khoá tài khoản nhân viên Bawin chỉ xem, lập phiếu cho nhà máy Bawin (NGUOI_DUNG.NHA_MAY = Bawin). Chỉ nhận người có NHAN_VIEN.NHA_MAY = Bawin. b.ma = mã hoặc mảng mã; b.thu = chỉ xem trước.
   async 'bot-nha-may'(me,b){if(me.ma!=='BOT')throw new Error('Lệnh này chỉ dành cho khoá Trợ lý.');
    const ma=[].concat(b.ma||[]).map(String);if(!ma.length)throw new Error('Chưa có mã nhân viên.');
