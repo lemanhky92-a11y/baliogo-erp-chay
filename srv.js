@@ -1843,23 +1843,37 @@ function qcKiemPO_(p, ct, lines, dung){
       q.v.forEach(function(r){ var o = obj_(h, r); if(String(o.SO_PO).toUpperCase() === up && (o.KET_QUA === 'Đạt' || o.KET_QUA === 'Đạt có điều kiện') && o.XU_LY === QC_CHO_PO) cho[o.MA_HANG] = (cho[o.MA_HANG] || 0) + qcSlThuc_(o.SL_GIAO, o.CHI_TIET, o.LAN_GIAO); });
       var daNhan = function(ma){ if(nhanRoi === null){ nhanRoi = {}; try{ var pv = read_('PHIEU', tz), dv = read_('DONG_PHIEU', tz), hd = {}; pv.v.forEach(function(r){ var o = obj_(pv.h, r); if(o.MA_LOAI_NV === 'NHAP_MUA' && o.TRANG_THAI !== 'Huỷ') hd[o.ID_PHIEU] = String(o.MA_CT_GOC).toUpperCase(); }); dv.v.forEach(function(r){ var o = obj_(dv.h, r); if(!(o.ID_PHIEU in hd)) return; if((o.SO_PO ? String(o.SO_PO).toUpperCase() : hd[o.ID_PHIEU]) === up) nhanRoi[o.MA_HANG] = (nhanRoi[o.MA_HANG] || 0) + (Number(o.SL_NHAP) || 0); }); }catch(e){} } return nhanRoi[ma] || 0; };
       var okTT = {}; q.v.forEach(function(r){ var o = obj_(h, r); if(String(o.SO_PO).toUpperCase() === up && (o.KET_QUA === 'Đạt' || o.KET_QUA === 'Đạt có điều kiện') && !o.ID_PHIEU && o.XU_LY !== QC_CHO_PO) okTT[o.MA_HANG] = 1; });
+      /* 02/01/2027 (vụ SLES BL-SUN-26-012): Kho chỉ nhập đúng PO và đúng số QC đã đếm; lô, HSD lấy từ phiếu QC; phần đã nhập theo phiếu QC khác không bị trừ hai lần */
+      var tu = {}, choLo = {}, dungKhac = {}, tongDong = {}, nguoiKiem = {};
+      q.v.forEach(function(r){ var o = obj_(h, r); if(String(o.SO_PO).toUpperCase() !== up || !(o.KET_QUA === 'Đạt' || o.KET_QUA === 'Đạt có điều kiện')) return; var sl0 = qcSlThuc_(o.SL_GIAO, o.CHI_TIET, o.LAN_GIAO); if(o.NGUOI_KIEM) nguoiKiem[o.MA_HANG] = o.NGUOI_KIEM;
+        if(o.XU_LY === QC_CHO_PO){ var c0 = choLo[o.MA_HANG] = choLo[o.MA_HANG] || {lo:{}, hsd:{}}; c0.lo[o.SO_LO || ''] = 1; c0.hsd[o.HSD ? cell_(o.HSD, tz).slice(0, 10) : ''] = 1; return; }
+        if(o.ID_PHIEU){ dungKhac[o.MA_HANG] = (dungKhac[o.MA_HANG] || 0) + sl0; return; }
+        var t0 = tu[o.MA_HANG] = tu[o.MA_HANG] || {sl:0, ids:[], lo:{}, hsd:{}}; t0.sl += sl0; t0.ids.push(o.ID); t0.lo[o.SO_LO || ''] = 1; t0.hsd[o.HSD ? cell_(o.HSD, tz).slice(0, 10) : ''] = 1; });
+      (lines || []).forEach(function(l){ tongDong[l.ma] = (tongDong[l.ma] || 0) + (Number(l.sl) || 0);
+        var t1 = okTT[l.ma] ? tu[l.ma] : choLo[l.ma], k1 = t1 ? Object.keys(t1.lo) : [], k2 = t1 ? Object.keys(t1.hsd) : [];
+        if(t1 && !String(l.lo || '').trim() && k1.length === 1 && k1[0]) l.lo = k1[0];
+        if(t1 && !String(l.hsd || '').trim() && k2.length === 1 && k2[0]) l.hsd = k2[0]; });
+      var khacPO = function(ma){ var ds = []; q.v.forEach(function(r){ var o = obj_(h, r); if(o.MA_HANG === ma && String(o.SO_PO).toUpperCase() !== up && !o.ID_PHIEU && (o.KET_QUA === 'Đạt' || o.KET_QUA === 'Đạt có điều kiện')) ds.push(o.ID + ' đang ghi PO ' + o.SO_PO); }); return ds.length ? ' Lưu ý: có phiếu QC cùng mã chưa nhập kho: ' + ds.slice(0, 3).join(', ') + '. Nếu lô này thuộc PO ' + ct + ' thì QC sửa PO trên phiếu kiểm đó.' : ''; };
+      var ai = function(ma){ return 'QC' + (nguoiKiem[ma] ? ' (' + nguoiKiem[ma] + ')' : ''); };
       (lines || []).forEach(function(l){
         if(/COC|TRUCIN/i.test(l.ma)) return; /* dòng cọc, chi phí trục in không phải hàng nhập kho, không cần QC */
         var sl = Number(l.sl) || 0;
-        if(okTT[l.ma]){ Array.prototype.push.apply(dung, ok[l.ma]); return; }
+        if(okTT[l.ma]){
+          if(bb && tu[l.ma] && tongDong[l.ma] > tu[l.ma].sl + 0.5) throw new Error(l.ma + ' · PO ' + ct + ': QC đã đếm ' + Math.round(tu[l.ma].sl) + ' (phiếu ' + tu[l.ma].ids.join(', ') + '), Kho đang nhập ' + Math.round(tongDong[l.ma]) + '. Việc của Kho: nhập đúng số QC đã đếm. Nếu thực nhận nhiều hơn, báo ' + ai(l.ma) + ' kiểm và lập phiếu QC cho phần chênh.');
+          Array.prototype.push.apply(dung, ok[l.ma]); return; }
         if(cho[l.ma] != null){
-          var con = cho[l.ma] - daNhan(l.ma);
+          var con = cho[l.ma] - Math.max(0, daNhan(l.ma) - (dungKhac[l.ma] || 0));
           if(sl <= con + 0.5){ if(ok[l.ma]) Array.prototype.push.apply(dung, ok[l.ma]); return; }
-          if(bb) throw new Error(l.ma + ': phiếu QC chờ giao đủ PO mới xác nhận ' + Math.round(cho[l.ma]) + ', đã nhập ' + Math.round(daNhan(l.ma)) + ', còn được nhập ' + Math.max(0, Math.round(con)) + '. Sửa số lượng nhập về tối đa ' + Math.max(0, Math.round(con)) + '. Muốn nhập thêm, QC ghi nhận lần giao thêm trên phiếu QC (Chờ xử lý) trước.');
+          if(bb) throw new Error(l.ma + ' · PO ' + ct + ': phiếu QC đang "Chờ giao đủ PO" mới xác nhận ' + Math.round(cho[l.ma]) + ', Kho đã nhập theo phiếu này ' + Math.round(cho[l.ma] - Math.max(0, con)) + ', nên lần này nhập tối đa ' + Math.max(0, Math.round(con)) + '. Việc của Kho: sửa số lượng về ' + Math.max(0, Math.round(con)) + '. Nếu xe này giao thêm, việc của ' + ai(l.ma) + ': vào Chất lượng › Chờ xử lý, ghi nhận lần giao thêm trên phiếu đó.');
           if(ok[l.ma]) Array.prototype.push.apply(dung, ok[l.ma]); return;
         }
         if(ok[l.ma]){ Array.prototype.push.apply(dung, ok[l.ma]); return; }
         if(bb && daDung[l.ma]){ /* phiếu QC đã gắn phiếu nhập nhưng QC đã ghi nhận LẦN GIAO THÊM: cho nhập phần QC đã duyệt mà kho chưa nhận */
           var apQC = 0, coLan = false; q.v.forEach(function(r){ var o = obj_(h, r); if(String(o.SO_PO).toUpperCase() === up && o.MA_HANG === l.ma && (o.KET_QUA === 'Đạt' || o.KET_QUA === 'Đạt có điều kiện')){ apQC += qcSlThuc_(o.SL_GIAO, o.CHI_TIET, o.LAN_GIAO); if(qcLanTong_(o.LAN_GIAO) > 0) coLan = true; } });
           if(coLan && sl <= apQC - daNhan(l.ma) + 0.5) return;
-          if(coLan) throw new Error(l.ma + ': QC đã duyệt tổng ' + Math.round(apQC) + ', kho đã nhận ' + Math.round(daNhan(l.ma)) + ', chỉ còn được nhập ' + Math.max(0, Math.round(apQC - daNhan(l.ma))) + '. Muốn nhập thêm, QC ghi nhận lần giao thêm cho lô này (PO ' + ct + ') hoặc tạo phiếu QC mới.');
+          if(coLan) throw new Error(l.ma + ' · PO ' + ct + ': QC đã duyệt tổng ' + Math.round(apQC) + ', Kho đã nhận ' + Math.round(daNhan(l.ma)) + ', chỉ còn được nhập ' + Math.max(0, Math.round(apQC - daNhan(l.ma))) + '. Việc của Kho: sửa số lượng về mức đó. Nếu xe này giao thêm, việc của ' + ai(l.ma) + ': ghi nhận lần giao thêm hoặc lập phiếu QC mới cho lần giao này.');
         }
-        if(bb) throw new Error(daDung[l.ma] ? l.ma + ': phiếu QC ' + daDung[l.ma].join(', ') + ' đã dùng cho lần nhập trước. Mỗi lần nhập kho cần một phiếu QC mới, báo QC kiểm lần giao này (PO ' + ct + ').' : l.ma + ' chưa có phiếu QC đạt cho PO ' + ct + '. Báo QC kiểm trước khi nhập kho.');
+        if(bb) throw new Error(daDung[l.ma] ? l.ma + ' · PO ' + ct + ': chưa có phiếu QC nào cho lần giao này (phiếu ' + daDung[l.ma].join(', ') + ' là của lần nhập trước). Việc của ' + ai(l.ma) + ': lập phiếu kiểm MỚI cho xe hàng này theo PO ' + ct + ', không sửa phiếu cũ. Kho nhập được ngay khi có phiếu QC đạt.' + khacPO(l.ma) : l.ma + ' · PO ' + ct + ': chưa có phiếu QC đạt. Việc của ' + ai(l.ma) + ': kiểm lần giao này và lập phiếu theo PO ' + ct + '. Kho nhập được ngay khi có phiếu QC đạt.' + khacPO(l.ma));
       });
     }
   }
@@ -3152,6 +3166,10 @@ function qcDong_(id){
   throw new Error('Không thấy phiếu kiểm ' + id + '.');
 }
 function qcTra_(d){ var row = d.sh.getRange(d.n, 1, 1, d.h.length).getValues()[0], tz = tz_(); return {ok:true, table:'QC_KIEM', h:d.h, row:row.map(function(c){ return cell_(c, tz); })}; }
+// 02/01/2027 (vụ SLES): số thực đếm phải > 0 mới lập/sửa phiếu kiểm; phiếu đã nhập kho khoá số lượng, ngày, lô, xử lý
+function qcDemDuoc_(giao, chiTiet){ try{ var L = typeof chiTiet === 'string' ? JSON.parse(chiTiet || '[]') : (chiTiet || []); for(var i = 0; i < L.length; i++) if(/thực đếm/i.test(String(L[i].ten || ''))){ var n = qcSoTrongChuoi_(L[i].tt); return n !== null && n > 0; } }catch(e){} return Number(giao) > 0; }
+var QC_CHUA_DEM = 'Chưa có số lượng thực đếm (đang là 0 hoặc để trống). Hàng về và đếm xong mới lập phiếu kiểm; nếu hàng về thiếu, ghi đúng số thực đếm và chọn "Chờ giao đủ PO".';
+function qcPhieuNhap_(idP){ if(!idP) return null; try{ var pv = read_('PHIEU', tz_()); for(var i = 0; i < pv.v.length; i++){ var o = obj_(pv.h, pv.v[i]); if(String(o.ID_PHIEU) === String(idP)) return o.TRANG_THAI === 'Huỷ' ? null : o; } }catch(e){} return null; }
 SRV.qcDeXuatSua = function(id, thay, ly){
   var me = can_('QC_KIEM', 'Sửa');
   if(!(me.admin || me.vaitro === 'QC' || me.vaitro === 'QC-QA')) throw new Error('Chỉ QC được đề xuất sửa phiếu kiểm.');
@@ -3163,6 +3181,15 @@ SRV.qcDeXuatSua = function(id, thay, ly){
     var d = qcDong_(id), g = function(k){ return d.r[d.h.indexOf(k)]; };
     if(String(g('SUA_CHO') || '')) throw new Error('Phiếu đang chờ QA duyệt một bản sửa khác. QA duyệt hoặc từ chối xong mới sửa tiếp.');
     if(String(g('ID_PHIEU') || '') && out.KET_QUA === 'Không đạt' && String(g('KET_QUA')) !== 'Không đạt') throw new Error('Phiếu đã nhập kho, không đổi kết luận sang Không đạt ở đây. Báo QA / Quản lý xử lý.');
+    var pn = qcPhieuNhap_(g('ID_PHIEU'));
+    if(pn){ var tz0 = tz_(), doi = [], bang = function(x){ return x instanceof Date ? cell_(x, tz0) : String(x == null ? '' : x); };
+      if(out.SL_GIAO !== undefined && Number(out.SL_GIAO) !== Number(g('SL_GIAO'))) doi.push('số lượng');
+      if(out.CHI_TIET !== undefined && qcSlGoc_(g('SL_GIAO'), out.CHI_TIET) !== qcSlGoc_(g('SL_GIAO'), g('CHI_TIET'))) { if(doi.indexOf('số lượng') < 0) doi.push('số lượng'); }
+      if(out.NGAY !== undefined && bang(out.NGAY).slice(0, 10) !== bang(g('NGAY')).slice(0, 10)) doi.push('ngày');
+      if(out.SO_LO !== undefined && String(out.SO_LO).trim() !== String(g('SO_LO') || '').trim()) doi.push('số lô');
+      if(out.XU_LY !== undefined && String(out.XU_LY) !== String(g('XU_LY') || '')) doi.push('xử lý');
+      if(doi.length) throw new Error('Phiếu kiểm ' + id + ' đã dùng cho phiếu nhập kho ' + (pn.SO_PHIEU || pn.ID_PHIEU) + ' ngày ' + bang(pn.NGAY).slice(0, 10) + ', nên không sửa ' + doi.join(', ') + ' được nữa. Nếu đây là xe hàng mới: lập phiếu kiểm MỚI. Nếu số của lần nhập đó sai: Kho sửa phiếu nhập trước, rồi báo Quản lý.'); }
+    if(out.CHI_TIET !== undefined && !qcDemDuoc_(out.SL_GIAO !== undefined ? out.SL_GIAO : g('SL_GIAO'), out.CHI_TIET)) throw new Error(QC_CHUA_DEM);
     var now = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm');
     [['SUA_CHO', JSON.stringify(out)], ['SUA_NGUOI', me.ten || ''], ['SUA_NGAY', now], ['SUA_LY_DO', ly]].forEach(function(p){ d.sh.getRange(d.n, d.h.indexOf(p[0]) + 1).setNumberFormat('@').setValue(p[1]); });
     bust_();
@@ -3178,8 +3205,13 @@ SRV.qcDuyetSua = function(id, quyet, ghi){
     var d = qcDong_(id), g = function(k){ return d.r[d.h.indexOf(k)]; }, tz = tz_();
     var cho = String(g('SUA_CHO') || ''); if(!cho) throw new Error('Phiếu này không có bản sửa nào đang chờ duyệt.');
     var nguoi = String(g('SUA_NGUOI') || '');
-    if(nguoi && nguoi === String(me.ten || '') && me.vaitro !== 'QC-QA') throw new Error('Người đề xuất không tự duyệt bản sửa của mình. Nhờ QA khác duyệt.');
+    if(nguoi && nguoi === String(me.ten || '') && me.vaitro !== 'QC-QA' && !me.admin) throw new Error('Người đề xuất không tự duyệt bản sửa của mình. Nhờ QA khác duyệt.');
     var thay = {}; try{ thay = JSON.parse(cho); }catch(e){}
+    var pnD = qcPhieuNhap_(g('ID_PHIEU')), poMoi = thay.SO_PO !== undefined && String(thay.SO_PO).trim().toUpperCase() !== String(g('SO_PO') || '').trim().toUpperCase() ? String(thay.SO_PO).trim() : '';
+    if(quyet && pnD && poMoi){
+      if(!me.admin) throw new Error('Phiếu kiểm này đã nhập kho (phiếu ' + (pnD.SO_PHIEU || pnD.ID_PHIEU) + '). Đổi PO sẽ đổi luôn phiếu nhập kho, nên chỉ Quản lý được duyệt.');
+      var dm = read_('DON_MUA', tz); if(!dm.v.some(function(r){ var o = obj_(dm.h, r); return String(o.SO_DON).trim().toUpperCase() === poMoi.toUpperCase() && String(o.MA_HANG) === String(g('MA_HANG')); })) throw new Error('PO ' + poMoi + ' không có mã ' + g('MA_HANG') + '. Kiểm tra lại số PO.');
+    }
     var ls = []; try{ ls = JSON.parse(String(g('LICH_SU') || '[]')) || []; }catch(e){}
     var now = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm'), mot = {luc:now, nguoiSua:nguoi, ngaySua:String(g('SUA_NGAY') || ''), ly:String(g('SUA_LY_DO') || ''), nguoiDuyet:me.ten || '', ghi:String(ghi || '').trim(), loai:quyet ? 'Đã duyệt' : 'Từ chối', de:thay};
     if(quyet){
@@ -3187,6 +3219,9 @@ SRV.qcDuyetSua = function(id, quyet, ghi){
       mot.truoc = truoc;
       Object.keys(thay).forEach(function(k){ var j = d.h.indexOf(k); if(j >= 0 && QC_SUA_COT.indexOf(k) >= 0) d.sh.getRange(d.n, j + 1).setValue(thay[k]); });
     }
+    if(quyet && pnD && poMoi){ var sd = ss_().getSheetByName('DONG_PHIEU'), dv = sd.getDataRange().getValues(), DH = dv[0], iP = DH.indexOf('ID_PHIEU'), iM = DH.indexOf('MA_HANG'), iS = DH.indexOf('SO_PO'), nD = 0;
+      for(var x = 1; x < dv.length; x++) if(String(dv[x][iP]) === String(pnD.ID_PHIEU) && String(dv[x][iM]) === String(g('MA_HANG'))){ sd.getRange(x + 1, iS + 1).setValue(poMoi); nD++; }
+      mot.phieuKho = (pnD.SO_PHIEU || pnD.ID_PHIEU) + ': ' + nD + ' dòng đổi sang PO ' + poMoi; }
     ls.push(mot);
     [['LICH_SU', JSON.stringify(ls)], ['SUA_CHO', ''], ['SUA_NGUOI', ''], ['SUA_NGAY', ''], ['SUA_LY_DO', '']].forEach(function(p){ d.sh.getRange(d.n, d.h.indexOf(p[0]) + 1).setNumberFormat('@').setValue(p[1]); });
     bust_();
@@ -3197,6 +3232,7 @@ SRV.qcDuyetSua = function(id, quyet, ghi){
 (function(){
   var g = SRV.saveRow;
   SRV.saveRow = function(table, obj, isNew){
+    if(table === 'QC_KIEM' && obj && isNew && obj.CHI_TIET !== undefined && !qcDemDuoc_(obj.SL_GIAO, obj.CHI_TIET)) throw new Error(QC_CHUA_DEM);
     if(table === 'QC_KIEM' && obj && !isNew){
       ['CHI_TIET','SL_GIAO','SL_MAU','SL_LOI','KET_QUA','NGAY','MA_HANG','SO_PO','MA_DOI_TAC','SUA_CHO','SUA_NGUOI','LICH_SU'].forEach(function(k){
         if(k === 'KET_QUA' && obj.XU_LY === 'Nhập kho đặc cách') return; // quyết định đặc cách có sẵn từ trước, đã có kiểm soát riêng

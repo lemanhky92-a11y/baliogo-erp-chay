@@ -155,7 +155,31 @@ const BAI=[
     if(d.querySelectorAll('#ms .ng').length!==1)sai.push(cach+': lặp dòng ngày ('+d.querySelectorAll('#ms .ng').length+')')};
    d.querySelector('#lst .it[data-id="'+ph+'"]').click();await kiem('Mở nhóm thường');
    w.moTin({phong:ph,id:cuoi});await kiem('Mở từ thông báo');
-   document.getElementById('chatBox').classList.remove('on');return sai}}
+   document.getElementById('chatBox').classList.remove('on');return sai}},
+ {ten:'Chất lượng – Kho: phiếu nhập mua chỉ nhập đúng PO, đúng số QC đã đếm; phiếu QC đã nhập kho bị khoá; không lập QC khi chưa đếm hàng',goc:'02/01/2027 SLES PO BL-SUN-26-012: lô 24/12 QC và Kho ghi PO lệch nhau, QC sửa đè phiếu đã nhập kho, phiếu QC thực đếm 0, Kho kẹt nhập cả buổi sáng',
+  f:async()=>{const sai=[],thu=async(fn,...a)=>{try{return await RUN(fn,...a)}catch(e){return{loi:e.message}}},tag='KIEM'+Date.now().toString().slice(-6);
+   const po=MU().L.filter(d=>d.nm!=='NM2'&&!['Huỷ','Đã nhập kho đủ'].includes(d.tt)&&d.ncc).flatMap(d=>d.L.filter(l=>!/COC|TRUCIN/i.test(l.ma)&&l.con>=40&&M.byMa[l.ma]).map(l=>({d,l})));
+   if(po.length<2)return['Không đủ PO mở (còn ≥ 40) để thử'];
+   const a=po.find(x=>po.some(y=>y.l.ma===x.l.ma&&y.d.so!==x.d.so));if(!a)return['Không có mã nào nằm ở hai PO mở để thử đổi PO'];const b=po.find(y=>y.l.ma===a.l.ma&&y.d.so!==a.d.so),kho=M.byMa[a.l.ma].kho,hsd='2030-01-01';
+   const qc=(id,so,ma,sl,dem,xl)=>({ID:tag+id,NGAY:NOW,SO_PO:so,MA_HANG:ma,MA_DOI_TAC:a.d.ncc,NHOM:'HC',SL_GIAO:sl,SL_MAU:1,SL_LOI:0,KET_QUA:'Đạt',XU_LY:xl||'Nhập kho',CHI_TIET:JSON.stringify([{id:'CT020',ten:'Số lượng thực đếm',yc:'',tt:String(dem),dat:dem>0}]),NGUOI_KIEM:ME.ten||'',ID_PHIEU:'',GHI_CHU:'kiểm tự động',SO_LO:'LO'+tag,HSD:hsd});
+   const ph=(lines)=>({kho,nm:'Bali',loainv:'NHAP_MUA',ngay:NOW,dt:a.d.ncc,ct:a.d.so,ghichu:'kiểm tự động',bophan:'',psly:'',lines});
+   // ý 3: thực đếm 0 thì không lập được phiếu QC
+   let r=await thu('saveRow','QC_KIEM',qc('-0',a.d.so,a.l.ma,10,0),true);if(!r.loi)sai.push('Lập được phiếu QC khi Số lượng thực đếm = 0');
+   // ý 1: QC đếm 5 thì Kho không nhập 8
+   r=await thu('saveRow','QC_KIEM',qc('-A',a.d.so,a.l.ma,5,5),true);if(r.loi)return sai.concat('Không lập được phiếu QC thử: '+r.loi);patchRow(r);
+   r=await thu('savePhieu',ph([{ma:a.l.ma,sl:8,po:a.d.so,hsd}]));if(!r.loi)sai.push('Kho nhập được 8 khi QC chỉ đếm 5 ('+r.so+')');
+   r=await thu('savePhieu',ph([{ma:a.l.ma,sl:5,po:a.d.so,hsd}]));if(r.loi)return sai.concat('Nhập đúng 5 theo QC mà bị chặn: '+r.loi);
+   const idPh=r.id||(r.phieu&&r.phieu[0]);await reload();
+   const dong=rows('DONG_PHIEU').find(x=>x.ID_PHIEU===idPh&&x.MA_HANG===a.l.ma);if(!dong)sai.push('Không thấy dòng phiếu nhập vừa lưu');else if(dong.SO_LO!=='LO'+tag)sai.push('Dòng nhập không lấy số lô từ phiếu QC (đang ghi "'+dong.SO_LO+'")');
+   // ý 2: phiếu QC đã nhập kho không sửa được số lượng/ngày/lô; đổi PO phải Quản lý duyệt và phiếu kho đổi theo
+   r=await thu('qcDeXuatSua',tag+'-A',{SL_GIAO:20060,CHI_TIET:JSON.stringify([{id:'CT020',ten:'Số lượng thực đếm',yc:'',tt:'20060',dat:true}])},'thử sửa số');if(!r.loi)sai.push('Sửa được số lượng trên phiếu QC đã nhập kho');
+   r=await thu('qcDeXuatSua',tag+'-A',{NGAY:'2027-12-31'},'thử sửa ngày');if(!r.loi)sai.push('Sửa được ngày trên phiếu QC đã nhập kho');
+   r=await thu('qcDeXuatSua',tag+'-A',{SO_PO:b.d.so},'đổi PO');if(r.loi)sai.push('Không đề xuất đổi PO được: '+r.loi);
+   else{r=await thu('qcDuyetSua',tag+'-A',true,'');if(r.loi)sai.push('Quản lý không duyệt đổi PO được: '+r.loi);else{await reload();const d2=rows('DONG_PHIEU').find(x=>x.ID_PHIEU===idPh&&x.MA_HANG===a.l.ma);if(!d2||String(d2.SO_PO).toUpperCase()!==b.d.so.toUpperCase())sai.push('Đổi PO trên phiếu QC nhưng phiếu nhập kho vẫn ghi '+(d2&&d2.SO_PO))}}
+   // ý 4: phiếu "Chờ giao đủ PO" chỉ trừ phần nhập chưa có phiếu QC khác (không trừ 2 lần)
+   r=await thu('saveRow','QC_KIEM',qc('-B',a.d.so,a.l.ma,6,6),true);patchRow(r);r=await thu('savePhieu',ph([{ma:a.l.ma,sl:6,po:a.d.so,hsd}]));if(r.loi)sai.push('Nhập lô thứ hai theo QC bị chặn: '+r.loi);
+   r=await thu('saveRow','QC_KIEM',qc('-C',a.d.so,a.l.ma,7,7,'Chờ giao đủ PO'),true);patchRow(r);r=await thu('savePhieu',ph([{ma:a.l.ma,sl:7,po:a.d.so,hsd}]));if(r.loi)sai.push('Phiếu QC chờ giao đủ PO đếm 7 mà Kho không nhập được 7: '+r.loi);
+   await reload();return sai}},
 ];
 
 (async()=>{

@@ -3814,7 +3814,14 @@ IN.qc=function(id){const q=QC().L.find(x=>x.ID===id);if(!q)return;
 // lập phiếu nhập mua: hiện trạng thái QC từng dòng PO
 {const g=poTomTat;poTomTat=function(d){let h=g(d);const o=d.ct&&poCon(d.ct);if(!o)return h;const bb=qcBB();
  const tt=o.L.map(l=>{if(/COC|TRUCIN/i.test(l.ma))return '';const q=qcTT(o.so,l.ma),pq=q&&q.ID_PHIEU?rows('PHIEU').find(p=>String(p.ID_PHIEU)===String(q.ID_PHIEU)):null,tuDo=q&&(!q.ID_PHIEU||(pq&&pq.TRANG_THAI==='Huỷ'));return `<span style="margin-right:10px"><span class="code">${esc(l.ma)}</span> ${q&&tuDo?kqPill(q.KET_QUA):q?'<span class="pill k">QC đã dùng</span>':'<span class="pill '+(bb?'bad':'warn')+'">Chưa QC</span>'}</span>`}).join('');
- return h.replace(/<\/div>$/,`<div style="margin-top:6px">QC: ${tt}${bb?' <span class="meta">· đang bắt buộc QC đạt mới nhập được</span>':''}</div></div>`)}}
+ const tuDoQ=q=>{if(!q.ID_PHIEU)return true;const p=rows('PHIEU').find(x=>String(x.ID_PHIEU)===String(q.ID_PHIEU));return !!(p&&p.TRANG_THAI==='Huỷ')};
+ const san=QC().L.filter(q=>String(q.SO_PO||'').toUpperCase()===String(o.so).toUpperCase()&&['Đạt','Đạt có điều kiện'].includes(q.KET_QUA)&&q.XU_LY!=='Chờ giao đủ PO'&&tuDoQ(q));
+ const nut=san.length?`<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${san.map(q=>`<button type="button" class="btn sm" data-qcnhap="${esc(q.ID)}">＋ Nhập theo phiếu QC ${esc(q.ID)} · ${esc(q.MA_HANG)} ${fmt(qc3Sl(q))}${q.SO_LO?' · lô '+esc(q.SO_LO):''}</button>`).join('')}</div><div class="meta">Bấm để thêm dòng đúng mã, PO, số QC đã đếm, lô và HSD của phiếu QC.</div>`:'';
+ return h.replace(/<\/div>$/,`<div style="margin-top:6px">QC: ${tt}${bb?' <span class="meta">· đang bắt buộc QC đạt mới nhập được</span>':''}</div>${nut}</div>`)}}
+// 02/01/2027 (vụ SLES): thêm dòng nhập mua lấy thẳng từ phiếu QC: mã, PO, số thực đếm, lô, HSD
+document.addEventListener('click',e=>{const b=e.target.closest('[data-qcnhap]');if(!b||typeof draft!=='object'||!draft)return;e.preventDefault();const q=QC().L.find(x=>x.ID===b.dataset.qcnhap);if(!q)return;
+ const d=draft,po=poCon(q.SO_PO),pl=po&&po.L.find(l=>l.ma===q.MA_HANG),sl=qc3Sl(q),ln={ma:q.MA_HANG,sl,gia:pl?pl.gia:'',hsd:String(q.HSD||'').slice(0,10),lsx:'',lo:q.SO_LO||'',po:q.SO_PO};
+ const i=d.lines.findIndex(l=>l.ma===q.MA_HANG&&String(l.po||d.ct||'').toUpperCase()===String(q.SO_PO).toUpperCase());if(i>=0)d.lines[i]=Object.assign(d.lines[i],ln);else d.lines.push(ln);render();toast(`Đã thêm ${q.MA_HANG} ${fmt(sl)} theo phiếu QC ${q.ID}.`)});
 
 // ================= LỊCH SỬ NGƯỜI DÙNG: ghi lượt xem + màn Hệ thống > Lịch sử người dùng =================
 TABS.ht.push(['nk','Lịch sử người dùng']);
